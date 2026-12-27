@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Groups: save the open panes under a name, and open them again later. Undo brings back the panes a group replaced.
-- Extension: right-click a page, a video or the Eyeful icon and choose **Open this page in Eyeful**. The original tab is muted.
+- Extension: right-click a page, its tab or the Eyeful icon and choose **Open this page in Eyeful**. The original tab is muted.
 
 ## 0.1.2 - 2026-12-27
 

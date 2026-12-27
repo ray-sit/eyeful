@@ -32,14 +32,15 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({
     id: 'page',
     title: 'Open this page in Eyeful',
-    contexts: ['page', 'video', 'action'], // some players replace the page's menu, so it is on the icon too
+    // Some players replace the page's menu, so it is on the tab and the icon too. Older browsers refuse 'tab'.
+    contexts: ['page', 'video', 'action', ...(chrome.contextMenus.ContextType.TAB ? ['tab'] : [])],
     documentUrlPatterns: ['http://*/*', 'https://*/*'],
   });
 });
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'add') return openGrid(info.linkUrl);
   const inGrid = tab?.url === GRID; // there, the page is the pane that was clicked
-  const url = inGrid ? info.frameUrl : info.pageUrl ?? tab?.url;
+  const url = inGrid ? info.frameUrl : tab?.url ?? info.pageUrl;
   if (!/^https?:/.test(url ?? '')) return openGrid();
   const added = await openGrid(url, true);
   if (added && tab && !inGrid) await chrome.tabs.update(tab.id, { muted: true }); // or you would hear it twice

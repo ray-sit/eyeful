@@ -69,7 +69,7 @@ Show several web pages side by side in one tab, so that the user can watch more 
 contextMenus
 
 ```text
-Adds "Open link in Eyeful" to the right-click menu of links, and "Open this page in Eyeful" to the menu of pages, videos and the extension's icon, so the user can open them in a new pane.
+Adds "Open link in Eyeful" to the right-click menu of links, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane.
 ```
 
 declarativeNetRequestWithHostAccess

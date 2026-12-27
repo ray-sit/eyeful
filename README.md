@@ -68,7 +68,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
-| Right-click a page, or the Eyeful icon | **Open this page in Eyeful** | | ✓ |
+| Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful** | | ✓ |
 | Ctrl+1 to 9 | Go to that pane | ✓ | |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |
 | Ctrl+M | Mute or unmute this pane | ✓ | |
