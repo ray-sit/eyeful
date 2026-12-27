@@ -227,4 +227,4 @@ If you would like to contribute code, please open an issue first, so we can agre
 The app includes Electron and Chromium, which have their own licences; they are in the download.
 
 The screenshots show [Big Buck Bunny](https://peach.blender.org), [Sintel](https://durian.blender.org),
-[Tears of Steel](https://mango.blender.org) and [Caminandes: Gran Dillama](https://www.caminandes.com), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+[Tears of Steel](https://mango.blender.org) and [Caminandes: Gran Dillama](https://studio.blender.org/projects/caminandes-2/), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
