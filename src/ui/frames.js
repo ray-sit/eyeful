@@ -15,9 +15,13 @@ function createHeader(id) {
   input.onfocus = () => {
     input.value = input.dataset.url ?? '';
     input.select();
+    browser.run('editing', id, true);
     browser.run('activate', id); // shortcuts act on the pane whose address you are in
   };
-  input.onblur = () => { input.value = input.dataset.shown ?? ''; };
+  input.onblur = () => {
+    input.value = input.dataset.shown ?? '';
+    browser.run('editing', id, false);
+  };
   input.onkeydown = (e) => {
     if (e.key === 'Enter') {
       browser.run('go', id, input.value);
@@ -32,8 +36,8 @@ function createHeader(id) {
 }
 
 function update(el, pane, index, state) {
-  const { x, y, width } = pane.cell;
-  Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px` });
+  const { x, width } = pane.cell;
+  Object.assign(el.style, { left: `${x}px`, top: `${pane.headerY}px`, width: `${width}px` });
   el.classList.toggle('active', pane.id === state.activeId);
   el.classList.toggle('failed', Boolean(pane.error));
 
@@ -84,7 +88,7 @@ browser.onState((state) => {
   }
   state.panes.forEach((pane, i) => {
     const el = headers.get(pane.id) ?? createHeader(pane.id);
-    el.hidden = state.watching || !pane.shown;
+    el.hidden = !pane.shown || (state.watching && pane.id !== state.revealedId);
     update(el, pane, i, state);
   });
   drawDividers(state.dividers);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Full screen: move the mouse to the top of a pane to show its address bar.
 - Focus view: the other panes can be on the right, bottom, left or top, and scroll when there are too many to fit.
 - Work mode: **Sync scrolling** moves every pane to the same place in its page as you scroll one of them.
 - Extension: an optional setting, **Help sites see that I am signed in**, for sites that look signed out in a pane.

@@ -105,5 +105,8 @@ dialog::backdrop { background: #000a; }
 [hidden] { display: none !important; }
 iframe { position: absolute; border: 0; background: #fff; }
 .hot-edge { position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; }
-body:not(.watching) .hot-edge, .watching .header { display: none; }
+body:not(.watching) .hot-edge { display: none; }
+.pane-edge { position: absolute; height: 8px; z-index: 1; }
+.watching .header { z-index: 2; box-shadow: 0 2px 8px #000a; }
+.watching .header:not(.revealed):not(:has(input:focus)) { display: none; }
 .watching .topbar:not(.revealed):not(:has(:focus-visible)) { visibility: hidden; }

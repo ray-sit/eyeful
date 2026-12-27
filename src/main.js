@@ -55,6 +55,8 @@ let undoUntil = 0; // when the Undo button goes away; the Groups window still of
 let dialog = null; // the settings, groups or help window
 let watching = false;
 let topbarRevealed = false;
+let revealedId = null; // the pane whose address bar shows in full screen
+let editing = false; // the user is typing in an address bar
 let revealTimer = null;
 let flashUntil = 0;
 let saveTimer = null;
@@ -144,11 +146,10 @@ function relayout() {
   topbarView.setVisible(!watching || topbarRevealed);
   shown.forEach((pane, i) => {
     pane.cell = cells[i];
-    pane.view.setBounds({
-      ...cells[i],
-      y: cells[i].y + headerHeight,
-      height: Math.max(0, cells[i].height - headerHeight),
-    });
+    const revealed = watching && pane.id === revealedId;
+    pane.headerY = cells[i].y + (revealed && cells[i].y === 0 ? TOPBAR_HEIGHT : 0); // below the top bar, which shows too
+    const y = pane.headerY + (revealed ? HEADER_HEIGHT : headerHeight);
+    pane.view.setBounds({ ...cells[i], y, height: Math.max(0, cells[i].y + cells[i].height - y) });
   });
   panes.forEach(updateVisibility);
   publish();
@@ -174,6 +175,7 @@ function publish() {
     largeId,
     onlyActive,
     soundId: soundId(),
+    revealedId,
     pauseHidden,
     syncScroll,
     iconsOnly: settings.iconsOnly,
@@ -186,6 +188,7 @@ function publish() {
       muted: isMuted(p),
       error: p.error,
       cell: p.cell,
+      headerY: p.headerY,
       shown: p.shown,
       blocked: p.blocked,
       canGoBack: p.view.webContents.navigationHistory.canGoBack(),
@@ -372,6 +375,7 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true } 
 }
 
 function discard(pane) {
+  if (pane.id === revealedId) editing = false;
   panes.splice(panes.indexOf(pane), 1);
   win.contentView.removeChildView(pane.view);
   pane.view.webContents.close();
@@ -556,6 +560,8 @@ function setWatching(on) {
   if (watching === on) return;
   watching = on;
   topbarRevealed = false;
+  revealedId = null;
+  editing = false;
   flashUntil = on ? Date.now() + 2000 : 0; // show where the controls are, then hide them
   win.setFullScreen(on);
   relayout();
@@ -565,7 +571,19 @@ function setWatching(on) {
   }
 
   clearInterval(revealTimer);
-  if (on) revealTimer = setInterval(updateReveal, 150);
+  if (on) revealTimer = setInterval(updateReveal, 100);
+}
+
+/** The pane whose address bar should show with the mouse here, in full screen. */
+function headerAt(x, y) {
+  const current = findPane(revealedId);
+  const over = ({ cell }, depth) => x >= cell.x && x < cell.x + cell.width && y >= cell.y && y < cell.y + depth;
+  if (current?.shown) {
+    // Moving along the top bar keeps the same one, so the pages below do not keep changing size.
+    if (current.cell.y === 0 && y >= 2 && y < TOPBAR_HEIGHT) return revealedId;
+    if (over(current, current.headerY - current.cell.y + HEADER_HEIGHT + 8)) return revealedId;
+  }
+  return panes.find((p) => p.shown && over(p, p.cell.y === 0 ? 2 : 8))?.id ?? null;
 }
 
 /** Panes swallow mouse events, so poll the cursor to show the controls at the top edge. */
@@ -573,11 +591,19 @@ function updateReveal() {
   const { x, y } = screen.getCursorScreenPoint();
   const b = win.getContentBounds();
   const inside = x >= b.x && x < b.x + b.width && y >= b.y;
-  const limit = topbarRevealed ? TOPBAR_HEIGHT + 10 : 2;
-  const reveal = (inside && y < b.y + limit && win.isFocused()) || Date.now() < flashUntil;
-  if (reveal === topbarRevealed) return;
-  topbarRevealed = reveal;
-  topbarView.setVisible(reveal);
+  const hovering = inside && win.isFocused();
+  const lowered = findPane(revealedId)?.cell.y === 0 ? HEADER_HEIGHT : 0; // that pane's address bar is below the top bar
+  const limit = topbarRevealed ? TOPBAR_HEIGHT + lowered + 10 : 2;
+  const reveal = (hovering && y < b.y + limit) || Date.now() < flashUntil;
+  const pane = editing ? revealedId : hovering ? headerAt(x - b.x, y - b.y) : null;
+  if (reveal !== topbarRevealed) {
+    topbarRevealed = reveal;
+    topbarView.setVisible(reveal);
+  }
+  if (pane !== revealedId) {
+    revealedId = pane;
+    relayout();
+  }
 }
 
 // ---------- settings and help ----------
@@ -625,7 +651,7 @@ const commands = {
   settings: () => openDialog('settings', 'Settings', 460),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
-  help: () => openDialog('help', 'Keyboard shortcuts', 560),
+  help: () => openDialog('help', 'Keyboard shortcuts', 590),
   next: () => selectNext(1),
   previous: () => selectNext(-1),
   onlyActive: () => setOnlyActive(!onlyActive),
@@ -686,8 +712,13 @@ const paneCommands = {
     activeId = pane.id;
     publish();
   },
+  editing: (pane, on) => { editing = on === true; },
   address: (pane) => {
-    setWatching(false);
+    if (watching) {
+      editing = true;
+      revealedId = pane.id;
+      relayout();
+    }
     framesView.webContents.focus();
     framesView.webContents.send('focus-address', pane.id);
   },

@@ -78,6 +78,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | F11 | Full screen on or off | ✓ | ✓ |
 | Esc | Leave full screen | ✓ | ✓ |
 | Mouse to the top edge | Show the controls in full screen | ✓ | ✓ |
+| Mouse to the top of a pane | Show its address bar in full screen | ✓ | ✓ |
 | F9 | Switch to the Single view, or back | ✓ | ✓ |
 | Alt+Shift+1 to 9 | Hear only that pane, or go back to the sound you had | ✓ | ✓ |
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |

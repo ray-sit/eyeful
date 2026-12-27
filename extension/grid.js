@@ -179,16 +179,20 @@ function addPane(url = homepage(), muted = mode === 'work', activate = true) {
   const frame = document.createElement('iframe');
   frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
   const header = byId('header').content.firstElementChild.cloneNode(true);
-  const pane = { frame, header, input: header.querySelector('input'), url, title: '', muted, blocked: null, history: [], index: -1 };
+  const edge = document.createElement('div');
+  edge.className = 'pane-edge';
+  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, blocked: null, history: [], index: -1 };
   for (const button of header.querySelectorAll('[data-run]')) {
     button.onclick = () => commands[button.dataset.run](pane);
   }
   wireAddress(pane);
+  edge.onmousemove = () => revealHeader(pane); // not mouseenter: Chrome misses the mouse leaving for a page
+  header.onmouseleave = leaveBars;
   panes.push(pane);
   if (activate || !active) active = pane;
   large ??= pane;
   navigate(pane, url);
-  document.body.append(header, frame);
+  document.body.append(header, frame, edge);
   return pane;
 }
 
@@ -283,6 +287,7 @@ const commands = {
     if (!panes.length) onlyActive = false;
     pane.frame.remove();
     pane.header.remove();
+    pane.edge.remove();
     render();
   },
 };
@@ -331,6 +336,7 @@ function openPanes(set) {
   for (const pane of panes) {
     pane.frame.remove();
     pane.header.remove();
+    pane.edge.remove();
   }
   panes = [];
   active = null;
@@ -467,6 +473,7 @@ function render() {
 
   panes.forEach((pane, i) => {
     pane.header.hidden = !isShown(pane);
+    pane.edge.hidden = true;
     pane.frame.style.visibility = isShown(pane) ? '' : 'hidden';
     drawHeader(pane, i);
     tell(pane.frame.contentWindow, pane);
@@ -474,7 +481,10 @@ function render() {
   shown.forEach((pane, i) => {
     const { x, y, width, height } = cells[i];
     const px = (box) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, `${v}px`]));
-    Object.assign(pane.header.style, px({ left: x, top: y, width }));
+    // In full screen the header lies over the page, and below the top bar where both appear.
+    Object.assign(pane.header.style, px({ left: x, top: watching && y === 0 ? TOPBAR_HEIGHT : y, width }));
+    Object.assign(pane.edge.style, px({ left: x, top: y, width }));
+    pane.edge.hidden = !watching || y <= 0; // the top bar's own edge covers the first row
     Object.assign(pane.frame.style, px({ left: x, top: y + headerHeight, width, height: Math.max(0, height - headerHeight) }));
   });
   drawChips();
@@ -781,19 +791,35 @@ fullscreen.addEventListener('change', () => {
   render();
   if (watching) flashTopbar(2000); // show where the controls are, then hide them
 });
-// Panes swallow the mouse, so a thin strip along the top edge brings the controls back.
-document.querySelector('.hot-edge').onmouseenter = () => topbar.classList.add('revealed');
+// Panes swallow the mouse, so a thin strip along the top edge brings the controls back, and one
+// along the top of each pane its address bar.
+document.querySelector('.hot-edge').onmousemove = (e) => {
+  topbar.classList.add('revealed');
+  const below = panes.find(({ frame }) => {
+    const box = frame.getBoundingClientRect();
+    return frame.style.visibility !== 'hidden' && box.top <= 0 && box.bottom > 0 && e.clientX >= box.left && e.clientX < box.right;
+  });
+  if (below) revealHeader(below);
+};
 let flashUntil = 0;
 const hideTopbar = () => {
   if (Date.now() >= flashUntil) topbar.classList.remove('revealed');
+  revealHeader(null);
 };
+function revealHeader(pane) {
+  for (const p of panes) p.header.classList.toggle('revealed', p === pane);
+}
+/** The bars stay while the mouse goes from one to the other. */
+function leaveBars(e) {
+  if (!e.relatedTarget?.closest?.('.topbar, .header.revealed')) hideTopbar();
+}
 /** In watch mode, shows the controls briefly so it is clear which pane is active. */
 function flashTopbar(time = 1500) {
   flashUntil = Date.now() + time;
   topbar.classList.add('revealed');
-  setTimeout(() => topbar.matches(':hover') || hideTopbar(), time + 50);
+  setTimeout(() => document.querySelector('.topbar:hover, .header.revealed:hover') || hideTopbar(), time + 50);
 }
-topbar.onmouseleave = hideTopbar;
+topbar.onmouseleave = leaveBars;
 
 const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
