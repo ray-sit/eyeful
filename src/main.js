@@ -1,8 +1,10 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, screen, session } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, dialog: systemDialog, ipcMain, nativeImage, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
+const { bare, pickSuggestions } = require('./suggest');
+const { addSaved, addVisit, listAt, readBookmarks, readSites, titleVisit, toggleSaved, visitUrl } = require('./sites');
 const { popupAction } = require('./popups');
 const { changeGroups, readGroups } = require('./groups');
 const { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } = require('./tree');
@@ -17,6 +19,7 @@ const DEFAULT_SETTINGS = {
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
   hideTopbar: false, // until the mouse is at the top edge; full screen always does
   hideHeaders: false, // the same for the address bars of the panes
+  rememberVisits: true, // to suggest them in the address bar
 };
 const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
 const ICON = path.join(__dirname, 'icon.ico');
@@ -38,6 +41,7 @@ let win;
 let framesView; // bottom layer: the header strip of each pane
 let toolsView; // above the panes: the floating tools of the Work mode
 let dropView; // above the panes while one is dragged: where it would go
+let suggestView; // above everything while you edit an address: the suggestions
 let topbarView; // top layer: global controls; slides over the panes in watch mode
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
@@ -76,6 +80,10 @@ let editing = false; // the user is typing in an address bar
 let revealTimer = null;
 let flashUntil = 0;
 let saveTimer = null;
+let sites = readSites(); // { saved, visited } for the suggestions, in a file of their own
+let savedTexts = new Set(); // to find out quickly whether a page is saved
+let sitesTimer = null;
+let suggestingId = null; // the pane whose suggestions show
 
 // ---------- saved state ----------
 
@@ -105,6 +113,7 @@ function loadState() {
         perPage: readPerPage(saved.settings?.perPage),
         hideTopbar: saved.settings?.hideTopbar === true,
         hideHeaders: saved.settings?.hideHeaders === true,
+        rememberVisits: saved.settings?.rememberVisits !== false,
       },
       groups: readGroups(saved.groups),
       panes: (Array.isArray(saved.panes) ? saved.panes : [])
@@ -132,16 +141,119 @@ const snapshot = () => ({
   })),
 });
 
-function saveNow() {
-  clearTimeout(saveTimer);
-  const data = { settings, syncScroll, tools, groups, ...snapshot() };
+function writeFile(file, data) {
   try {
     // Replaced in one step, so a crash cannot leave half a file and lose the groups.
-    fs.writeFileSync(`${statePath()}.new`, JSON.stringify(data, null, 2));
-    fs.renameSync(`${statePath()}.new`, statePath());
+    fs.writeFileSync(`${file}.new`, data);
+    fs.renameSync(`${file}.new`, file);
   } catch (err) {
-    console.error('Could not save state:', err);
+    console.error('Could not save:', err);
   }
+}
+
+function saveNow() {
+  clearTimeout(saveTimer);
+  writeFile(statePath(), JSON.stringify({ settings, syncScroll, tools, groups, ...snapshot() }, null, 2));
+}
+
+// ---------- saved and visited sites ----------
+
+const sitesPath = () => path.join(app.getPath('userData'), 'sites.json');
+
+function loadSites() {
+  try {
+    sites = readSites(JSON.parse(fs.readFileSync(sitesPath(), 'utf8')));
+  } catch {
+    sites = readSites(); // there are none yet
+  }
+  savedTexts = new Set(sites.saved.map(({ url }) => bare(url)));
+}
+
+function saveSites() {
+  if (!sitesTimer) return; // nothing changed
+  clearTimeout(sitesTimer);
+  sitesTimer = null;
+  writeFile(sitesPath(), JSON.stringify(sites));
+}
+
+function changeSites(change) {
+  sites = { ...sites, ...change };
+  if (change.saved) savedTexts = new Set(sites.saved.map(({ url }) => bare(url)));
+  clearTimeout(sitesTimer);
+  sitesTimer = setTimeout(saveSites, 2000);
+}
+
+/** Remembers the page a pane went to. Homepages and reopened panes set `visit` first, so only what you open counts. */
+function countVisit(pane) {
+  const url = visitUrl(pane.url);
+  const { typed } = pane;
+  pane.typed = false;
+  if (!url || url === pane.visit) return;
+  pane.visit = url;
+  if (settings.rememberVisits) changeSites({ visited: addVisit(sites.visited, url, { typed }) });
+}
+
+/** For the settings. Returns a message for the user, or null if they changed their mind. */
+async function runSites(action) {
+  if (action === 'import') {
+    const { canceled, filePaths: [file] } = await systemDialog.showOpenDialog(dialog ?? win, {
+      title: 'Import bookmarks',
+      filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !file) return null;
+    let found;
+    try {
+      found = readBookmarks(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return 'This file could not be read.';
+    }
+    if (!found) return 'This is not a bookmarks file. In your browser, open the bookmark manager and choose Export bookmarks.';
+    const before = sites.saved.length;
+    changeSites({ saved: addSaved(sites.saved, found) });
+    publish();
+    const added = sites.saved.length - before;
+    return added ? `Added ${added} saved ${added === 1 ? 'site' : 'sites'}.` : 'There were no new sites in this file.';
+  }
+  if (action === 'clearVisited') {
+    changeSites({ visited: [] });
+    saveSites();
+    return 'Visited sites cleared.';
+  }
+  if (action === 'clearSaved') {
+    if (!sites.saved.length) return 'There are no saved sites.';
+    const { response } = await systemDialog.showMessageBox(dialog ?? win, {
+      type: 'warning',
+      message: `Remove all ${sites.saved.length} saved sites?`,
+      detail: 'This cannot be undone.',
+      buttons: ['Remove all', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response !== 0) return null;
+    changeSites({ saved: [] });
+    saveSites();
+    publish();
+    return 'Saved sites removed.';
+  }
+  return null;
+}
+
+/** Shows the suggestions for a pane's address box, or hides them if there are none. */
+function showSuggestions(pane, { items, box }) {
+  if (!items.length) return hideSuggestions();
+  const [width, height] = win.getContentSize();
+  suggestingId = pane.id;
+  suggestView.webContents.send('suggestions', pane.id, items);
+  suggestView.setBounds(listAt(box, items.length, { width, height }));
+  win.contentView.addChildView(suggestView); // on top
+  suggestView.setVisible(true);
+}
+
+function hideSuggestions() {
+  suggestingId = null;
+  suggestView.setVisible(false);
 }
 
 // ---------- layout and UI state ----------
@@ -263,6 +375,7 @@ function publish() {
       title: p.title,
       muted: isMuted(p),
       synced: p.synced,
+      saved: savedTexts.has(bare(p.url)),
       error: p.error,
       cell: p.cell,
       headerY: p.headerY,
@@ -277,6 +390,7 @@ function publish() {
   topbarView.webContents.send('state', state);
   toolsView.webContents.send('state', state);
   dropView.webContents.send('state', state);
+  suggestView.webContents.send('state', state);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -369,7 +483,7 @@ const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homep
 /** A new pane starts muted if you already hear another one. */
 const startsMuted = () => mode === 'work' || panes.some((p) => !p.muted);
 
-function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoom = 1, synced = true, playAlong = false } = {}) {
+function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoom = 1, synced = true, playAlong = false, reopened = url === homepage() } = {}) {
   if (panes.length >= MAX_PANES) return null;
   const view = new WebContentsView({
     webPreferences: {
@@ -381,7 +495,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
       disableHtmlFullscreenWindowResize: true,
     },
   });
-  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true, paused: false, error: null, blocked: null, shown: true, filled: false };
+  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true, paused: false, error: null, blocked: null, shown: true, filled: false, typed: false, visit: reopened ? visitUrl(url) : null };
   const wc = view.webContents;
   wc.setAudioMuted(muted);
   wc.setZoomMode('isolated'); // otherwise panes on the same site would share it
@@ -391,6 +505,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
 
   const onUrl = () => {
     if (isWebUrl(wc.getURL())) pane.url = wc.getURL();
+    countVisit(pane);
     publish();
   };
   wc.on('did-start-navigation', (details) => {
@@ -412,6 +527,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
   wc.on('dom-ready', () => { if (watching) updateScrollbars(pane); });
   wc.on('page-title-updated', (_e, title) => {
     pane.title = title;
+    if (sites.visited.some((item) => item.url === pane.visit)) changeSites({ visited: titleVisit(sites.visited, pane.visit, title) });
     publish();
   });
   wc.on('did-fail-load', (_e, code, description, failedUrl, isMainFrame) => {
@@ -491,6 +607,7 @@ function zoomPane(pane, step) {
 
 function discard(pane) {
   if (pane.id === revealedId) editing = false;
+  if (pane.id === suggestingId) hideSuggestions();
   panes.splice(panes.indexOf(pane), 1);
   win.contentView.removeChildView(pane.view);
   pane.view.webContents.close();
@@ -541,7 +658,7 @@ function undo() {
   const { tree: oldTree, index, large, sound, before, wasMuted, url, ...saved } = lastClosed;
   lastClosed = null;
   if (layout === 'custom') tree = oldTree; // with room for it
-  const pane = addPane(url, saved);
+  const pane = addPane(url, { ...saved, reopened: true });
   if (!pane) return;
   panes.splice(panes.indexOf(pane), 1);
   panes.splice(index, 0, pane);
@@ -702,7 +819,7 @@ function openPanes(set) {
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
-  set.panes.forEach((p, i) => addPane(p.url, { ...p, muted: Boolean(p.muted), activate: i === 0 }));
+  set.panes.forEach((p, i) => addPane(p.url, { ...p, reopened: true, muted: Boolean(p.muted), activate: i === 0 }));
   if (panes.length) select(panes[set.large] ?? panes[0]);
   else relayout();
 }
@@ -905,7 +1022,7 @@ function openDialog(name, title, height) {
 }
 
 /** Returns the field to correct and a message for the user if the settings cannot be used. */
-function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders, ...pages }) {
+function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders, rememberVisits, ...pages }) {
   const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
   if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
   // Show where the bar went.
@@ -920,6 +1037,7 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage,
     perPage: readPerPage(perPage),
     hideTopbar: hideTopbar === true,
     hideHeaders: hideHeaders === true,
+    rememberVisits: rememberVisits === true,
   };
   if (barHides()) updateReveal();
   relayout();
@@ -995,7 +1113,11 @@ const commands = {
 const paneCommands = {
   go: (pane, text) => {
     const url = toUrl(String(text));
-    if (url) navigate(pane, url);
+    hideSuggestions();
+    if (url) {
+      pane.typed = true;
+      navigate(pane, url);
+    }
     pane.view.webContents.focus();
   },
   back: (pane) => pane.view.webContents.navigationHistory.goBack(),
@@ -1004,7 +1126,21 @@ const paneCommands = {
     if (pane.error) navigate(pane, pane.url);
     else pane.view.webContents.reload();
   },
-  home: (pane) => navigate(pane, homepage()),
+  home: (pane) => {
+    pane.visit = visitUrl(homepage());
+    navigate(pane, homepage());
+  },
+  save: (pane) => {
+    changeSites({ saved: toggleSaved(sites.saved, pane) });
+    publish();
+  },
+  suggestions: showSuggestions,
+  mark: (pane, index) => {
+    if (pane.id === suggestingId) suggestView.webContents.send('marked', index);
+  },
+  pick: (pane, url) => {
+    if (pane.id === suggestingId) paneCommands.go(pane, url);
+  },
   mute: (pane) => {
     if (pane.id === soundId()) {
       viewMuted = !viewMuted;
@@ -1076,7 +1212,7 @@ function shortcutFor(input, pane) {
   }
   if (!input.control || input.alt || input.shift) return null;
   if (/^[1-9]$/.test(key)) return ['select', panes[Number(key) - 1]?.id];
-  const name = { t: 'add', w: 'close', l: 'address', r: 'reload', m: 'mute' }[key];
+  const name = { t: 'add', w: 'close', l: 'address', r: 'reload', m: 'mute', d: 'save' }[key];
   return name ? [name, activeId] : null;
 }
 
@@ -1112,6 +1248,7 @@ function configureSession() {
 
 function createWindow() {
   const saved = loadState();
+  loadSites();
   mode = saved.mode;
   layout = saved.layout;
   sizes = saved.sizes;
@@ -1128,26 +1265,37 @@ function createWindow() {
   dropView = createUiView('drop-mark.html');
   dropView.setBackgroundColor('#00000000');
   dropView.setVisible(false);
+  suggestView = createUiView('suggestions.html');
+  suggestView.setBackgroundColor('#00000000');
+  suggestView.setVisible(false);
   topbarView = createUiView('topbar.html');
   win.contentView.addChildView(framesView);
   win.contentView.addChildView(toolsView);
   win.contentView.addChildView(dropView);
+  win.contentView.addChildView(suggestView);
   win.contentView.addChildView(topbarView);
   win.maximize();
 
-  win.on('resize', relayout);
+  win.on('resize', () => {
+    hideSuggestions();
+    relayout();
+  });
   win.on('leave-full-screen', () => setWatching(false));
-  win.on('close', saveNow);
+  win.on('close', () => {
+    saveNow();
+    saveSites();
+  });
   win.on('closed', () => {
     clearInterval(revealTimer);
     clearTimeout(saveTimer);
+    clearTimeout(sitesTimer);
     win = null;
     app.quit();
   });
 
   const reopen = settings.startup === 'last' && saved.panes.length > 0;
   const start = reopen ? saved.panes : [{ url: homepage() }];
-  start.forEach((p, i) => addPane(p.url, { ...p, muted: Boolean(p.muted), activate: i === 0 }));
+  start.forEach((p, i) => addPane(p.url, { ...p, reopened: true, muted: Boolean(p.muted), activate: i === 0 }));
   largeId = (panes[saved.large] ?? panes[0]).id;
   if (barHides()) flashUntil = Date.now() + 3000; // show where the controls are, then hide them
   relayout();
@@ -1177,6 +1325,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('get-settings', () => settings);
     handle('save-settings', saveSettings);
     handle('groups', runGroups);
+    handle('suggest', (text) => pickSuggestions(sites.visited, String(text), { saved: sites.saved }));
+    handle('sites', runSites);
     handle('capture', capture);
     handle('deliver', deliver);
     createWindow();

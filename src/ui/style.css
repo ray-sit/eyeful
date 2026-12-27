@@ -61,6 +61,7 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .header .blocked { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .header [data-run=close] { margin-left: 6px; }
 /* A narrow pane keeps what you need most; its Close button always stays. */
+@container (max-width: 400px) { [data-run=save] { display: none; } }
 @container (max-width: 360px) { [data-run=home] { display: none; } }
 @container (max-width: 300px) { [data-run=back], [data-run=forward] { display: none; } }
 @container (max-width: 240px) { [data-run=reload] { display: none; } }
@@ -164,3 +165,18 @@ body:has(> .settings) { height: auto; overflow: auto; background: var(--bar); }
 .how-to b { color: #fff; font-weight: 600; }
 .shortcuts td { padding: 5px 0; color: #b9bfca; }
 [hidden] { display: none !important; }
+.suggestions { overflow-y: auto; padding: 4px; border: 1px solid var(--button); border-radius: 8px; background: var(--bar); }
+.suggestion { display: flex; align-items: center; gap: 10px; height: 29px; padding: 0 8px; border-radius: 5px; white-space: nowrap; cursor: default; }
+.suggestion:hover { background: var(--button); }
+.suggestion[aria-selected=true] { background: var(--accent); color: #fff; }
+.suggestion span { overflow: hidden; text-overflow: ellipsis; }
+.suggestion .address { flex: 0 1 auto; min-width: 40%; }
+.suggestion .title { flex: 0 1 auto; opacity: .7; }
+.suggestion .star { flex: none; margin-right: -4px; color: #ffc46b; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 12px; }
+.suggestion[aria-selected=true] .star { color: inherit; }
+.suggestions-page { background: transparent; }
+.suggestions-page .suggestions { height: 100%; }
+[data-run=save][aria-pressed=true] { color: #ffc46b; }
+.sites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.sites button { height: 32px; padding: 0 12px; background: var(--button); }
+#sitesMessage:empty { display: none; }

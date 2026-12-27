@@ -2,9 +2,10 @@ import { isWebUrl } from './address.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_SITES = 5; // while typing, so that pages get some room too
+const MAX_SAVED = 5; // the same for saved sites
 
 /** An address the way people type it. */
-export const bare = (text) => text.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+const bare = (text) => text.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 
 /** How much a page is used: often, lately, and most of all by typing its address. */
 function weigh({ visitCount = 0, typedCount = 0, lastVisitTime = 0 }, now) {
@@ -42,24 +43,31 @@ function matchSite({ name, title }, text, words) {
 }
 
 /**
- * Picks addresses from the browser history like the browser's own address bar: the main sites you use most, then
- * pages that match the text. `completes` is set on a first one that is good enough to finish what you are typing.
+ * Picks addresses like the address bar of a browser: saved sites, the main sites you use most, then pages that match
+ * the text. `completes` is set on a first one that is good enough to finish what you are typing.
  */
-export function pickSuggestions(history, typed, { now = Date.now(), count = 8 } = {}) {
+function pickSuggestions(history, typed, { now = Date.now(), count = 8, saved = [] } = {}) {
   const text = bare(typed).toLowerCase();
   const byWeight = (a, b) => b.weight - a.weight;
+  const savedTexts = new Set(saved.map(({ url }) => bare(url)));
   const seen = new Set();
   const pages = [];
-  for (const item of history) {
+  for (const item of [...history, ...saved]) {
     if (seen.has(item.url) || !isWebUrl(item.url)) continue;
     seen.add(item.url);
     const parsed = new URL(item.url);
-    if (isSearch(parsed)) continue;
-    pages.push({ ...item, title: item.title ?? '', parsed, text: bare(item.url), weight: weigh(item, now) });
+    const page = { ...item, title: item.title ?? '', parsed, text: bare(item.url), weight: weigh(item, now) };
+    page.isSaved = savedTexts.has(page.text);
+    if (page.isSaved || !isSearch(parsed)) pages.push(page);
   }
-  const show = ({ url, title }) => ({ url, title, text: bare(url), completes: false });
-  const sites = groupSites(pages);
-  if (!text) return sites.toSorted(byWeight).slice(0, count).map(show);
+  const listed = new Set();
+  const list = (items) => items
+    .map(({ url, title }) => ({ url, title, text: bare(url), saved: savedTexts.has(bare(url)), completes: false }))
+    .filter((item) => !listed.has(item.text) && listed.add(item.text))
+    .slice(0, count);
+  const sites = groupSites(pages).filter((site) => site.weight > 0 || savedTexts.has(site.name));
+  const kept = pages.filter((page) => page.isSaved).toSorted(byWeight);
+  if (!text) return list([...kept.slice(0, MAX_SAVED), ...sites.toSorted(byWeight), ...kept]);
 
   const words = text.split(/\s+/);
   const matching = sites.map((site) => ({ ...site, match: matchSite(site, text, words) }))
@@ -67,14 +75,20 @@ export function pickSuggestions(history, typed, { now = Date.now(), count = 8 } 
     .toSorted((a, b) => b.match - a.match || byWeight(a, b));
   const found = matching.slice(0, MAX_SITES);
   const names = new Set(matching.map((site) => site.name));
-  const listed = new Set();
   const others = pages
-    .filter((page) => !names.has(page.text) && words.every((word) => `${page.text} ${page.title}`.toLowerCase().includes(word)))
+    .filter((page) => words.every((word) => `${page.text} ${page.title}`.toLowerCase().includes(word)))
     .map((page) => ({ ...page, starts: page.text.toLowerCase().startsWith(text) }))
-    .toSorted((a, b) => b.starts - a.starts || byWeight(a, b))
-    .filter((page) => !listed.has(page.text) && listed.add(page.text));
-  const picked = [...found, ...others].slice(0, count).map(show);
+    .toSorted((a, b) => b.starts - a.starts || byWeight(a, b));
   const [first] = found;
-  if (first?.match === 3 && (first.typed || first.visits >= 3)) picked[0].completes = true;
+  const completes = first?.match === 3 && (first.typed > 0 || first.visits >= 3 || savedTexts.has(first.name));
+  const picked = list([
+    ...(completes ? [first] : []),
+    ...others.filter((page) => page.isSaved).slice(0, MAX_SAVED),
+    ...found,
+    ...others.filter((page) => !names.has(page.text)),
+  ]);
+  if (completes) picked[0].completes = true;
   return picked;
 }
+
+export { bare, isSearch, pickSuggestions };

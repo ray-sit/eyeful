@@ -1,6 +1,6 @@
 const form = document.getElementById('settings');
 
-browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders }) => {
+browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders, rememberVisits }) => {
   form.homepage.value = homepage;
   form.workHomepage.value = workHomepage;
   form.startup.value = startup;
@@ -10,6 +10,7 @@ browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resize
   form.perPage.value = perPage;
   form.hideTopbar.checked = hideTopbar;
   form.hideHeaders.checked = hideHeaders;
+  form.rememberVisits.checked = rememberVisits;
   form.homepage.select();
 });
 
@@ -25,6 +26,7 @@ form.onsubmit = async (e) => {
     perPage: Number(form.perPage.value),
     hideTopbar: form.hideTopbar.checked,
     hideHeaders: form.hideHeaders.checked,
+    rememberVisits: form.rememberVisits.checked,
   });
   if (error) {
     document.getElementById('error').textContent = error.message;
@@ -33,5 +35,11 @@ form.onsubmit = async (e) => {
     window.close();
   }
 };
+// These work at once, without Save.
+for (const button of document.querySelectorAll('[data-sites]')) {
+  button.onclick = async () => {
+    document.getElementById('sitesMessage').textContent = await browser.sites(button.dataset.sites) ?? '';
+  };
+}
 document.getElementById('cancel').onclick = () => window.close();
 window.onkeydown = (e) => { if (e.key === 'Escape') window.close(); };

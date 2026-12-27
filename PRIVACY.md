@@ -14,6 +14,10 @@ This covers the Eyeful browser extension and the Eyeful Windows app.
 - **The app's browsing data:** the app is a browser, so it also keeps cookies, sign-ins and cached files from the sites you
   open in it. The extension relies on your browser's own cookies and sign-ins, and does not keep a copy.
 
+- **The app's list of sites:** the app keeps the sites you save, and the addresses and titles of up to 2,000 pages you visit
+  in it, to suggest them in the address bar. The settings let you stop remembering visited sites, clear them, and remove
+  your saved sites. Bookmarks are only read from a file that you choose.
+
 To delete this data, remove the extension, or delete the app's folder in `%APPDATA%`.
 
 ## What the extension can access

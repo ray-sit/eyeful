@@ -22,7 +22,7 @@ test('starts with the main sites you use most, not single pages', () => {
   expect(urls('')).toEqual([
     'https://github.com/', 'https://www.youtube.com/', 'https://accounts.example.com/', 'https://old.example.org/', 'https://docs.google.com/',
   ]);
-  expect(pickSuggestions(history, '', { now })[1]).toEqual({ url: 'https://www.youtube.com/', title: 'YouTube', text: 'youtube.com', completes: false });
+  expect(pickSuggestions(history, '', { now })[1]).toEqual({ url: 'https://www.youtube.com/', title: 'YouTube', text: 'youtube.com', saved: false, completes: false });
 });
 
 test('typing puts the site first and then its pages', () => {
@@ -51,4 +51,18 @@ test('long lists are cut short, with room for pages', () => {
   expect(pickSuggestions(many, '', { now })).toHaveLength(8);
   const typed = pickSuggestions(many, 'site', { now }).map((s) => s.text.includes('/'));
   expect(typed).toEqual([false, false, false, false, false, true, true, true]);
+});
+
+test('saved sites come first, visited or not', () => {
+  const saved = [{ url: 'https://new.example/', title: 'Never opened' }, { url: 'https://github.com/ray/project', title: 'A project' }];
+  const pick = (text) => pickSuggestions(history, text, { now, saved });
+  expect(pick('').slice(0, 3).map((s) => [s.url, s.saved])).toEqual([
+    ['https://github.com/ray/project', true], ['https://new.example/', true], ['https://github.com/', false],
+  ]);
+  expect(pick('new')[0]).toMatchObject({ url: 'https://new.example/', saved: true, completes: true });
+  expect(pick('git').map((s) => s.url)).toEqual(['https://github.com/', 'https://github.com/ray/project']);
+  expect(pick('project')[0]).toMatchObject({ url: 'https://github.com/ray/project', saved: true, completes: false });
+  const many = Array.from({ length: 30 }, (_, i) => ({ url: `https://saved${i}.example/`, title: '' }));
+  expect(pickSuggestions(history, '', { now, saved: many }).filter((s) => s.saved)).toHaveLength(5);
+  expect(pickSuggestions([], '', { now, saved: many })).toHaveLength(8);
 });

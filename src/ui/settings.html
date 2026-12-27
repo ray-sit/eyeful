@@ -33,6 +33,16 @@
     <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
     <option value="15">All of them</option>
   </select>
+  <h2>Address bar</h2>
+  <label class="option"><input type="checkbox" name="rememberVisits"> Remember the sites I visit, to suggest them</label>
+  <p class="hint">They stay on this computer. Sites you save with the star are always suggested.</p>
+  <div class="sites">
+    <button type="button" data-sites="import">Import bookmarks…</button>
+    <button type="button" data-sites="clearVisited">Clear visited sites</button>
+    <button type="button" data-sites="clearSaved">Remove all saved sites</button>
+  </div>
+  <p id="sitesMessage" class="hint" role="status"></p>
+  <p class="hint">To bring your bookmarks from another browser, choose Export bookmarks in its bookmark manager, then import that file here.</p>
   <div class="actions">
     <p id="error" role="alert"></p>
     <button type="button" id="cancel">Cancel</button>

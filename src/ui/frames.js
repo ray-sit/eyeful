@@ -1,9 +1,21 @@
-/* global wireDividers, wireDrag, wirePanel */
+/* global wireDividers, wireDrag, wirePanel, wireSuggestions */
 const template = document.getElementById('header');
 const headers = new Map(); // pane id -> header element
 
 const drawDividers = wireDividers(({ key, index }, position) => browser.run('resize', null, { key, index, position }));
 const drawPanel = wirePanel((step) => browser.run('turnPanel', null, step));
+
+let suggestingId = null;
+let closing = null;
+// The list is a view of its own, as this page is below the websites.
+const suggestions = wireSuggestions({
+  find: browser.suggest,
+  draw(items, input) {
+    const { x, y, width, height } = input.getBoundingClientRect();
+    browser.run('suggestions', suggestingId, { items, box: { x, y, width, height } });
+  },
+  mark: (index) => browser.run('mark', suggestingId, index),
+});
 
 function createHeader(id) {
   const el = template.content.firstElementChild.cloneNode(true);
@@ -21,17 +33,25 @@ function createHeader(id) {
   input.onfocus = () => {
     input.value = input.dataset.url ?? '';
     input.select();
+    clearTimeout(closing);
+    suggestingId = id;
+    suggestions.open(input);
     browser.run('editing', id, true);
     browser.run('activate', id); // shortcuts act on the pane whose address you are in
   };
+  input.oninput = (e) => suggestions.type(e);
   input.onblur = () => {
+    closing = setTimeout(suggestions.close, 200); // a click on the list takes the focus too
     input.value = input.dataset.shown ?? '';
     browser.run('editing', id, false);
   };
   input.onkeydown = (e) => {
     if (e.key === 'Enter') {
-      browser.run('go', id, input.value);
+      const text = suggestions.chosen() ?? input.value;
       input.blur();
+      browser.run('go', id, text);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!e.altKey && suggestions.step(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
     } else if (e.key === 'Escape') {
       input.blur();
     }
@@ -53,7 +73,7 @@ function update(el, pane, index, state) {
   input.dataset.url = pane.url;
   input.dataset.shown = pane.error ?? (pane.title || pane.url);
   input.title = pane.url;
-  if (document.activeElement !== input) input.value = input.dataset.shown; // don't clobber typing
+  if (document.activeElement !== input || !document.hasFocus()) input.value = input.dataset.shown; // don't clobber typing
 
   const button = (name) => el.querySelector(`[data-run=${name}]`);
   button('back').disabled = !pane.canGoBack;
@@ -74,6 +94,9 @@ function update(el, pane, index, state) {
   button('mute').classList.toggle('audible', !pane.muted);
   const alone = !pane.muted && state.panes.length > 1 && state.panes.every((p) => p === pane || p.muted);
   button('solo').title = `${!alone ? 'Hear only this pane' : state.canBringBack ? 'Bring back the other sound' : 'Hear all panes'}${index < 9 ? ` (Alt+Shift+${index + 1})` : ''}`;
+  button('save').textContent = pane.saved ? '\uE735' : '\uE734';
+  button('save').title = `${pane.saved ? 'Remove from saved sites' : 'Save this site'} (Ctrl+D)`;
+  button('save').setAttribute('aria-pressed', pane.saved);
   const enlarged = !state.onlyActive && state.layout === 'focus' && pane.id === state.largeId;
   button('enlarge').title = enlarged ? 'Back to the previous layout' : 'Make this pane large';
   button('sync').hidden = !state.syncing;

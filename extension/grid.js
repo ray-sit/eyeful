@@ -391,21 +391,22 @@ function undo() {
   render();
 }
 
-const suggestions = createSuggestions(() => allowed.includes('history')); // a setting
+const suggestions = createSuggestions(() => allowed.includes('history'), (url) => go(active, url)); // a setting
+
+function go(pane, url) {
+  pane.input.blur();
+  if (url) navigate(pane, url);
+}
 
 function wireAddress(pane) {
   const { input } = pane;
-  const go = (url) => {
-    input.blur();
-    if (url) navigate(pane, url);
-  };
   // The page title is shown until you go to edit the address.
   input.onfocus = () => {
     input.value = pane.url;
     input.select();
     active = pane; // shortcuts act on the pane whose address you are in
     render();
-    suggestions.open(input, go);
+    suggestions.open(input);
   };
   input.oninput = (e) => suggestions.type(e);
   input.onblur = () => {
@@ -414,7 +415,7 @@ function wireAddress(pane) {
   };
   input.onkeydown = (e) => {
     if (e.key === 'Enter') {
-      go(suggestions.chosen() ?? toUrl(input.value));
+      go(pane, suggestions.chosen() ?? toUrl(input.value));
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!e.altKey && suggestions.step(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
     } else if (e.key === 'Escape') {

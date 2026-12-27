@@ -42,6 +42,8 @@
 ## 0.1.1 - 2026-12-27
 
 - Extension: F5 and Ctrl+R reload only the active pane. Ctrl+F5 still reloads the whole grid.
+- App: save sites with the star in the address bar (Ctrl+D), and get suggestions from them and from the sites you visit most.
+  The settings can import bookmarks from another browser, and turn off or clear visited sites.
 - Extension: address suggestions work like the browser's own. They start with the sites you visit most, put main sites before
   single pages, and finish the address of a site you use as you type.
 - Extension: reading your browser history is now optional. To get address suggestions from it, turn them on in the settings.

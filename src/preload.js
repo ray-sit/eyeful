@@ -5,8 +5,12 @@ contextBridge.exposeInMainWorld('browser', {
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
   groups: (action, name, value) => ipcRenderer.invoke('groups', action, name, value),
+  suggest: (text) => ipcRenderer.invoke('suggest', text),
+  sites: (action) => ipcRenderer.invoke('sites', action),
   capture: (which) => ipcRenderer.invoke('capture', which),
   deliver: (action, bytes, name) => ipcRenderer.invoke('deliver', action, bytes, name),
   onState: (callback) => ipcRenderer.on('state', (_e, state) => callback(state)),
+  onSuggestions: (callback) => ipcRenderer.on('suggestions', (_e, id, items) => callback(id, items)),
+  onMarked: (callback) => ipcRenderer.on('marked', (_e, index) => callback(index)),
   onFocusAddress: (callback) => ipcRenderer.on('focus-address', (_e, id) => callback(id)),
 });

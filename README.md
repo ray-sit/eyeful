@@ -127,6 +127,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+M | Mute or unmute this pane | ✓ | |
 | Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
 | Ctrl+L | Edit the address | ✓ | |
+| Ctrl+D | Save this site, or remove it | ✓ | |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom the page in the active pane, in Work mode | ✓ | |
 
 ## Good to know
@@ -150,6 +151,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
   hides until the mouse is at the top edge, whether address bars hide in the same way, whether panes you cannot see are paused, and whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history: first the sites you
   visit most, then matching pages as you type.
+- App: the star at the top of a pane saves its site. Click an address to see your saved sites and the ones you visit most,
+  or type to search them. In the settings you can import bookmarks from another browser, and turn off or clear visited sites.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 
 ## Privacy
