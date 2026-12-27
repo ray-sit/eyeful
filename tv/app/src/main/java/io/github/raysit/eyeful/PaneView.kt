@@ -149,6 +149,14 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     addView(message, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
 
+  /** A page keeps its zoom when the pane gets smaller, and its right side would be cut off. */
+  private val fit = Runnable { web.zoomBy(0.02f) } // as far out as the page goes: its full width
+
+  override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+    super.onSizeChanged(w, h, oldW, oldH)
+    for (wait in longArrayOf(300, 1500)) postDelayed(fit, wait) // the page needs a moment to take its new size
+  }
+
   private fun fail(why: String) {
     problem = why
     message.text = "$why.\nPress OK to try again."
@@ -331,6 +339,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   fun pause() = web.onPause()
   fun resume() = web.onResume()
   fun destroy() {
+    removeCallbacks(fit)
     removeAllViews()
     web.destroy()
   }

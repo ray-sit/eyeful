@@ -197,7 +197,10 @@ function drawPanes(list, isMap) {
   if (!state.panes.length && isMap) {
     const none = document.createElement('p');
     none.className = 'none';
-    none.textContent = 'Nothing on the TV yet. Add an address or a search.';
+    const [logo, title] = [document.createElement('img'), document.createElement('b')];
+    Object.assign(logo, { src: 'icon.svg', alt: '', width: 56, height: 56 });
+    title.textContent = 'Nothing on the TV yet';
+    none.append(logo, title, 'Add an address or a search.');
     list.append(none);
   }
   // In Single the others are behind the one in view, so on the map they get a row at the bottom.

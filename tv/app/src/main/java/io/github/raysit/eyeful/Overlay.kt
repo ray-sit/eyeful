@@ -57,7 +57,7 @@ class Overlay(context: Context) : View(context) {
   fun showCode(link: String?, number: String, note: String) {
     this.number = number
     this.note = note
-    address = link?.substringBefore('#')
+    address = link?.substringBefore("/#")
     code = if (link == null) Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565) else qr(link)
     // All of this is drawn, so a screen reader needs it in words.
     contentDescription = (if (link == null) "Eyeful. This TV is not on a network. " else "Eyeful. On a phone or computer, open $address and enter ${number.take(3)} ${number.drop(3)}. ") + note.trim()
@@ -71,7 +71,7 @@ class Overlay(context: Context) : View(context) {
   }
 
   private fun qr(link: String): Bitmap {
-    val bits = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3))
+    val bits = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0))
     val pixels = IntArray(bits.width * bits.height) { if (bits[it % bits.width, it / bits.width]) Color.BLACK else Color.WHITE }
     return Bitmap.createBitmap(pixels, bits.width, bits.height, Bitmap.Config.RGB_565)
   }
@@ -150,10 +150,10 @@ class Overlay(context: Context) : View(context) {
     canvas.drawColor(0xFF17214D.toInt())
     for (glow in glows) canvas.drawPaint(glow)
     val left = 180 * unit
-    logo.setBounds(left.toInt(), (238 * unit).toInt(), (left + 112 * unit).toInt(), (350 * unit).toInt())
+    logo.setBounds(left.toInt(), (378 * unit).toInt(), (left + 112 * unit).toInt(), (490 * unit).toInt())
     logo.draw(canvas)
-    write(canvas, "Eyeful", left + 140 * unit, 326 * unit, 88f, Color.WHITE, true)
-    var y = 440 * unit
+    write(canvas, "Eyeful", left + 140 * unit, 466 * unit, 88f, Color.WHITE, true)
+    var y = 580 * unit
     fun line(words: String, color: Int = SOFT) { write(canvas, words, left, y, 36f, color, room = width - left - 760 * unit); y += 58 * unit }
     if (address == null) {
       line("This TV is not on a network.", AMBER)
@@ -167,7 +167,11 @@ class Overlay(context: Context) : View(context) {
     for (part in note.lines().filter { it.isNotEmpty() }) line(part, AMBER)
     val size = 520 * unit
     val at = RectF(width - 180 * unit - size, 180 * unit, width - 180 * unit, 180 * unit + size)
-    canvas.drawBitmap(code, Rect(0, 0, code.width, code.height), at, null) // sharp, not smoothed
+    fill.style = Paint.Style.FILL
+    fill.color = Color.WHITE
+    canvas.drawRoundRect(at, 24 * unit, 24 * unit, fill)
+    val edge = size * 4 / (code.width + 8) // phones need four squares of white around it
+    canvas.drawBitmap(code, Rect(0, 0, code.width, code.height), RectF(at.left + edge, at.top + edge, at.right - edge, at.bottom - edge), null) // sharp, not smoothed
     write(canvas, "Or on a computer, open", at.left, at.bottom + 54 * unit, 28f, SOFT)
     write(canvas, address!!, at.left, at.bottom + 100 * unit, 36f, Color.WHITE, true)
     write(canvas, "and enter this number", at.left, at.bottom + 146 * unit, 28f, SOFT)
