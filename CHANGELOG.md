@@ -6,6 +6,7 @@
 - Make your own grid in the new **Custom** layout: drop a pane at any edge of another one, and drag the bars to resize them.
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
   are amber for the panes you can hear, in place of a speaker beside each number.
+- Going from Focus to Single keeps the large pane in view, not the pane you last clicked or added.
 - In Focus and Single you can also turn on the sound of other panes, with their speaker or by right-clicking their number.
 - Undo also opens a pane again after you close it.
 - Closing the pane you were listening to no longer leaves silence.

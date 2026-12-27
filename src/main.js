@@ -341,6 +341,12 @@ function selectNext(step) {
 
 function setOnlyActive(on) {
   if (on && soundId() === null) viewMuted = false;
+  const large = findPane(largeId);
+  if (on && !onlyActive && layout === 'focus' && large && large.id !== activeId) { // keep the large pane in view
+    const hadFocus = findPane(activeId)?.view.webContents.isFocused();
+    activeId = large.id;
+    if (hadFocus) large.view.webContents.focus();
+  }
   onlyActive = on && panes.length > 0;
   relayout();
 }

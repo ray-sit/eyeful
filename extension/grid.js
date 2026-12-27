@@ -980,6 +980,10 @@ function shortcut(code, shift) {
 
 function setOnlyActive(on) {
   if (on && !soundPane()) viewMuted = false;
+  if (on && !onlyActive && layout === 'focus' && large && large !== active) { // keep the large pane in view
+    if (document.activeElement === active?.frame) large.frame.focus();
+    active = large;
+  }
   onlyActive = on && panes.length > 0;
   render();
 }
