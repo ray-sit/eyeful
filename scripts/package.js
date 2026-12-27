@@ -28,6 +28,8 @@ copyFileSync('LICENSE', join(folder, 'LICENSE.eyeful.txt'));
 console.log(`Built ${folder}`);
 
 if (process.argv.includes('--zip')) {
+  const section = readFileSync('CHANGELOG.md', 'utf8').split(/^## /m).find((part) => part.startsWith(`${version} `));
+  if (!section) throw new Error(`CHANGELOG.md has no section for ${version}.`);
   rmSync('release', { recursive: true, force: true });
   mkdirSync('release');
   const app = `Eyeful-${version}-windows-x64.zip`;
@@ -40,5 +42,6 @@ if (process.argv.includes('--zip')) {
     `${new Bun.CryptoHasher('sha256').update(readFileSync(join('release', name))).digest('hex')}  ${name}\n`
   ));
   writeFileSync(join('release', 'SHA256SUMS.txt'), sums.join(''));
+  writeFileSync(join('release', 'NOTES.md'), section.slice(section.indexOf('\n')).trim());
   console.log(sums.join(''));
 }

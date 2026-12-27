@@ -38,6 +38,8 @@
     <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
     <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
   </fieldset>
+  <label class="option"><input type="checkbox" name="suggestHistory"> Suggest addresses from my browser history</label>
+  <p class="hint">Your browser will ask for permission. The suggestions stay on this computer.</p>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
   <p class="hint">Narrow windows always do.</p>
   <p id="error" role="alert"></p>
@@ -66,6 +68,7 @@
   <tr><th colspan="2" scope="rowgroup" class="heading">Panes</th></tr>
   <tr><th scope="row">Alt+1 to 9</th><td>Go to that pane</td></tr>
   <tr><th scope="row">Alt+, and Alt+.</th><td>Previous or next pane</td></tr>
+  <tr><th scope="row">F5 or Ctrl+R</th><td>Reload this pane</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
   <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, from any tab</td></tr>
 </tbody>
@@ -79,7 +82,7 @@
     <span class="number"></span>
     <button class="icon" data-run="back" aria-label="Back" title="Back">&#xE72B;</button>
     <button class="icon" data-run="forward" aria-label="Forward" title="Forward">&#xE72A;</button>
-    <button class="icon" data-run="reload" aria-label="Reload" title="Reload">&#xE72C;</button>
+    <button class="icon" data-run="reload" aria-label="Reload" title="Reload (F5)">&#xE72C;</button>
     <button class="icon" data-run="home" aria-label="Home" title="Home">&#xE80F;</button>
     <input list="history" spellcheck="false" aria-label="Address, search or history">
     <button data-run="openBlocked" class="blocked" hidden></button>

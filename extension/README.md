@@ -19,7 +19,7 @@ only removed inside the grid, but do your banking and similar in a normal tab.
 | Permission | Why it is needed |
 | --- | --- |
 | Read and change data on all sites | Show any site in a pane, and control its sound, pop-ups and full screen |
-| Browsing history | Suggest addresses as you type; the suggestions stay in your browser |
+| Browsing history (optional) | Suggest addresses as you type. Off until you turn it on in the settings; the suggestions stay in your browser |
 | Storage | Remember your panes and settings |
 | Context menus | **Open link in Eyeful** |
 

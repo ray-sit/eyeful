@@ -20,7 +20,7 @@ There are two versions with the same controls.
 
 | | Windows app | Browser extension |
 | --- | --- | --- |
-| Works on | Windows 10 and 11 (64-bit) | Brave; probably Chrome and other Chromium browsers, but only tested in Brave |
+| Works on | Windows 10 and 11 (64-bit) | Brave and Chrome; probably other Chromium browsers too |
 | Your existing logins | No, sign in again | Yes |
 | Your ad blocker and other extensions | No | Depends on the extension; not tested |
 | Netflix and other copy-protected video | No | Possibly; not tested |
@@ -63,6 +63,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
 | Alt+1 to 9 | Go to that pane | ✓ | ✓ |
 | Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
+| F5 or Ctrl+R | Reload this pane | ✓ | ✓ |
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
@@ -71,7 +72,6 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+M | Mute or unmute this pane | ✓ | |
 | Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
 | Ctrl+L | Edit the address | ✓ | |
-| F5 | Reload | ✓ | |
 | Alt+Left, Alt+Right | Back or forward | ✓ | |
 | Alt+Home | Go to the homepage | ✓ | |
 
@@ -82,6 +82,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets the homepage, what opens at the start, and whether the bar shows only icons.
+  In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 
 ## Privacy
@@ -89,6 +90,13 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 Eyeful has no server, analytics or accounts. Your panes and settings stay on your computer: the app keeps them, with your
 sign-ins, in `%APPDATA%\Eyeful`, and the extension uses your browser's extension storage. Text in the address bar that is
 not an address is sent to Google as a search. The pages you open follow their own privacy policies, as in any browser.
+
+## Security checks
+
+Every change is linted, tested, scanned by [CodeQL](https://codeql.github.com) and checked for packages with known
+vulnerabilities, and the scans run again every week. Dependabot suggests package updates, including Electron's.
+These tools catch common mistakes; they are not a security audit. Please report a vulnerability privately through
+**Security > Report a vulnerability** on GitHub, not in a public issue.
 
 ## Development
 
@@ -98,6 +106,7 @@ You need Windows and [Bun](https://bun.sh).
 bun install
 bun run start     # run the app from source
 bun run test
+bun run lint
 bun run package   # build the app into dist/ (close Eyeful first)
 bun run smoke     # check that the built app starts
 bun run release   # package, and also write the release zips into release/
@@ -118,10 +127,15 @@ while the window and taskbar show Eyeful's.
 
 ### Releasing
 
-1. Set the new version in both `package.json` and `extension/manifest.json`, and commit it.
-2. Tag that commit and push the tag: `git tag v0.2.0`, then `git push origin v0.2.0`.
+Finished changes go to `main` with a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). To release them:
 
-GitHub Actions then tests and packages both versions, and publishes a release with the two zips and their checksums.
+1. Set the new version in `package.json` and `extension/manifest.json`, rename **Unreleased** in the changelog to that
+   version, and commit. Fixes and small changes raise the last number (0.1.1); new features raise the middle one (0.2.0).
+2. Push it and wait for the **Build** and **Security** checks to pass.
+3. Tag that commit and push the tag: `git tag v0.2.0`, then `git push origin v0.2.0`.
+
+GitHub Actions then tests and packages both versions, and publishes a release with the two zips, their checksums and the
+notes from the changelog.
 
 ## Licence
 

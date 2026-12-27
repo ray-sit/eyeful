@@ -212,6 +212,8 @@ function wireAddress(pane) {
     input.value = pane.url;
     input.select();
     suggest('');
+    active = pane; // shortcuts act on the pane whose address you are in
+    render();
   };
   input.oninput = () => suggest(input.value);
   input.onblur = () => { input.value = pane.title || pane.url; };
@@ -228,6 +230,7 @@ function wireAddress(pane) {
 
 let suggestion = 0;
 async function suggest(text) {
+  if (!chrome.history) return byId('history').replaceChildren(); // not allowed in the settings
   const request = ++suggestion;
   const found = await chrome.history.search({ text, maxResults: 12, startTime: 0 });
   if (request !== suggestion) return; // a newer keystroke is already being answered
@@ -456,7 +459,11 @@ chrome.runtime.onMessage.addListener((message) => {
 
 const settingsForm = byId('settings');
 
-byId('openSettings').onclick = () => {
+// Being allowed to read the history is the setting itself, so nothing else is stored.
+const HISTORY = { permissions: ['history'] };
+
+byId('openSettings').onclick = async () => {
+  settingsForm.suggestHistory.checked = await chrome.permissions.contains(HISTORY);
   settingsForm.homepage.value = settings.homepage;
   settingsForm.startup.value = settings.startup;
   settingsForm.iconsOnly.checked = settings.iconsOnly;
@@ -465,12 +472,20 @@ byId('openSettings').onclick = () => {
 };
 byId('help').onclick = () => byId('helpDialog').showModal();
 byId('cancel').onclick = () => byId('settingsDialog').close();
-settingsForm.onsubmit = (e) => {
+settingsForm.onsubmit = async (e) => {
   e.preventDefault();
   const homepage = toAddress(settingsForm.homepage.value);
   if (!homepage) {
     byId('error').textContent = 'Enter a web address, such as youtube.com.';
     settingsForm.homepage.focus();
+    return;
+  }
+  // First, because the browser only shows its question in direct response to a click.
+  if (!settingsForm.suggestHistory.checked) {
+    await chrome.permissions.remove(HISTORY);
+  } else if (!await chrome.permissions.request(HISTORY)) {
+    settingsForm.suggestHistory.checked = false;
+    byId('error').textContent = 'Your browser did not allow access to the history.';
     return;
   }
   settings = { homepage, startup: settingsForm.startup.value, iconsOnly: settingsForm.iconsOnly.checked };
@@ -484,6 +499,7 @@ settingsForm.onsubmit = (e) => {
 function shortcut(code, shift) {
   if (code === 'F9') return setOnlyActive(!onlyActive);
   if (code === 'F1') return byId('helpDialog').showModal();
+  if (code === 'F5' || code === 'KeyR') return active && commands.reload(active);
   if (code === 'KeyM') return active && commands.mute(active);
   if (code === 'Comma') return selectNext(-1);
   if (code === 'Period') return selectNext(1);
@@ -517,10 +533,14 @@ for (const button of document.querySelectorAll('[data-layout]')) {
     setLayout(button.dataset.layout);
   };
 }
+const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
+  || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code))
+  // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
+  || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 window.addEventListener('keydown', (e) => {
   const dialog = document.querySelector('dialog[open]');
   if (e.key === 'Escape' && watching && e.target.localName !== 'input' && !dialog) setWatching(false);
-  if (dialog || !((e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code)) || ['F1', 'F9'].includes(e.key))) return;
+  if (dialog || !isShortcut(e)) return;
   e.preventDefault();
   if (!e.repeat) shortcut(e.code, e.shiftKey);
 });

@@ -11,6 +11,7 @@ function createHeader(id) {
   input.onfocus = () => {
     input.value = input.dataset.url ?? '';
     input.select();
+    browser.run('activate', id); // shortcuts act on the pane whose address you are in
   };
   input.onblur = () => { input.value = input.dataset.shown ?? ''; };
   input.onkeydown = (e) => {

@@ -31,6 +31,7 @@ jobs:
             throw "The tag is $env:GITHUB_REF_NAME but package.json says $version."
           }
       - run: bun install --frozen-lockfile
+      - run: bun run lint
       - run: bun run test
       - run: bun run release
       - run: bun run smoke
@@ -54,7 +55,9 @@ jobs:
           name: eyeful
           path: release
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Eyeful $GITHUB_REF_NAME" --generate-notes
+        run: |
+          mv release/NOTES.md .
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Eyeful $GITHUB_REF_NAME" --notes-file NOTES.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -312,8 +312,12 @@ function paneShim(signInHosts) {
     setWatching(gridWatching);
   }, true);
 
+  const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
+    || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code))
+    // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
+    || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
   window.addEventListener('keydown', (e) => {
-    if ((e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code)) || ['F1', 'F9'].includes(e.key)) {
+    if (isShortcut(e)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!e.repeat) send({ type: 'key', code: e.code, shift: e.shiftKey });

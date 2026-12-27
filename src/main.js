@@ -23,7 +23,7 @@ const ALLOWED_PERMISSIONS = new Set([
 let win;
 let framesView; // bottom layer: the header strip of each pane
 let topbarView; // top layer: global controls; slides over the panes in watch mode
-let panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
+const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
 let activeId = null;
 let layout = 'auto';
@@ -511,6 +511,10 @@ const paneCommands = {
     if (pane.blocked?.url) addPane(pane.blocked.url, { muted: true });
   },
   close: closePane,
+  activate: (pane) => {
+    activeId = pane.id;
+    publish();
+  },
   address: (pane) => {
     setWatching(false);
     framesView.webContents.focus();
