@@ -6,9 +6,9 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <div class="topbar">
-  <button id="add" title="Add a pane"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
+  <button id="add" title="Add a pane (Alt+N)"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
   <button id="groups" title="Groups: save these panes, or open a saved set"><span class="glyph icon" aria-hidden="true">&#xE8F1;</span><span class="label">Groups</span></button>
-  <button id="undoGroup" class="neutral" title="Go back to the panes from before" hidden><span class="glyph icon" aria-hidden="true">&#xE7A7;</span><span class="label">Undo</span></button>
+  <button id="undo" class="neutral" hidden><span class="glyph icon" aria-hidden="true">&#xE7A7;</span><span class="label">Undo</span></button>
   <div class="group" role="group" aria-label="Layout">
     <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
     <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
@@ -22,23 +22,28 @@
     <button id="next" class="icon" title="Next pane (Alt+.)" aria-label="Next pane">&#xE76C;</button>
   </div>
   <button id="panel"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1" opacity=".35"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label"></span></button>
-  <button id="pauseHidden" title="Pause videos in panes that are hidden"><span class="glyph icon" aria-hidden="true">&#xE769;</span><span class="label">Pause hidden</span></button>
   <div class="spacer"></div>
   <div class="group" role="group" aria-label="Mode">
     <button data-mode="media" title="Media mode: sound follows what you watch, and hidden videos pause"><span class="glyph icon" aria-hidden="true">&#xE714;</span><span class="label">Media</span></button>
     <button data-mode="work" title="Work mode: panes you can resize, new panes start muted, and hidden pages keep running"><span class="glyph icon" aria-hidden="true">&#xE821;</span><span class="label">Work</span></button>
   </div>
   <button id="muteAll"><span class="glyph icon" aria-hidden="true">&#xE74F;</span><span class="label">Mute all</span></button>
-  <button id="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">?</button>
+  <button id="help" title="Help and keyboard shortcuts (F1)" aria-label="Help and keyboard shortcuts">?</button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">&#xE713;</button>
   <button id="watch" class="neutral"><span class="glyph icon" aria-hidden="true">&#xE740;</span><span class="label">Full screen</span></button>
 </div>
 <div class="hot-edge"></div>
-<div id="empty" class="empty" hidden>No panes open. Use “Add pane” to start.</div>
+<div id="empty" class="empty" hidden>
+  <p>No panes open.</p>
+  <button class="primary">Add pane</button>
+  <p class="or" hidden>Or open a group:</p>
+  <div class="empty-groups"></div>
+</div>
 <dialog id="settingsDialog" aria-label="Settings">
 </dialog>
 <dialog id="groupsDialog" aria-label="Groups">
 <form id="groupsForm" class="settings">
+  <h1>Groups</h1>
   <button type="button" class="undo" hidden>Go back to the panes from before</button>
   <ul class="group-list"></ul>
   <p class="hint none">A group remembers a set of pages, their layout and which are muted. Open a few panes, then save them here.</p>
@@ -51,8 +56,16 @@
   <div class="actions"><button type="button" class="close">Close</button></div>
 </form>
 </dialog>
-<dialog id="helpDialog" aria-label="Keyboard shortcuts">
+<dialog id="helpDialog" aria-label="Help">
 <form method="dialog" class="settings">
+<h1>Help</h1>
+<ul class="how-to">
+  <li><b>Add a video or page:</b> choose Add pane, then pick something on the homepage, or type an address or a search at the top of the pane.</li>
+  <li><b>Hear only one:</b> click the headphones at the top of its pane. An amber number in the top bar means that pane has sound.</li>
+  <li><b>Make one large:</b> choose Focus, then click the number of the pane you want large. Single shows just one.</li>
+  <li><b>Keep a set for another day:</b> save it under Groups, and open it there again.</li>
+  <li><b>Hide everything but the videos:</b> choose Full screen. Esc brings the bars back.</li>
+</ul>
 <table class="shortcuts">
 <tbody>
   <tr><th colspan="2" scope="rowgroup" class="heading">Watch</th></tr>
@@ -72,7 +85,17 @@
   <tr><th scope="row">Alt+1 to 9</th><td>Go to that pane</td></tr>
   <tr><th scope="row">Alt+, and Alt+.</th><td>Previous or next pane</td></tr>
   <tr><th scope="row">Alt+Page Up or Page Down</th><td>Turn the page of the Focus panel</td></tr>
+  <tr><th scope="row">Alt+N, Alt+W</th><td>Add or close a pane</td></tr>
+</tbody>
+<tbody>
+  <tr><th colspan="2" scope="rowgroup" class="heading">Page</th></tr>
+  <tr><th scope="row">Alt+L</th><td>Edit the address</td></tr>
   <tr><th scope="row">F5 or Ctrl+R</th><td>Reload this pane</td></tr>
+  <tr><th scope="row">Alt+Left, Alt+Right</th><td>Back or forward</td></tr>
+  <tr><th scope="row">Alt+Home</th><td>Go to the homepage</td></tr>
+</tbody>
+<tbody>
+  <tr><th colspan="2" scope="rowgroup" class="heading">Opening pages</th></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
   <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, and choose which Eyeful tab</td></tr>
   <tr><th scope="row">Right-click a page or tab</th><td>“Open this page in Eyeful”, and choose which one</td></tr>
@@ -86,16 +109,17 @@
 <template id="header">
   <div class="header">
     <span class="number"></span>
-    <button class="icon" data-run="back" aria-label="Back" title="Back">&#xE72B;</button>
-    <button class="icon" data-run="forward" aria-label="Forward" title="Forward">&#xE72A;</button>
+    <button class="icon" data-run="back" aria-label="Back" title="Back (Alt+Left)">&#xE72B;</button>
+    <button class="icon" data-run="forward" aria-label="Forward" title="Forward (Alt+Right)">&#xE72A;</button>
     <button class="icon" data-run="reload" aria-label="Reload" title="Reload (F5)">&#xE72C;</button>
-    <button class="icon" data-run="home" aria-label="Home" title="Home">&#xE80F;</button>
+    <button class="icon" data-run="home" aria-label="Home" title="Home (Alt+Home)">&#xE80F;</button>
     <input list="history" spellcheck="false" aria-label="Address, search or history">
     <button data-run="openBlocked" class="blocked" hidden></button>
     <button class="icon" data-run="mute"></button>
     <button class="icon" data-run="solo" aria-label="Hear only this">&#xE7F6;</button>
-    <button class="icon" data-run="enlarge" aria-label="Enlarge" title="Enlarge this pane, or return to the grid">&#xE740;</button>
-    <button class="icon" data-run="close" aria-label="Close pane" title="Close pane">&#xE711;</button>
+    <button class="icon" data-run="sync" aria-label="Scroll with the others" hidden>&#xE71B;</button>
+    <button class="icon" data-run="enlarge" aria-label="Enlarge"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg></button>
+    <button class="icon" data-run="close" aria-label="Close pane" title="Close pane (Alt+W)">&#xE711;</button>
   </div>
 </template>
 <script type="module" src="grid.js"></script>

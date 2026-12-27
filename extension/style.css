@@ -21,9 +21,10 @@ button {
 button:hover:not(:disabled) { background: var(--button); }
 button:disabled { opacity: .3; }
 button.on { background: var(--accent); color: #fff; }
+button.on:hover:not(:disabled) { background: var(--accent-hover); }
 /* Blue means selected; amber means you can hear it. */
 button.audible { color: #ffb52e; }
-button.on.audible { background: #ffb52e; color: #15171c; }
+button.on.audible, button.on.audible:hover:not(:disabled) { background: #ffb52e; color: #15171c; }
 button .icon, button.icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
 :focus-visible { outline: 2px solid var(--highlight); outline-offset: -2px; }
 .on:focus-visible, .primary:focus-visible { outline-color: #fff; }
@@ -41,7 +42,7 @@ button .icon, button.icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Asset
 svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px; }
 .glyph + .label { margin-left: 6px; }
 /* Screen readers still get the text of a button that shows only its icon. */
-.icons-only .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fewer-labels :is(#groups, #muteAll, #watch) .label, .no-layout-labels :is([data-layout], #single, #panel) .label, .icons-only .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .primary { background: var(--accent); color: #fff; }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
 
@@ -52,19 +53,21 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 }
 .header.active { background: var(--bar-active); border-top-color: var(--highlight); }
 .header input {
-  flex: 1; min-width: 40px; height: 24px; margin: 0 4px; padding: 0 8px;
+  flex: 1; min-width: 0; height: 24px; margin: 0 4px; padding: 0 8px;
   border: 0; border-radius: 5px; background: var(--field); color: inherit; font: inherit;
 }
+.header button { flex: none; }
+.header svg.glyph { width: 14px; height: 12px; vertical-align: -1px; opacity: .85; }
+.header .blocked { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .header [data-run=close] { margin-left: 6px; }
-@container (max-width: 360px) {
-  [data-run=back], [data-run=forward] { display: none; }
-}
-@container (max-width: 240px) {
-  [data-run=home] { display: none; }
-}
-@container (max-width: 205px) {
-  [data-run=reload] { display: none; }
-}
+/* A narrow pane keeps what you need most; its Close button always stays. */
+@container (max-width: 360px) { [data-run=home] { display: none; } }
+@container (max-width: 300px) { [data-run=back], [data-run=forward] { display: none; } }
+@container (max-width: 240px) { [data-run=reload] { display: none; } }
+@container (max-width: 210px) { [data-run=solo], [data-run=sync] { display: none; } }
+@container (max-width: 180px) { [data-run=enlarge] { display: none; } }
+@container (max-width: 125px) { .header input { display: none; } }
+@container (max-width: 100px) { .number { display: none; } }
 .header.failed input { color: #ff9a8f; }
 /* The page buttons at the end of the panel in the Focus view. */
 .pager { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; background: var(--bar); }
@@ -82,7 +85,8 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .tools-status { padding: 3px 6px; }
 .tools .handle { color: var(--highlight); cursor: grab; touch-action: none; }
 .tools .handle:active { cursor: grabbing; }
-.settings label[for=perPage] { display: block; margin: 18px 0 6px; }
+.tools .handle.on { color: #fff; } /* shrunk, while scrolling is synced */
+.settings label[for=perPage] { display: block; margin: 16px 0 6px; }
 .settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: var(--field); color: inherit; font: inherit; }
 #panel[data-side=left] svg { transform: scaleX(-1); }
 #panel[data-side=bottom] svg { transform: rotate(90deg); }
@@ -93,30 +97,47 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .divider:hover, .divider:active { background: var(--highlight); }
 .divider:focus-visible { background: var(--highlight); outline: none; }
 .dragging iframe { pointer-events: none; }
-.empty { display: grid; place-items: center; height: 100%; color: #8e95a3; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 100%; color: #b9bfca; font-size: 14px; }
+.empty p { margin: 0; }
+.empty button { height: 36px; padding: 0 18px; font-size: 14px; }
+.empty .empty-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 600px; }
 .settings { accent-color: var(--accent); padding: 18px 20px; font-size: 14px; }
 .settings .homepage {
   width: 100%; height: 32px; margin-top: 6px; padding: 0 10px; border: 1px solid #737b8c;
   border-radius: 5px; background: var(--field); color: inherit; font: inherit;
 }
 .settings .homepage + label { display: block; margin-top: 12px; }
-.settings .hint { margin: 4px 0 16px; color: #8e95a3; }
+/* The windows with a form. They scroll if they have to, with their buttons in view. */
+:root:has(> body > .settings), dialog { color-scheme: dark; }
+body:has(> .settings) { height: auto; overflow: auto; background: var(--bar); }
+.settings h1 { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
+.settings h2 { margin: 24px 0 10px; padding-top: 14px; border-top: 1px solid var(--button); color: #b9bfca; font-size: 13px; font-weight: 600; }
+.settings h2:first-child, .settings h1 + h2 { margin-top: 0; padding-top: 0; border: 0; }
+.settings h2 + .option { margin-top: 0; }
+.settings .homepage + fieldset { margin-top: 16px; }
+.settings .hint { margin: 4px 0 16px; color: #9aa1af; }
+.settings h2 + .hint { margin: 0 0 12px; }
 .settings fieldset { margin: 0; padding: 0; border: 0; }
 .settings legend { padding: 0; }
 .settings fieldset label { display: block; margin-top: 8px; }
 .settings .option { display: block; margin-top: 16px; }
 .settings .option + .hint { margin: 4px 0 0 22px; }
-.settings #error { min-height: 20px; margin: 10px 0; color: #ff9a8f; }
-.settings .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.settings .actions {
+  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  margin: 18px -20px -18px; padding: 12px 20px; border-top: 1px solid var(--button); background: var(--bar);
+}
+.settings .actions button { height: 32px; padding: 0 14px; }
+.settings #error { flex: 1; margin: 0; color: #ff9a8f; }
 dialog { width: 460px; padding: 0; border: 1px solid var(--button); border-radius: 10px; background: var(--bar); color: inherit; }
 dialog::backdrop { background: #000a; }
 .number { min-width: 20px; text-align: center; font-weight: 600; color: #8e95a3; }
 .active .number { color: var(--highlight); }
 .blocked { color: #ffc46b; }
 .panes { min-width: 0; }
-#chips { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.chip { display: flex; flex: none; }
-.chip .muted { opacity: .5; }
+#chips { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; }
+.chip.audible { box-shadow: inset 0 -2px #ffb52e; }
+.chip.on.audible, .chip.on.audible:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .group-list { display: grid; gap: 4px; max-height: 180px; margin: 0 0 16px; padding: 0; overflow-y: auto; list-style: none; }
 .group-list:empty { display: none; }
 .group-list li { display: flex; gap: 4px; align-items: center; }
@@ -134,12 +155,14 @@ dialog::backdrop { background: #000a; }
 .shortcuts th { width: 45%; padding: 5px 12px 5px 0; text-align: left; font-weight: 600; white-space: nowrap; }
 .shortcuts .heading { padding-top: 12px; color: #8e95a3; font-size: 12px; }
 .shortcuts tbody:first-child .heading { padding-top: 0; }
-.shortcuts + .actions { margin-top: 12px; }
+.how-to { margin: 0 0 20px; padding: 0; color: #b9bfca; line-height: 1.45; list-style: none; }
+.how-to li + li { margin-top: 6px; }
+.how-to b { color: #fff; font-weight: 600; }
 .shortcuts td { padding: 5px 0; color: #b9bfca; }
 [hidden] { display: none !important; }
-.options { height: auto; max-width: 500px; overflow: auto; }
-.options .intro { margin: 18px 20px 0; color: #b9bfca; font-size: 14px; }
-.options #saved { min-height: 20px; margin: 0 20px 16px; text-align: right; }
+.options > .settings { max-width: 520px; margin: 0 auto; }
+#saved { flex: 1; margin: 0; }
+#saved:empty { flex: none; }
 iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; }
 .hot-edge { position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; }
 body:not(.bar-hides) .hot-edge { display: none; }

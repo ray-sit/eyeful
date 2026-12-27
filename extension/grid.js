@@ -33,7 +33,6 @@ let previousLayout = 'auto'; // what Enlarge goes back to
 let large = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
-let pauseHidden = true;
 let syncScroll = false; // only in the Work mode
 let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
@@ -49,7 +48,8 @@ let used = Date.now(); // when this tab was last in front, to know which one to 
 let group = null; // the name of the group that is open
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
-let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
+let lastClosed = null; // the pane that was closed last
+let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it for groups
 
 // ---------- browser plumbing ----------
 
@@ -87,7 +87,12 @@ function injectShim(tabId) {
 
 /** The optional permissions the user has given. The browser's own objects stay after one is taken back. */
 let allowed = [];
-const checkAllowed = async () => { allowed = (await chrome.permissions.getAll()).permissions; };
+let canCapture = false;
+const checkAllowed = async () => {
+  const { permissions, origins } = await chrome.permissions.getAll();
+  allowed = permissions;
+  canCapture = origins.includes('<all_urls>');
+};
 chrome.permissions.onAdded.addListener(checkAllowed);
 chrome.permissions.onRemoved.addListener(checkAllowed);
 
@@ -131,10 +136,10 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.indexOf(large)),
-  panes: panes.map(({ url, muted, zoom }) => ({ url, muted, ...(zoom !== 1 && { zoom }) })),
+  panes: panes.map(({ url, muted, zoom, synced }) => ({ url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }) })),
 });
 
-const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), pauseHidden, syncScroll, group, used } });
+const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), syncScroll, group, used } });
 /** The settings and groups belong to all Eyeful tabs. */
 const saveShared = () => chrome.storage.local.set({ settings, groups, tools });
 
@@ -173,14 +178,17 @@ function step(pane, by) {
 /** Where new panes open. */
 const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homepage);
 
-function addPane(url = homepage(), muted = mode === 'work', activate = true) {
+/** A new pane starts muted if you already hear another one. */
+const startsMuted = () => mode === 'work' || panes.some((p) => !p.muted);
+
+function addPane(url = homepage(), muted = startsMuted(), activate = true) {
   if (panes.length >= MAX_PANES) return null;
   const frame = document.createElement('iframe');
   frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
   const header = byId('header').content.firstElementChild.cloneNode(true);
   const edge = document.createElement('div');
   edge.className = 'pane-edge';
-  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, zoom: 1, blocked: null, history: [], index: -1 };
+  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, zoom: 1, synced: true, blocked: null, history: [], index: -1 };
   for (const button of header.querySelectorAll('[data-run]')) {
     button.onclick = () => commands[button.dataset.run](pane);
   }
@@ -196,13 +204,26 @@ function addPane(url = homepage(), muted = mode === 'work', activate = true) {
   return pane;
 }
 
-function reopen({ url, muted, zoom }) {
+function reopen({ url, muted, zoom, synced }) {
   const pane = addPane(url, Boolean(muted), false);
-  if (pane) pane.zoom = readZoom(zoom);
+  if (pane) Object.assign(pane, { zoom: readZoom(zoom), synced: synced !== false });
+}
+
+/** For the Add button. In the Work mode you can type an address right away. */
+function addNew() {
+  const pane = addPane();
+  if (pane && mode === 'work') editAddress(pane);
+}
+
+function editAddress(pane) {
+  revealHeader(pane); // it may be hidden; while you type it stays
+  pane.input.focus();
+  revealHeader(null);
 }
 
 function setLayout(value) {
   if (value === 'focus' && !soundPane()) viewMuted = false;
+  if (value === 'focus' && (onlyActive || layout !== 'focus')) large = active ?? large;
   if (layout !== 'focus') previousLayout = layout;
   layout = value;
   onlyActive = false;
@@ -276,6 +297,10 @@ const commands = {
     }
     render();
   },
+  sync(pane) {
+    pane.synced = !pane.synced;
+    render();
+  },
   enlarge(pane) {
     if (!onlyActive && layout === 'focus' && large === pane) {
       setLayout(previousLayout);
@@ -286,6 +311,10 @@ const commands = {
   },
   close(pane) {
     const index = panes.indexOf(pane);
+    const { url, muted, zoom, synced } = pane;
+    lastClosed = { url, muted, zoom, synced, index, large: large === pane, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane) };
+    undoUntil = Date.now() + 15000;
+    setTimeout(render, 15100);
     panes = panes.filter((p) => p !== pane);
     if (active === pane) active = panes[Math.min(index, panes.length - 1)] ?? null;
     if (large === pane) large = panes[0] ?? null;
@@ -293,9 +322,37 @@ const commands = {
     pane.frame.remove();
     pane.header.remove();
     pane.edge.remove();
+    if (!muted) keepSound();
+    if (barHides()) flashTopbar(4000); // the Undo button is in it
     render();
   },
 };
+
+/** The last pane you heard has closed: go back to the sound from before it was singled out, or hear another one. */
+function keepSound() {
+  const isSilent = () => panes.every((p) => p.muted);
+  if (isSilent() && soundBefore) {
+    for (const p of panes) p.muted = soundBefore.get(p) ?? p.muted;
+    soundBefore = null;
+  }
+  if (isSilent() && active && mode === 'media') active.muted = false;
+}
+
+/** Brings back the pane that was closed last, or the panes that a group replaced. */
+function undo() {
+  undoUntil = 0;
+  if (!lastClosed) return runGroups('undo');
+  const { index, large: wasLarge, sound, before, wasMuted, ...saved } = lastClosed;
+  lastClosed = null;
+  reopen(saved);
+  const pane = panes.pop();
+  panes.splice(index, 0, pane);
+  for (const [p, muted] of sound) p.muted = muted;
+  soundBefore = before && new Map([...before, [pane, wasMuted]]);
+  active = pane;
+  if (wasLarge) large = pane;
+  render();
+}
 
 function wireAddress(pane) {
   const { input } = pane;
@@ -349,6 +406,7 @@ function openPanes(set) {
   onlyActive = false;
   viewMuted = false;
   soundBefore = null;
+  lastClosed = null;
   group = set.name ?? null;
   mode = set.mode;
   sizes = set.sizes;
@@ -402,7 +460,7 @@ byId('groups').onclick = () => {
   refreshGroups();
   byId('groupsDialog').showModal();
 };
-byId('undoGroup').onclick = () => runGroups('undo');
+byId('undo').onclick = undo;
 
 // ---------- drawing ----------
 
@@ -488,6 +546,7 @@ const workTools = wireTools({
     placeTools();
   },
   resized: placeTools,
+  waiting: () => (canCapture ? undefined : 'Your browser asks for a permission first.'),
   capture,
   deliver,
 });
@@ -540,11 +599,27 @@ async function deliver(action, blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
-/** Buttons lose their text if the user prefers that, or if it does not fit. */
+/** Buttons lose their text if the user prefers that, or in steps as far as it does not fit. */
 function drawLabels() {
-  document.body.classList.toggle('icons-only', settings.iconsOnly);
-  const crowded = [topbar, byId('chips')].some((el) => el.scrollWidth > el.clientWidth);
-  if (crowded) document.body.classList.add('icons-only');
+  const steps = ['fewer-labels', 'no-layout-labels', 'icons-only'];
+  document.body.classList.remove(...steps);
+  if (settings.iconsOnly) document.body.classList.add('icons-only');
+  const isCrowded = () => [topbar, byId('chips')].some((el) => el.scrollWidth > el.clientWidth);
+  while (steps.length && isCrowded()) document.body.classList.add(steps.shift());
+}
+
+/** Without panes, offers a new one or a saved group. */
+function drawEmpty() {
+  const empty = byId('empty');
+  empty.hidden = panes.length > 0;
+  empty.querySelector('.or').hidden = groups.length === 0;
+  empty.querySelector('.empty-groups').replaceChildren(...groups.map(({ name }) => {
+    const button = document.createElement('button');
+    button.className = 'neutral';
+    button.textContent = name;
+    button.onclick = () => runGroups('open', name);
+    return button;
+  }));
 }
 
 function render() {
@@ -604,7 +679,8 @@ function render() {
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
-  byId('undoGroup').hidden = !beforeGroup || Date.now() >= undoUntil;
+  byId('undo').hidden = !(lastClosed || beforeGroup) || Date.now() >= undoUntil;
+  byId('undo').title = lastClosed ? 'Open the closed pane again' : 'Go back to the panes from before';
   byId('add').disabled = panes.length >= MAX_PANES;
   byId('muteAll').disabled = panes.length === 0;
   const muteAll = panes.some((p) => !isMuted(p)) ? 'Mute all' : 'Unmute all';
@@ -613,7 +689,7 @@ function render() {
   byId('muteAll').title = muteAll;
   byId('watch').querySelector('.label').textContent = watching ? 'Exit full screen' : 'Full screen';
   byId('watch').title = watching ? 'Exit full screen (F11 or Esc)' : 'Fill the screen with the panes (F11)';
-  byId('empty').hidden = panes.length > 0;
+  drawEmpty();
   // The browser shows this on the tab, so several can be told apart.
   const name = groups.some((g) => g.name === group) ? group : { media: 'Media', work: 'Work' }[mode];
   document.title = `Eyeful: ${name}`;
@@ -644,8 +720,12 @@ function drawHeader(pane, i) {
   button('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
   button('mute').classList.toggle('audible', !muted);
   const alone = isAlone(pane);
-  button('solo').title = `${alone ? 'Bring back the other sound' : 'Hear only this pane'}${i < 9 ? ` (Alt+Shift+${i + 1})` : ''}`;
-  for (const [name, on] of [['solo', alone], ['enlarge', !onlyActive && layout === 'focus' && pane === large]]) {
+  button('solo').title = `${!alone ? 'Hear only this pane' : soundBefore ? 'Bring back the other sound' : 'Hear all panes'}${i < 9 ? ` (Alt+Shift+${i + 1})` : ''}`;
+  const enlarged = !onlyActive && layout === 'focus' && pane === large;
+  button('enlarge').title = enlarged ? 'Back to the previous layout' : 'Make this pane large';
+  button('sync').hidden = !isSyncing();
+  button('sync').title = pane.synced ? 'This pane scrolls with the others. Click to leave it out.' : 'Scroll this pane with the others';
+  for (const [name, on] of [['solo', alone], ['enlarge', enlarged], ['sync', pane.synced]]) {
     button(name).classList.toggle('on', on);
     button(name).setAttribute('aria-pressed', on);
   }
@@ -655,66 +735,52 @@ function drawHeader(pane, i) {
   if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
 }
 
-/** One chip per pane: its number goes to it, its speaker mutes it. */
+/** One chip per pane: its number goes to it, and shows whether you can hear it. */
 function drawChips() {
   const chips = byId('chips');
   while (chips.children.length > panes.length) chips.lastChild.remove();
   while (chips.children.length < panes.length) {
-    const chip = document.createElement('div');
-    chip.className = 'chip';
-    const mute = document.createElement('button');
-    mute.className = 'icon';
-    chip.append(document.createElement('button'), mute);
-    chips.append(chip);
+    chips.append(Object.assign(document.createElement('button'), { className: 'chip' }));
   }
   panes.forEach((pane, i) => {
-    const [number, mute] = chips.children[i].children;
-    number.onclick = () => select(pane);
-    number.textContent = i + 1;
-    number.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}`;
-    number.setAttribute('aria-label', `Pane ${i + 1}: ${pane.title || pane.url}`);
-    if (pane === active && !number.classList.contains('on')) {
-      chips.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-    number.classList.toggle('on', pane === active);
-    number.setAttribute('aria-pressed', pane === active);
-    mute.onclick = () => commands.mute(pane);
-    const muted = isMuted(pane);
-    mute.textContent = muted ? '\uE74F' : '\uE767';
-    mute.title = `${muted ? 'Unmute' : 'Mute'} pane ${i + 1}`;
-    mute.setAttribute('aria-label', mute.title);
-    mute.hidden = mode === 'work';
-    mute.disabled = Boolean(soundPane()) && pane !== soundPane();
-    if (mute.disabled) mute.title = 'Sound follows the pane you are watching in this view';
-    mute.classList.toggle('muted', muted);
-    mute.classList.toggle('audible', !muted);
+    const chip = chips.children[i];
+    const audible = !isMuted(pane);
+    chip.onclick = () => select(pane);
+    chip.textContent = i + 1;
+    chip.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}${audible ? ' (sound on)' : ''}`;
+    chip.setAttribute('aria-label', `Pane ${i + 1}: ${pane.title || pane.url}${audible ? ', sound on' : ''}`);
+    if (pane === active && !chip.classList.contains('on')) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    chip.classList.toggle('on', pane === active);
+    chip.classList.toggle('audible', audible);
+    chip.setAttribute('aria-pressed', pane === active);
   });
-  for (const id of ['previous', 'next']) byId(id).disabled = panes.length < 2;
+  for (const id of ['previous', 'next']) {
+    byId(id).hidden = !onlyActive;
+    byId(id).disabled = panes.length < 2;
+  }
   byId('single').disabled = panes.length === 0;
   byId('panel').hidden = !(layout === 'focus' && !onlyActive && panes.length > 1);
   byId('panel').dataset.side = side;
   byId('panel').querySelector('.label').textContent = `Panel: ${side}`;
   byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
-  byId('pauseHidden').hidden = !(onlyActive || panel) || mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
   }
-  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden]]) {
-    byId(id).classList.toggle('on', on);
-    byId(id).setAttribute('aria-pressed', on);
-  }
+  byId('single').classList.toggle('on', onlyActive);
+  byId('single').setAttribute('aria-pressed', onlyActive);
 }
 
 // ---------- talking to the pages ----------
 
-const isSyncing = () => syncScroll && mode === 'work';
+/** Whether panes scroll together, or whether this one takes part. */
+const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== false;
 
 /** Sends a pane's settings to a frame and everything nested in it. */
 function tell(target, pane) {
   if (!target) return;
-  const paused = pauseHidden && mode === 'media' && !isShown(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing() }, '*');
+  const paused = settings.pauseHidden && mode === 'media' && !isShown(pane);
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane) }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -748,8 +814,8 @@ window.addEventListener('message', (e) => {
   }
   if (type === 'scrolled') {
     const scrollTo = Number(e.data.position);
-    if (!isSyncing() || !isShown(pane) || !(scrollTo >= 0 && scrollTo <= 1)) return;
-    for (const p of panes) if (p !== pane && isShown(p)) p.frame.contentWindow.postMessage({ eyeful: true, scrollTo }, '*');
+    if (!isSyncing(pane) || !isShown(pane) || !(scrollTo >= 0 && scrollTo <= 1)) return;
+    for (const p of panes) if (p !== pane && isShown(p) && isSyncing(p)) p.frame.contentWindow.postMessage({ eyeful: true, scrollTo }, '*');
     return;
   }
   if (type === 'cookie') {
@@ -810,7 +876,10 @@ function shortcut(code, shift) {
   if (code === 'F9') return setOnlyActive(!onlyActive);
   if (code === 'F1') return byId('helpDialog').showModal();
   if (code === 'F5' || code === 'KeyR') return active && commands.reload(active);
-  if (code === 'KeyM') return active && commands.mute(active);
+  const onPage = { KeyM: 'mute', KeyW: 'close', ArrowLeft: 'back', ArrowRight: 'forward', Home: 'home' }[code];
+  if (onPage) return active && commands[onPage](active);
+  if (code === 'KeyN') return addNew();
+  if (code === 'KeyL') return active && editAddress(active);
   if (code === 'Comma') return selectNext(-1);
   if (code === 'Period') return selectNext(1);
   if (code === 'PageUp') return turnPanel(-1);
@@ -825,17 +894,13 @@ function setOnlyActive(on) {
   render();
 }
 
-byId('add').onclick = () => addPane();
+for (const button of [byId('add'), byId('empty').querySelector('.primary')]) button.onclick = addNew;
 byId('previous').onclick = () => selectNext(-1);
 byId('next').onclick = () => selectNext(1);
 byId('single').onclick = () => setOnlyActive(true);
 byId('panel').onclick = () => {
   side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
   panelStart = 0;
-  render();
-};
-byId('pauseHidden').onclick = () => {
-  pauseHidden = !pauseHidden;
   render();
 };
 byId('muteAll').onclick = () => {
@@ -852,7 +917,7 @@ for (const button of document.querySelectorAll('[data-layout]')) {
   };
 }
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
-  || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM|PageUp|PageDown)$/.test(e.code))
+  || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 window.addEventListener('keydown', (e) => {
@@ -954,7 +1019,10 @@ if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;
 if (saved?.mode === 'work') mode = 'work';
 sizes = readSizes(saved?.sizes);
 if (PANEL_SIDES.includes(saved?.side)) side = saved.side;
-pauseHidden = saved?.pauseHidden ?? true;
+if (saved?.pauseHidden === false && stored.settings?.pauseHidden === undefined) { // it was not a setting before
+  settings.pauseHidden = false;
+  saveShared();
+}
 syncScroll = saved?.syncScroll ?? false;
 group = saved?.group ?? null;
 const start = (saved?.panes ?? []).filter((p) => isWebUrl(p.url));

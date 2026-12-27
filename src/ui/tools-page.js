@@ -11,7 +11,10 @@ function reportSize() {
 const { panel, draw } = wireTools({
   sync: () => browser.run('syncScroll'),
   zoom: (step) => browser.run('zoom', null, step),
-  small: (on) => browser.run('toolsSmall', null, on),
+  small(on) {
+    reportSize(); // the menu may just have closed
+    browser.run('toolsSmall', null, on);
+  },
   move: (x, y) => browser.run('toolsMove', null, { x, y }),
   resized: reportSize,
   async capture(which) {

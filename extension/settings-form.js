@@ -6,6 +6,7 @@ const DEFAULT_SETTINGS = {
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
+  pauseHidden: true, // only in the Media mode
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
   hideTopbar: false, // until the mouse is at the top edge; full screen always does
   hideHeaders: false, // the same for the address bars of the panes
@@ -51,6 +52,7 @@ function wireSettings(form, save) {
       startup: form.startup.value,
       iconsOnly: form.iconsOnly.checked,
       resizeInMedia: form.resizeInMedia.checked,
+      pauseHidden: form.pauseHidden.checked,
       perPage: Number(form.perPage.value),
       hideTopbar: form.hideTopbar.checked,
       hideHeaders: form.hideHeaders.checked,
@@ -60,7 +62,7 @@ function wireSettings(form, save) {
   return async (settings) => {
     await drawOptional();
     for (const field of ['homepage', 'workHomepage', 'startup', 'perPage']) form[field].value = settings[field];
-    for (const field of ['iconsOnly', 'resizeInMedia', 'hideTopbar', 'hideHeaders']) form[field].checked = settings[field];
+    for (const field of ['iconsOnly', 'resizeInMedia', 'pauseHidden', 'hideTopbar', 'hideHeaders']) form[field].checked = settings[field];
     error.textContent = '';
   };
 }

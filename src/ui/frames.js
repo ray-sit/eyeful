@@ -66,9 +66,12 @@ function update(el, pane, index, state) {
   button('mute').setAttribute('aria-label', pane.muted ? 'Unmute' : 'Mute');
   button('mute').classList.toggle('audible', !pane.muted);
   const alone = !pane.muted && state.panes.length > 1 && state.panes.every((p) => p === pane || p.muted);
-  button('solo').title = `${alone ? 'Bring back the other sound' : 'Hear only this pane'}${index < 9 ? ` (Alt+Shift+${index + 1})` : ''}`;
+  button('solo').title = `${!alone ? 'Hear only this pane' : state.canBringBack ? 'Bring back the other sound' : 'Hear all panes'}${index < 9 ? ` (Alt+Shift+${index + 1})` : ''}`;
   const enlarged = !state.onlyActive && state.layout === 'focus' && pane.id === state.largeId;
-  for (const [name, on] of [['solo', alone], ['enlarge', enlarged]]) {
+  button('enlarge').title = enlarged ? 'Back to the previous layout' : 'Make this pane large';
+  button('sync').hidden = !state.syncing;
+  button('sync').title = pane.synced ? 'This pane scrolls with the others. Click to leave it out.' : 'Scroll this pane with the others';
+  for (const [name, on] of [['solo', alone], ['enlarge', enlarged], ['sync', pane.synced]]) {
     button(name).classList.toggle('on', on);
     button(name).setAttribute('aria-pressed', on);
   }
@@ -77,6 +80,21 @@ function update(el, pane, index, state) {
   button('solo').hidden = follows || state.mode === 'work';
   button('mute').disabled = follows && pane.id !== state.soundId;
   if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
+}
+
+/** Without panes, offers a new one or a saved group. */
+const empty = document.getElementById('empty');
+empty.querySelector('.primary').onclick = () => browser.run('add');
+function drawEmpty(state) {
+  empty.hidden = state.panes.length > 0;
+  empty.querySelector('.or').hidden = state.groups.length === 0;
+  empty.querySelector('.empty-groups').replaceChildren(...state.groups.map((name) => {
+    const button = document.createElement('button');
+    button.className = 'neutral';
+    button.textContent = name;
+    button.onclick = () => browser.run('openGroup', null, name);
+    return button;
+  }));
 }
 
 browser.onState((state) => {
@@ -94,7 +112,7 @@ browser.onState((state) => {
   });
   drawDividers(state.dividers);
   drawPanel(state.panel?.hidden ? null : state.panel);
-  document.getElementById('empty').hidden = state.panes.length > 0;
+  drawEmpty(state);
 });
 
 browser.onFocusAddress((id) => headers.get(id)?.querySelector('input').focus());

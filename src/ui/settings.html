@@ -6,31 +6,35 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <form id="settings" class="settings">
+  <h2>Opening</h2>
+  <p class="hint">New panes open on the homepage of the mode you are in.</p>
   <label for="homepage">Homepage in Media mode</label>
   <input id="homepage" class="homepage" spellcheck="false" aria-describedby="error">
   <label for="workHomepage">Homepage in Work mode</label>
   <input id="workHomepage" class="homepage" spellcheck="false" aria-describedby="error">
-  <p class="hint">New panes open here.</p>
   <fieldset>
-    <legend>When it opens</legend>
+    <legend>When Eyeful opens</legend>
     <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
     <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
   </fieldset>
-  <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
-  <p class="hint">In Work mode you always can: drag the bars between panes.</p>
-  <label for="perPage">Panes on each page of the Focus panel</label>
-  <select id="perPage">
-    <option value="0">As many as fit comfortably</option>
-    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
-    <option value="15">All of them, without pages</option>
-  </select>
+  <h2>Bars</h2>
   <label class="option"><input type="checkbox" name="hideTopbar"> Hide the top bar until the mouse is at the top edge</label>
   <label class="option"><input type="checkbox" name="hideHeaders"> Hide address bars until the mouse is at the top of a pane</label>
   <p class="hint">Full screen always does both.</p>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
-  <p class="hint">This also happens when the text does not fit.</p>
-  <p id="error" role="alert"></p>
+  <h2>Panes</h2>
+  <label class="option"><input type="checkbox" name="pauseHidden"> Pause videos you cannot see</label>
+  <p class="hint">In Media mode, for panes hidden by Single or on another page in Focus.</p>
+  <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
+  <p class="hint">In Work mode you always can: drag the bars between panes.</p>
+  <label for="perPage">Small panes shown at once in Focus</label>
+  <select id="perPage">
+    <option value="0">As many as fit comfortably</option>
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
+    <option value="15">All of them</option>
+  </select>
   <div class="actions">
+    <p id="error" role="alert"></p>
     <button type="button" id="cancel">Cancel</button>
     <button class="primary">Save</button>
   </div>

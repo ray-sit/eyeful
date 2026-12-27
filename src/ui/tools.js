@@ -2,7 +2,7 @@
 /**
  * The floating panel with the tools of the Work mode. `host` does what the app and the extension each do
  * their own way: sync(), zoom(step), small(on), move(x, y), resized(), capture(which) and
- * deliver(action, blob, name). Returns the panel and a function that redraws it.
+ * deliver(action, blob, name). An optional waiting() says what a picture waits for. Returns the panel and a function that redraws it.
  */
 function wireTools(host) {
   const make = (tag, className, parent) => {
@@ -34,7 +34,10 @@ function wireTools(host) {
   // ----- the handle: drag it to move the panel, click it to shrink the panel -----
 
   const handle = button(row, '\uE821', 'Work tools', () => {
-    if (!dragged) host.small(!state.small);
+    if (dragged) return;
+    openMenu(false); // first, so the panel has the size it keeps
+    if (!busy) say('');
+    host.small(!state.small);
   });
   handle.classList.add('handle');
   let from = null;
@@ -63,7 +66,7 @@ function wireTools(host) {
   // ----- tools -----
 
   const tools = make('div', 'tools-row', row);
-  const sync = button(tools, '\uE8CB', 'Sync scrolling: scroll one pane and the others move to the same place', () => host.sync());
+  const sync = button(tools, '\uE8CB', 'Sync scrolling: scroll one pane and the others move to the same place. The chain in a pane\u2019s bar leaves it out.', () => host.sync());
   const shot = button(tools, '\uE722', 'Take a screenshot', () => openMenu(menu.hidden));
   const smaller = button(tools, '\uE71F', 'Zoom out', () => host.zoom(-1));
   const zoom = button(tools, '', '100%', () => host.zoom(0));
@@ -86,11 +89,11 @@ function wireTools(host) {
   });
 
   let timer;
-  function say(text) {
+  function say(text, stay = false) {
     status.textContent = text;
     status.hidden = !text;
     clearTimeout(timer);
-    if (text) timer = setTimeout(say, 4000, '');
+    if (text && !stay) timer = setTimeout(say, 4000, '');
   }
   say('');
 
@@ -98,8 +101,9 @@ function wireTools(host) {
   async function take(which, action) {
     if (busy) return;
     busy = true;
+    shot.disabled = true;
     openMenu(false);
-    say('');
+    say(host.waiting?.() ?? 'Taking the picture…', true);
     try {
       const { images, crop } = await host.capture(which);
       const pictures = await Promise.all(images.map(({ data }) => createImageBitmap(new Blob([data], { type: 'image/png' }))));
@@ -120,6 +124,7 @@ function wireTools(host) {
       say(err.message || 'That did not work.');
     }
     busy = false;
+    shot.disabled = false;
   }
 
   new ResizeObserver(() => host.resized()).observe(panel);
@@ -130,7 +135,8 @@ function wireTools(host) {
     panel.hidden = !state.shown;
     tools.hidden = state.small;
     if (state.small || !state.shown) openMenu(false);
-    handle.title = `${state.small ? 'Click to show the work tools.' : 'Click to shrink the work tools.'} Drag to move them.`;
+    handle.title = `${state.small ? 'Click to show the work tools.' : 'Click to shrink the work tools.'} Drag to move them.${state.small && state.sync ? ' Scrolling is synced.' : ''}`;
+    handle.classList.toggle('on', state.small && state.sync);
     handle.setAttribute('aria-label', state.small ? 'Show the work tools' : 'Shrink the work tools');
     handle.setAttribute('aria-expanded', !state.small);
     sync.classList.toggle('on', state.sync);

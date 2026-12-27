@@ -2,12 +2,23 @@
 
 ## Unreleased
 
+- Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
+  are amber for the panes you can hear, in place of a speaker beside each number.
+- Undo also opens a pane again after you close it.
+- Closing the pane you were listening to no longer leaves silence.
+- Focus enlarges the pane you are using. Before, it could pick another one after you had clicked in a page.
+- A tidier top bar and settings: the text on buttons goes away in steps when space is short, **Pause hidden** moved to the
+  settings, and the settings have headings. Help starts with a few plain instructions.
+- Without panes, you can open a saved group with one click.
+- The Close button of a very narrow pane is always visible.
+- Alt+N, Alt+W and Alt+L add a pane, close it, or edit its address. In the extension, Alt+Left, Alt+Right and Alt+Home now act
+  on the active pane.
 - Full screen: move the mouse to the top of a pane to show its address bar.
 - Two settings hide the top bar and the panes' address bars until the mouse is at the top edge, in a normal window too.
 - Focus view: the other panes can be on the right, bottom, left or top, and are shown in pages when there are too many to fit.
   A setting chooses how many each page has.
 - Work mode: a floating panel with tools. **Sync scrolling** moves every pane to the same place in its page as you scroll one
-  of them, **Screenshot** copies or saves one pane or all of them, and **Zoom** changes the size of the page in one pane.
+  of them, with a button to leave a pane out, **Screenshot** copies or saves one pane or all of them, and **Zoom** changes the size of the page in one pane.
 - Extension: an optional setting, **Help sites see that I am signed in**, for sites that look signed out in a pane.
 - Extension: open several Eyeful tabs, each with its own panes, layout and mode. The browser restores them after a restart.
 - Work mode: drag the bars between panes to resize them, new panes start muted, and hidden pages keep running. Switch between

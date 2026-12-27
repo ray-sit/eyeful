@@ -35,16 +35,17 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | --- | --- | --- |
 | Colour | Blue | Green |
 | Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
-| Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
+| Sound | One pane at a time: new panes start muted if another has sound, and it follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
 | Work tools | | A small floating panel, described below |
 | Homepage for new panes | YouTube, unless you change it | Google, unless you change it |
-| Panes hidden by Single | Paused | Keep running |
+| Panes you cannot see | Paused, unless you turn that off in the settings | Keep running |
 
 ### Work tools
 
 Drag the panel by its green button to move it, and click that button to shrink it. It works on the active pane.
 
-- **Sync scrolling:** scroll one pane and the others move to the same place, in proportion.
+- **Sync scrolling:** scroll one pane and the others move to the same place, in proportion. The chain at
+  the top of a pane leaves it out.
 - **Screenshot:** copy or save the visible part of one pane, or of all panes together. Saved pictures go to your downloads.
   The extension asks for a permission the first time. Copy-protected video may come out black.
 - **Zoom:** make the page in one pane smaller or larger.
@@ -99,7 +100,11 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Alt+Page Up or Page Down | Turn the page of the Focus panel | ✓ | ✓ |
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
-| F1 | Show the shortcuts | ✓ | ✓ |
+| Alt+N, Alt+W | Add or close a pane | ✓ | ✓ |
+| Alt+L | Edit the address | ✓ | ✓ |
+| Alt+Left, Alt+Right | Back or forward | ✓ | ✓ |
+| Alt+Home | Go to the homepage | ✓ | ✓ |
+| F1 | Show the help and shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful**, then choose which Eyeful tab, or a new one | | ✓ |
 | Right-click the Eyeful icon | **New Eyeful tab** | | ✓ |
 | Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful**, with the same choice | | ✓ |
@@ -109,13 +114,12 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
 | Ctrl+L | Edit the address | ✓ | |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom the page in the active pane, in Work mode | ✓ | |
-| Alt+Left, Alt+Right | Back or forward | ✓ | |
-| Alt+Home | Go to the homepage | ✓ | |
 
 ## Good to know
 
 - In Media mode, in the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
-- In Media mode, the **Single** view pauses the panes it hides. Turn off **Pause hidden** to keep them playing.
+- In Media mode, panes you cannot see are paused. Turn off **Pause videos you cannot see** in the settings to keep them playing.
+- An amber number in the top bar means you can hear that pane. After you close a pane, **Undo** shows for a few seconds.
 - **Groups** saves the open panes with their layout and muted panes. Opening a group replaces your panes; **Undo** brings
   them back. A group only changes when you use its save button.
 - **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
@@ -124,11 +128,11 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - In the **Focus** view, the **Panel** button moves the other panes to the right, bottom, left or top. If they would get too
   small, the panel shows them in pages: use the arrows at its end, or Alt+Page Up and Alt+Page Down. In full screen, move
   the mouse to that edge of the screen to show the arrows. The settings let you choose how many panes a page has.
-  In Media mode, **Pause hidden** also applies to the panes on other pages.
+  In Media mode, the panes on other pages are paused too.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons or
-  hides until the mouse is at the top edge, whether address bars hide in the same way, and whether you can resize panes in Media mode.
+  hides until the mouse is at the top edge, whether address bars hide in the same way, whether panes you cannot see are paused, and whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 

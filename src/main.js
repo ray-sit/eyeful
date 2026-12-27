@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
+  pauseHidden: true, // only in the Media mode
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
   hideTopbar: false, // until the mouse is at the top edge; full screen always does
   hideHeaders: false, // the same for the address bars of the panes
@@ -52,7 +53,6 @@ let previousLayout = 'auto'; // what Enlarge goes back to
 let largeId = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
-let pauseHidden = true;
 let syncScroll = false; // only in the Work mode
 let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let toolsSize = { width: 0, height: 0 };
@@ -60,7 +60,8 @@ let toolsStay = null; // the position to keep while they shrink or grow
 let settings = DEFAULT_SETTINGS;
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
-let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
+let lastClosed = null; // the pane that was closed last
+let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it for groups
 let dialog = null; // the settings, groups or help window
 let watching = false;
 let topbarRevealed = false;
@@ -87,7 +88,6 @@ function loadState() {
       sizes: readSizes(saved.sizes),
       side: PANEL_SIDES.includes(saved.side) ? saved.side : 'right',
       large: Number.isInteger(saved.large) ? saved.large : 0,
-      pauseHidden: saved.pauseHidden !== false,
       syncScroll: saved.syncScroll === true,
       tools: readTools(saved.tools),
       settings: {
@@ -96,6 +96,7 @@ function loadState() {
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
         resizeInMedia: saved.settings?.resizeInMedia === true,
+        pauseHidden: (saved.settings?.pauseHidden ?? saved.pauseHidden) !== false, // it was not a setting before
         perPage: readPerPage(saved.settings?.perPage),
         hideTopbar: saved.settings?.hideTopbar === true,
         hideHeaders: saved.settings?.hideHeaders === true,
@@ -107,7 +108,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, pauseHidden: true, syncScroll: false, tools: readTools(),
+      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, syncScroll: false, tools: readTools(),
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -120,12 +121,12 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
-  panes: panes.map(({ url, muted, zoom }) => ({ url, muted, ...(zoom !== 1 && { zoom }) })),
+  panes: panes.map(({ url, muted, zoom, synced }) => ({ url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }) })),
 });
 
 function saveNow() {
   clearTimeout(saveTimer);
-  const data = { settings, pauseHidden, syncScroll, tools, groups, ...snapshot() };
+  const data = { settings, syncScroll, tools, groups, ...snapshot() };
   try {
     // Replaced in one step, so a crash cannot leave half a file and lose the groups.
     fs.writeFileSync(`${statePath()}.new`, JSON.stringify(data, null, 2));
@@ -210,14 +211,15 @@ function updateZoom(pane) {
   if (Math.abs(pane.view.webContents.getZoomFactor() - zoom) > 0.01) pane.view.webContents.setZoomFactor(zoom);
 }
 
-const isSyncing = () => syncScroll && mode === 'work';
+/** Whether panes scroll together, or whether this one takes part. */
+const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== false;
 
 /** Sends the current state to both UI layers and schedules a save. */
 function publish() {
   if (!win) return;
   for (const p of panes) {
     p.view.webContents.setAudioMuted(isMuted(p));
-    p.view.webContents.send('sync-scrolling', isSyncing());
+    p.view.webContents.send('sync-scrolling', isSyncing(p));
   }
   const state = {
     mode,
@@ -231,8 +233,9 @@ function publish() {
     onlyActive,
     soundId: soundId(),
     revealedId,
-    pauseHidden,
-    syncScroll,
+    syncing: isSyncing(),
+    canBringBack: soundBefore !== null,
+    groups: groups.map((g) => g.name),
     tools: {
       shown: showsTools(),
       small: tools.small,
@@ -242,13 +245,14 @@ function publish() {
       at: floatAt(tools, toolsSize, toolsArea()),
     },
     iconsOnly: settings.iconsOnly,
-    offerUndo: beforeGroup !== null && Date.now() < undoUntil,
+    offerUndo: Date.now() >= undoUntil ? null : lastClosed ? 'pane' : beforeGroup && 'group',
     full: panes.length >= MAX_PANES,
     panes: panes.map((p) => ({
       id: p.id,
       url: p.url,
       title: p.title,
       muted: isMuted(p),
+      synced: p.synced,
       error: p.error,
       cell: p.cell,
       headerY: p.headerY,
@@ -271,7 +275,7 @@ function publish() {
 const isInView = (pane) => !onlyActive || pane.id === activeId;
 const isShown = (pane) => isInView(pane) && !offPage.has(pane.id);
 
-const pausesHidden = () => pauseHidden && mode === 'media';
+const pausesHidden = () => settings.pauseHidden && mode === 'media';
 
 function updateVisibility(pane) {
   const shown = isShown(pane);
@@ -306,11 +310,7 @@ const resumeMedia = (pane) => runInFrames(pane, `{
   window.__eyefulPaused?.clear();
 }`);
 
-function setPauseHidden(on) {
-  pauseHidden = on;
-  panes.filter((p) => !p.shown).forEach(on ? pauseMedia : resumeMedia);
-  publish();
-}
+const updatePaused = () => panes.filter((p) => !p.shown).forEach(pausesHidden() ? pauseMedia : resumeMedia);
 
 /** Moves to a pane; it also becomes the large one, or the only one, if that is the current view. */
 function select(pane) {
@@ -350,8 +350,11 @@ function navigate(pane, url) {
 /** Where new panes open. */
 const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homepage);
 
-function addPane(url = homepage(), { muted = mode === 'work', activate = true, zoom = 1 } = {}) {
-  if (panes.length >= MAX_PANES) return;
+/** A new pane starts muted if you already hear another one. */
+const startsMuted = () => mode === 'work' || panes.some((p) => !p.muted);
+
+function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoom = 1, synced = true } = {}) {
+  if (panes.length >= MAX_PANES) return null;
   const view = new WebContentsView({
     webPreferences: {
       partition: PARTITION,
@@ -362,7 +365,7 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true, z
       disableHtmlFullscreenWindowResize: true,
     },
   });
-  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), error: null, blocked: null, shown: true, filled: false };
+  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, error: null, blocked: null, shown: true, filled: false };
   const wc = view.webContents;
   wc.setAudioMuted(muted);
   wc.setZoomMode('isolated'); // otherwise panes on the same site would share it
@@ -389,7 +392,7 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true, z
     onUrl();
   });
   wc.on('did-navigate-in-page', onUrl);
-  wc.on('dom-ready', () => wc.send('sync-scrolling', isSyncing()));
+  wc.on('dom-ready', () => wc.send('sync-scrolling', isSyncing(pane)));
   wc.on('dom-ready', () => { if (watching) updateScrollbars(pane); });
   wc.on('page-title-updated', (_e, title) => {
     pane.title = title;
@@ -445,6 +448,13 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true, z
   relayout();
   navigate(pane, url);
   if (activate) wc.focus();
+  return pane;
+}
+
+/** For the Add button. In the Work mode you can type an address right away. */
+function addNew() {
+  const pane = addPane();
+  if (pane && mode === 'work') paneCommands.address(pane);
 }
 
 function zoomPane(pane, step) {
@@ -463,12 +473,17 @@ function discard(pane) {
 /** The user scrolled a pane, so move the others to the same place. */
 function scrolled(event, position) {
   const pane = panes.find((p) => p.view.webContents === event.sender);
-  if (!pane?.shown || !isSyncing() || !(position >= 0 && position <= 1)) return;
-  for (const p of panes) if (p !== pane && p.shown) p.view.webContents.send('scroll-to', position);
+  if (!pane?.shown || !isSyncing(pane) || !(position >= 0 && position <= 1)) return;
+  for (const p of panes) if (p !== pane && p.shown && isSyncing(p)) p.view.webContents.send('scroll-to', position);
 }
 
 function closePane(pane) {
   const index = panes.indexOf(pane);
+  const { url, muted, zoom, synced } = pane;
+  lastClosed = { url, muted, zoom, synced, index, large: largeId === pane.id, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane.id) };
+  undoUntil = Date.now() + 15000;
+  if (barHides()) flashUntil = Date.now() + 4000; // the Undo button is in the top bar
+  setTimeout(publish, 15100);
   discard(pane);
   if (activeId === pane.id) {
     const next = panes[Math.min(index, panes.length - 1)];
@@ -476,8 +491,35 @@ function closePane(pane) {
   }
   if (largeId === pane.id) largeId = panes[0]?.id ?? null;
   if (!panes.length) onlyActive = false;
+  if (!muted) keepSound();
   relayout();
   (findPane(activeId)?.view ?? framesView).webContents.focus();
+}
+
+/** The last pane you heard has closed: go back to the sound from before it was singled out, or hear another one. */
+function keepSound() {
+  const isSilent = () => panes.every((p) => p.muted);
+  if (isSilent() && soundBefore) {
+    for (const p of panes) p.muted = soundBefore.get(p.id) ?? p.muted;
+    soundBefore = null;
+  }
+  const active = findPane(activeId);
+  if (isSilent() && active && mode === 'media') active.muted = false;
+}
+
+/** Brings back the pane that was closed last, or the panes that a group replaced. */
+function undo() {
+  undoUntil = 0;
+  if (!lastClosed) return runGroups('undo');
+  const { index, large, sound, before, wasMuted, url, ...saved } = lastClosed;
+  lastClosed = null;
+  const pane = addPane(url, saved);
+  if (!pane) return;
+  panes.splice(index, 0, panes.pop());
+  for (const [p, muted] of sound) p.muted = muted;
+  soundBefore = before && new Map([...before, [pane.id, wasMuted]]);
+  if (large) largeId = pane.id;
+  relayout();
 }
 
 /** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
@@ -510,6 +552,7 @@ function solo(pane) {
 
 function setLayout(value) {
   if (value === 'focus' && soundId() === null) viewMuted = false;
+  if (value === 'focus' && (onlyActive || layout !== 'focus')) largeId = activeId ?? largeId;
   if (layout !== 'focus') previousLayout = layout;
   layout = value;
   onlyActive = false;
@@ -525,7 +568,7 @@ function setMode(value) {
   mode = value;
   if (wasHome) navigate(panes[0], homepage()); // nothing opened yet, so start on this mode's homepage
   relayout();
-  panes.filter((p) => !p.shown).forEach(pausesHidden() ? pauseMedia : resumeMedia);
+  updatePaused();
 }
 
 /** Moves a divider, or without a position puts its panes back to their usual size. */
@@ -558,13 +601,14 @@ function openPanes(set) {
   onlyActive = false;
   viewMuted = false;
   soundBefore = null;
+  lastClosed = null;
   mode = set.mode;
   sizes = set.sizes;
   side = set.side;
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
-  set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0, zoom: p.zoom }));
+  set.panes.forEach((p, i) => addPane(p.url, { ...p, muted: Boolean(p.muted), activate: i === 0 }));
   if (panes.length) select(panes[set.large] ?? panes[0]);
   else relayout();
 }
@@ -591,6 +635,7 @@ function runGroups(action, name, value) {
     const result = changeGroups(groups, action, String(name), action === 'rename' ? String(value) : snapshot());
     error = result.error;
     groups = result.groups ?? groups;
+    publish();
     saveNow();
   }
   return { groups, canUndo: beforeGroup !== null, error };
@@ -755,7 +800,7 @@ function openDialog(name, title, height) {
     minimizable: false,
     title,
     icon: ICON,
-    backgroundColor: mode === 'work' ? '#0f1b17' : '#15171c',
+    backgroundColor: mode === 'work' ? '#17322a' : '#1d2027',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`));
@@ -766,7 +811,7 @@ function openDialog(name, title, height) {
 }
 
 /** Returns the field to correct and a message for the user if the settings cannot be used. */
-function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, hideTopbar, hideHeaders, ...pages }) {
+function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders, ...pages }) {
   const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
   if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
   // Show where the bar went.
@@ -777,12 +822,14 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, hideTopbar, 
     startup: startup === 'new' ? 'new' : 'last',
     iconsOnly: iconsOnly === true,
     resizeInMedia: resizeInMedia === true,
+    pauseHidden: pauseHidden === true,
     perPage: readPerPage(perPage),
     hideTopbar: hideTopbar === true,
     hideHeaders: hideHeaders === true,
   };
   if (barHides()) updateReveal();
   relayout();
+  updatePaused();
   saveNow();
   return null;
 }
@@ -790,17 +837,17 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, hideTopbar, 
 // ---------- commands (shared by buttons and shortcuts) ----------
 
 const commands = {
-  add: () => addPane(),
+  add: addNew,
   watch: () => setWatching(!watching),
   settings: () => openDialog('settings', 'Settings', 640),
   groups: () => openDialog('groups', 'Groups', 450),
-  undoGroup: () => runGroups('undo'),
-  help: () => openDialog('help', 'Keyboard shortcuts', 670),
+  undo,
+  openGroup: (_pane, name) => runGroups('open', name),
+  help: () => openDialog('help', 'Help', 670),
   next: () => selectNext(1),
   previous: () => selectNext(-1),
   onlyActive: () => setOnlyActive(!onlyActive),
   single: () => setOnlyActive(true),
-  pauseHidden: () => setPauseHidden(!pauseHidden),
   syncScroll: () => {
     syncScroll = !syncScroll;
     publish();
@@ -870,6 +917,10 @@ const paneCommands = {
   select,
   solo,
   enlarge,
+  sync: (pane) => {
+    pane.synced = !pane.synced;
+    publish();
+  },
   openBlocked: (pane) => {
     if (pane.blocked?.url) addPane(pane.blocked.url, { muted: true });
   },
@@ -908,7 +959,7 @@ function shortcutFor(input, pane) {
     if (/^Digit[1-9]$/.test(input.code)) {
       return [input.shift ? 'solo' : 'select', panes[Number(input.code.at(-1)) - 1]?.id];
     }
-    const name = { Comma: 'previous', Period: 'next', KeyM: 'mute' }[input.code];
+    const name = { Comma: 'previous', Period: 'next', KeyM: 'mute', KeyN: 'add', KeyW: 'close', KeyL: 'address' }[input.code];
     if (name) return [name, activeId];
   }
   if (input.alt && !input.control && key === 'pageup') return ['turnPanel', null, -1];
@@ -962,7 +1013,6 @@ function createWindow() {
   layout = saved.layout;
   sizes = saved.sizes;
   side = saved.side;
-  pauseHidden = saved.pauseHidden;
   syncScroll = saved.syncScroll;
   tools = saved.tools;
   settings = saved.settings;
@@ -989,7 +1039,7 @@ function createWindow() {
 
   const reopen = settings.startup === 'last' && saved.panes.length > 0;
   const start = reopen ? saved.panes : [{ url: homepage() }];
-  start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0, zoom: p.zoom }));
+  start.forEach((p, i) => addPane(p.url, { ...p, muted: Boolean(p.muted), activate: i === 0 }));
   largeId = (panes[saved.large] ?? panes[0]).id;
   if (barHides()) flashUntil = Date.now() + 3000; // show where the controls are, then hide them
   relayout();
