@@ -107,6 +107,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Esc | Leave full screen | ✓ | ✓ |
 | Mouse to the top edge | Show the top bar when it is hidden, as in full screen | ✓ | ✓ |
 | Mouse to the top of a pane | Show its address bar when it is hidden, as in full screen | ✓ | ✓ |
+| Mouse to the left edge | See the other panes in the Single view | ✓ | ✓ |
 | F9 | Switch to the Single view, or back | ✓ | ✓ |
 | Alt+Shift+1 to 9 | Hear only that pane, or go back to the sound you had | ✓ | ✓ |
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
@@ -147,6 +148,9 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
   small, the panel shows them in pages: use the arrows at its end, or Alt+Page Up and Alt+Page Down. In full screen, move
   the mouse to that edge of the screen to show the arrows. The settings let you choose how many panes a page has.
   In Media mode, the panes on other pages are paused too.
+- In the **Single** view, rest the mouse at the left edge to see small live pictures of the other panes, and click one to
+  switch to it. They are at the bottom if you moved the small panes of the Focus view to the bottom or top.
+- When you switch panes in Single or in full screen, the number and name of the pane show for a moment, as on a TV.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons or

@@ -9,7 +9,7 @@
   <button id="add" title="Add a pane (Alt+N)"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
   <button id="groups" title="Groups: save these panes, or open a saved set"><span class="glyph icon" aria-hidden="true">&#xE8F1;</span><span class="label">Groups</span></button>
   <div class="group" role="group" aria-label="Layout">
-    <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
+    <button data-layout="auto" title="Auto: a grid of panes of the same size, as large as they fit"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
     <button data-layout="focus" title="Focus: one pane large, the others beside it"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg><span class="label">Focus</span></button>
     <button id="single" title="Single: one pane at a time, the others hidden (F9)"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg><span class="label">Single</span></button>
     <button id="more" aria-haspopup="menu" aria-expanded="false"><svg data-for="more" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><circle cx="2.5" cy="7" r="1.6"/><circle cx="8" cy="7" r="1.6"/><circle cx="13.5" cy="7" r="1.6"/></svg><svg data-for="columns" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><svg data-for="rows" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><svg data-for="custom" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="9" height="8" rx="1"/><rect x="0" y="10" width="9" height="4" rx="1"/><rect x="11" y="0" width="5" height="4" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg><span class="label">More</span><span class="icon chevron" aria-hidden="true">&#xE70D;</span></button>
@@ -37,6 +37,11 @@
   </div>
 </div>
 <div class="hot-edge"></div>
+<div id="peekEdge" class="peek-edge" hidden></div>
+<div id="peekShield" class="peek-shield" hidden></div>
+<div id="peekBack" class="peek-back" hidden></div>
+<div id="peek" class="peek" hidden></div>
+<div id="badge" class="badge" role="status" hidden></div>
 <div id="empty" class="empty" hidden>
   <p>No panes open.</p>
   <button class="primary">Add pane</button>
@@ -67,7 +72,7 @@
   <li><b>Add a video or page:</b> choose Add pane, then pick something on the homepage, or type an address or a search at the top of the pane.</li>
   <li><b>Hear only one:</b> click the headphones at the top of its pane. An amber number in the top bar means that pane has sound.</li>
   <li><b>Hear more than one:</b> click the speaker of each pane you want to hear, or right-click its number in the top bar.</li>
-  <li><b>Make one large:</b> choose Focus, then click the number of the pane you want large. Single shows just one.</li>
+  <li><b>Make one large:</b> choose Focus, then click the number of the pane you want large. Single shows just one; rest the mouse at the left edge to see the others, and click one to switch.</li>
   <li><b>Arrange them your way:</b> drag the number at the top left of a pane onto another pane to swap them. For your own grid, choose <b>More</b> and then <b>Custom</b> first: there you can also drop a pane at an edge of another one, and drag the bars between panes to resize them.</li>
   <li><b>Keep a set for another day:</b> save it under Groups, and open it there again.</li>
   <li><b>Hide everything but the videos:</b> choose Full screen. Esc brings the bars back.</li>
@@ -79,6 +84,7 @@
   <tr><th scope="row">Esc</th><td>Leave full screen</td></tr>
   <tr><th scope="row">Mouse to the top edge</th><td>Show the top bar when it is hidden</td></tr>
   <tr><th scope="row">Mouse to the top of a pane</th><td>Show its address bar when it is hidden</td></tr>
+  <tr><th scope="row">Mouse to the left edge</th><td>See the other panes, in the Single view</td></tr>
   <tr><th scope="row">F9</th><td>Switch to the Single view, or back</td></tr>
 </tbody>
 <tbody>

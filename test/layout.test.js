@@ -1,16 +1,23 @@
 import { expect, test } from 'bun:test';
-import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } from '../src/layout.js';
+import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom, peekTiles } from '../src/layout.js';
 
 const area = { x: 0, y: 40, width: 1921, height: 1041 };
 const computeLayout = (...args) => arrange(...args).cells;
 const covered = (cells) => cells.reduce((sum, c) => sum + c.width * c.height, 0);
+
+/** What is empty beside a short last row of the Auto layout. */
+const emptyArea = (cells) => {
+  const row = cells.filter((c) => c.y === cells.at(-1).y);
+  return (area.width - (row.at(-1).x + row.at(-1).width - row[0].x)) * row[0].height;
+};
 
 test('every layout fills the area exactly, for any pane count', () => {
   for (const mode of ['auto', 'columns', 'rows']) {
     for (let n = 1; n <= 16; n++) {
       const cells = computeLayout(mode, n, area);
       expect(cells).toHaveLength(n);
-      expect(covered(cells)).toBe(area.width * area.height);
+      expect(covered(cells) + emptyArea(cells)).toBe(area.width * area.height);
+      if (mode !== 'auto') expect(emptyArea(cells)).toBe(0);
       for (const c of cells) {
         expect(c.x >= 0 && c.y >= 40 && c.x + c.width <= 1921 && c.y + c.height <= 1081).toBe(true);
       }
@@ -21,6 +28,19 @@ test('every layout fills the area exactly, for any pane count', () => {
 test('four panes on a 16:9 screen form a 2x2 grid', () => {
   const cells = computeLayout('auto', 4, { x: 0, y: 0, width: 1920, height: 1080 });
   expect(cells[3]).toEqual({ x: 960, y: 540, width: 960, height: 540 });
+});
+
+test('auto gives every pane the same size, with a short last row in the middle', () => {
+  const box = { x: 0, y: 0, width: 1920, height: 1080 };
+  expect(computeLayout('auto', 3, box)[2]).toEqual({ x: 480, y: 540, width: 960, height: 540 });
+  for (const gap of [0, 3, 6]) {
+    for (let n = 1; n <= 16; n++) {
+      for (const side of ['width', 'height']) {
+        const sizes = computeLayout('auto', n, area, { gap }).map((c) => c[side]);
+        expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(gap + 1);
+      }
+    }
+  }
 });
 
 test('focus makes the first pane the largest', () => {
@@ -54,11 +74,11 @@ test('every gap has a divider, and moving one keeps the area filled', () => {
   for (const mode of ['auto', 'columns', 'rows']) {
     for (let n = 2; n <= 16; n++) {
       const { cells, dividers } = arrange(mode, n, area, { gap: 6 });
-      expect(covered(cells) + covered(dividers)).toBe(area.width * area.height);
+      expect(covered(cells) + covered(dividers) + emptyArea(cells)).toBe(area.width * area.height);
       for (const d of dividers) {
         const sizes = { [d.key]: moveDivider(d, d.edges[d.index] + 37) };
         const after = arrange(mode, n, area, { gap: 6, sizes });
-        expect(covered(after.cells) + covered(after.dividers)).toBe(area.width * area.height);
+        expect(covered(after.cells) + covered(after.dividers) + emptyArea(after.cells)).toBe(area.width * area.height);
       }
     }
   }
@@ -151,4 +171,23 @@ test('zoom goes up and down in steps, and stops at the ends', () => {
   expect(stepZoom(1.75, 0)).toBe(1);
   expect(readZoom(3)).toBe(1);
   expect(readZoom(0.75)).toBe(0.75);
+});
+
+test('the small pictures of the other panes fit in a strip at the side', () => {
+  for (const area of [{ x: 0, y: 74, width: 1440, height: 740 }, { x: 0, y: 0, width: 2560, height: 1440 }, { x: 0, y: 74, width: 700, height: 500 }]) {
+    for (const side of ['right', 'left', 'bottom']) {
+      for (let count = 1; count <= 15; count++) {
+        const { box, tiles } = peekTiles(count, area, side);
+        expect(tiles).toHaveLength(count);
+        expect(side === 'bottom' ? box.height / area.height : box.width / area.width).toBeLessThanOrEqual(0.7);
+        for (const [i, t] of tiles.entries()) {
+          expect(t.x >= box.x && t.y >= box.y && t.x + t.width <= box.x + box.width && t.y + t.height <= box.y + box.height).toBe(true);
+          expect(tiles.slice(i + 1).every((o) => o.x >= t.x + t.width || o.x + o.width <= t.x || o.y >= t.y + t.height || o.y + o.height <= t.y)).toBe(true);
+        }
+      }
+    }
+  }
+  const { box, tiles } = peekTiles(2, { x: 0, y: 74, width: 1440, height: 740 }, 'right');
+  expect(box).toEqual({ x: 1100, y: 74, width: 340, height: 740 });
+  expect(tiles[0].width).toBe(320);
 });

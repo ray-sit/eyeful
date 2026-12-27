@@ -1,4 +1,4 @@
-import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
+import { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
 import { isWebUrl, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
@@ -9,6 +9,8 @@ import { wirePanel } from './panel.js';
 import { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } from './tree.js';
 import { wireDrag } from './drag.js';
 import { wireLayoutMenu } from './layout-menu.js';
+import { drawBadge } from './badge.js';
+import { drawPeek } from './peek.js';
 import { drawMore } from './more-button.js';
 import { createSuggestions } from './suggest-list.js';
 import { wireTools } from './tools.js';
@@ -39,6 +41,9 @@ let large = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let syncScroll = false; // only in the Work mode
+let hasPeeked = false; // the same for the other panes at the side of the Single view
+let peeking = false; // they show
+let peeked = []; // which ones
 let hasArranged = false; // the user has moved a pane in the Custom layout, so needs no hint
 let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
@@ -151,7 +156,7 @@ const snapshot = () => ({
 
 const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), syncScroll, group, used } });
 /** The settings and groups belong to all Eyeful tabs. */
-const saveShared = () => chrome.storage.local.set({ settings, groups, tools, hasArranged });
+const saveShared = () => chrome.storage.local.set({ settings, groups, tools, hasArranged, hasPeeked });
 
 // ---------- panes ----------
 
@@ -273,8 +278,9 @@ function setMode(value) {
 function select(pane) {
   active = pane;
   large = pane;
+  peeking = false;
   render();
-  if (watching) flashTopbar();
+  showBadge(pane);
   pane.frame.focus();
 }
 
@@ -747,10 +753,13 @@ function render() {
   drawPanel(panel);
   drawDividers(canResize() && !watching ? arranged.dividers : []);
 
+  peeking &&= canPeek() && area.width > 0 && area.height > headerHeight;
+  peeked = peeking ? panes.filter((pane) => pane !== active) : [];
   panes.forEach((pane, i) => {
     pane.header.hidden = !isShown(pane);
     pane.edge.hidden = true;
-    pane.frame.style.visibility = isShown(pane) ? '' : 'hidden';
+    pane.frame.style.visibility = isShown(pane) || peeked.includes(pane) ? '' : 'hidden';
+    pane.frame.classList.toggle('peeked', peeked.includes(pane));
     drawHeader(pane, i);
     tell(pane.frame.contentWindow, pane);
   });
@@ -765,8 +774,10 @@ function render() {
     // A smaller page gets a larger frame, which is then shrunk to fit. Only the Work mode has the buttons for it.
     const zoom = mode === 'work' ? pane.zoom : 1;
     const box = { left: x, top: y + headerHeight, width: width / zoom, height: Math.max(0, height - headerHeight) / zoom };
+    pane.page = { x, y: box.top, width, height: Math.max(0, height - headerHeight) };
     Object.assign(pane.frame.style, px(box), { transform: zoom === 1 ? '' : `scale(${zoom})` });
   });
+  placePeek();
   drawChips();
   placeTools();
 
@@ -776,7 +787,7 @@ function render() {
     button.setAttribute('aria-pressed', on);
   }
   drawMore(byId('more'), onlyActive ? null : layout);
-  const hint = layout === 'custom' && !onlyActive && !hasArranged && panes.length > 1 ? 'Drag a pane’s number to an edge of another pane' : '';
+  const hint = hintNow();
   if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
   byId('undo').hidden = !(lastClosed || beforeGroup) || Date.now() >= undoUntil;
   byId('undo').title = lastClosed ? 'Open the closed pane again' : 'Go back to the panes from before';
@@ -881,7 +892,7 @@ const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== fa
 /** Sends a pane's settings to a frame and everything nested in it. */
 function tell(target, pane) {
   if (!target) return;
-  const paused = settings.pauseHidden && mode === 'media' && !isShown(pane) && isMuted(pane);
+  const paused = settings.pauseHidden && mode === 'media' && !isShown(pane) && !peeked.includes(pane) && isMuted(pane);
   target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane) }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
@@ -991,6 +1002,84 @@ function shortcut(code, shift) {
   if (pane) (shift ? commands.solo : select)(pane);
 }
 
+/** What the top bar says about something you cannot see, until you have done it once. */
+function hintNow() {
+  if (panes.length < 2) return '';
+  if (onlyActive) return hasPeeked ? '' : `Move the mouse to the ${peekSide()} edge to see the other panes`;
+  return layout === 'custom' && !hasArranged ? 'Drag a pane’s number to an edge of another pane' : '';
+}
+
+/** Says which pane you switched to where nothing else does: with only one in view, or without address bars. */
+function showBadge(pane) {
+  if (!pane.page || !(onlyActive || headersHide())) return;
+  const badge = byId('badge');
+  const { x, y, width } = pane.page;
+  Object.assign(badge.style, { right: `${innerWidth - x - width + 12}px`, top: `${y + 12}px`, maxWidth: `${Math.min(360, width - 24)}px` });
+  badge.hidden = false;
+  const fading = drawBadge(badge, { number: panes.indexOf(pane) + 1, title: pane.title || pane.url });
+  fading.onfinish = () => { badge.hidden = true; };
+}
+
+// ---------- the other panes at the side of the Single view ----------
+
+/** Like the Focus panel, but not at the top, where the bars are, or at the right, where pages have their scroll bar. */
+const peekSide = () => (side === 'top' || side === 'bottom' ? 'bottom' : 'left');
+const canPeek = () => onlyActive && panes.length > 1;
+
+/** Puts small pictures of the other panes over the page. They are the pages themselves, shrunk. */
+function placePeek() {
+  const [strip, back, edge] = [byId('peek'), byId('peekBack'), byId('peekEdge')];
+  if (!canPeek()) stopPeekTimer();
+  byId('peekShield').hidden = !peeking && !peekTimer;
+  edge.hidden = !canPeek() || peeking;
+  edge.dataset.side = peekSide();
+  strip.hidden = back.hidden = !peeking;
+  if (!peeking) return;
+  const { page } = active;
+  const { box, tiles } = peekTiles(peeked.length, page, peekSide());
+  for (const el of [strip, back]) Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
+  peeked.forEach((pane, i) => {
+    const zoom = mode === 'work' ? pane.zoom : 1;
+    Object.assign(pane.frame.style, {
+      left: `${tiles[i].x}px`, top: `${tiles[i].y + PEEK_LABEL}px`, width: `${page.width / zoom}px`, height: `${page.height / zoom}px`,
+      transform: `scale(${(tiles[i].width / page.width) * zoom})`,
+    });
+  });
+  const cards = peeked.map((pane, i) => ({
+    id: pane, number: panes.indexOf(pane) + 1, title: pane.title || pane.url, isAudible: !isMuted(pane), ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
+  }));
+  drawPeek(strip, cards, select);
+}
+function setPeeking(on) {
+  peeking = on;
+  if (on && !hasPeeked) {
+    hasPeeked = true;
+    saveShared();
+  }
+  render();
+}
+let peekTimer = null;
+function stopPeekTimer() {
+  clearTimeout(peekTimer);
+  peekTimer = null;
+}
+function leavePeek() {
+  stopPeekTimer();
+  byId('peekShield').hidden = true;
+  if (peeking) setPeeking(false);
+}
+// The mouse has to rest there. Chrome can miss it leaving for a page, so meanwhile a shield over the pages notices it.
+byId('peekEdge').onmousemove = (e) => {
+  if (e.buttons || peekTimer) return;
+  byId('peekShield').hidden = false;
+  peekTimer = setTimeout(() => {
+    stopPeekTimer();
+    setPeeking(true);
+  }, 250);
+};
+byId('peekShield').onmousemove = leavePeek;
+document.documentElement.addEventListener('mouseleave', leavePeek);
+
 function setOnlyActive(on) {
   if (on && !soundPane()) viewMuted = false;
   if (on && !onlyActive && layout === 'focus' && large && large !== active) { // keep the large pane in view
@@ -998,7 +1087,9 @@ function setOnlyActive(on) {
     active = large;
   }
   onlyActive = on && panes.length > 0;
+  peeking = false;
   render();
+  if (onlyActive) showBadge(active);
 }
 
 for (const button of [byId('add'), byId('empty').querySelector('.primary')]) button.onclick = addNew;
@@ -1134,11 +1225,12 @@ await checkAllowed();
 await allowFraming(tabId);
 
 const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
-const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', 'hasArranged', ...OLD_KEYS, keyOf(sessionId)]);
+const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', 'hasArranged', 'hasPeeked', ...OLD_KEYS, keyOf(sessionId)]);
 settings = { ...settings, ...stored.settings };
 groups = readGroups(stored.groups);
 tools = readTools(stored.tools);
 hasArranged = stored.hasArranged === true;
+hasPeeked = stored.hasPeeked === true;
 let saved = stored[keyOf(sessionId)];
 if (!saved && stored.panes) {
   saved = stored;

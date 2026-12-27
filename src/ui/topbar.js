@@ -75,8 +75,7 @@ browser.onState((state) => {
   }
   drawMore(more, state.onlyActive ? null : state.layout);
   more.setAttribute('aria-expanded', state.menuOpen);
-  const hint = state.hintArrange ? 'Drag a pane’s number to an edge of another pane' : '';
-  if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
+  if (byId('hint').textContent !== state.hint) byId('hint').textContent = state.hint;
   byId('undo').hidden = !state.offerUndo;
   byId('undo').title = state.offerUndo === 'pane' ? 'Open the closed pane again' : 'Go back to the panes from before';
   byId('add').disabled = state.full;

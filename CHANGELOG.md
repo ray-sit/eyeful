@@ -3,10 +3,13 @@
 ## Unreleased
 
 - Drag the number of a pane onto another pane to change their order. Alt+Shift+Arrow swaps panes too.
+- Auto gives every pane the same size: with 3 panes, the last one is centred below the other two and no longer twice as wide.
 - A calmer top bar: Auto, Focus and Single, with Columns, Rows and Custom under **More**.
 - Make your own grid in the new **Custom** layout: drop a pane at any edge of another one, and drag the bars to resize them.
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
   are amber for the panes you can hear, in place of a speaker beside each number.
+- Single: rest the mouse at the left edge to see live pictures of the other panes, and click one to switch to it.
+- When you switch panes in Single or in full screen, the pane's number and name show for a moment, like a channel on a TV.
 - Going from Focus to Single keeps the large pane in view, not the pane you last clicked or added.
 - In Focus and Single you can also turn on the sound of other panes, with their speaker or by right-clicking their number.
 - Undo also opens a pane again after you close it.

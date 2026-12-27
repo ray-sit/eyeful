@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('browser', {
   onState: (callback) => ipcRenderer.on('state', (_e, state) => callback(state)),
   onSuggestions: (callback) => ipcRenderer.on('suggestions', (_e, id, items) => callback(id, items)),
   onLayoutMenu: (callback) => ipcRenderer.on('layout-menu', (_e, layout) => callback(layout)),
+  onBadge: (callback) => ipcRenderer.on('badge', (_e, pane) => callback(pane)),
   onMarked: (callback) => ipcRenderer.on('marked', (_e, index) => callback(index)),
   onFocusAddress: (callback) => ipcRenderer.on('focus-address', (_e, id) => callback(id)),
 });

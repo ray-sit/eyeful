@@ -55,11 +55,14 @@ function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, sid
     ));
   }
 
-  /** Splits a box into rows of `cols` cells. A short last row stretches to fill the width. */
+  /** Splits a box into rows of `cols` cells. A short last row has cells of the same size, in the middle. */
   function grid(box, panes, cols, key) {
     const rows = Math.ceil(panes / cols);
     split(box, 'y', rows, `${key}:${rows}x${cols}`).forEach((row, i) => {
-      cells.push(...split(row, 'x', Math.min(cols, panes - i * cols), `${key}:${rows}x${cols}:${i}`));
+      const parts = Math.min(cols, panes - i * cols);
+      const width = Math.round((parts * (row.width + gap)) / cols - gap);
+      const line = parts < cols ? { ...row, x: row.x + Math.round((row.width - width) / 2), width } : row;
+      cells.push(...split(line, 'x', parts, `${key}:${rows}x${cols}:${i}`));
     });
   }
 
@@ -127,6 +130,40 @@ function readSizes(saved) {
   )));
 }
 
+const PEEK_LABEL = 26; // above each picture, as in style.css
+const PEEK_GAP = 10;
+
+/**
+ * The small pictures of the other panes in the Single view, in a strip at one side. They have the shape of the page
+ * and are as large as fits, up to a limit. Each tile has its label at the top.
+ */
+function peekTiles(count, area, side) {
+  const isUpright = side === 'right' || side === 'left';
+  const [length, depth] = isUpright ? [area.height, area.width] : [area.width, area.height];
+  let width = Math.round(Math.min(320, area.width * 0.3));
+  let tile;
+  let per;
+  let thick;
+  for (;; width -= 8) {
+    tile = { width, height: Math.round((width * area.height) / area.width) + PEEK_LABEL };
+    const [along, across] = isUpright ? [tile.height, tile.width] : [tile.width, tile.height];
+    per = Math.max(1, Math.floor((length - PEEK_GAP) / (along + PEEK_GAP)));
+    thick = Math.ceil(count / per) * (across + PEEK_GAP) + PEEK_GAP;
+    if (thick <= depth * 0.45 || width <= 96) break;
+  }
+  const box = isUpright
+    ? { ...area, x: side === 'right' ? area.x + area.width - thick : area.x, width: thick }
+    : { ...area, y: side === 'bottom' ? area.y + area.height - thick : area.y, height: thick };
+  const step = (isUpright ? tile.height : tile.width) + PEEK_GAP;
+  const start = Math.max(PEEK_GAP, Math.round((length - Math.min(per, count) * step + PEEK_GAP) / 2)); // centred
+  const tiles = Array.from({ length: count }, (_, i) => {
+    const along = start + (i % per) * step;
+    const across = PEEK_GAP + Math.floor(i / per) * ((isUpright ? tile.width : tile.height) + PEEK_GAP);
+    return { ...tile, x: box.x + (isUpright ? across : along), y: box.y + (isUpright ? along : across) };
+  });
+  return { box, tiles };
+}
+
 const MARGIN = 10; // around the floating tools
 
 /** Where something floating goes. Its place is from 0 to 1 across and down the area, so it survives a resize. */
@@ -155,4 +192,4 @@ const readZoom = (saved) => (ZOOMS.includes(saved) ? saved : 1);
 /** The next size of a page, up (1) or down (-1), or back to normal (0). */
 const stepZoom = (zoom, step) => (step ? ZOOMS[ZOOMS.indexOf(zoom) + Math.sign(step)] ?? zoom : 1);
 
-export { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom };
+export { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom };

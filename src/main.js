@@ -1,7 +1,7 @@
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, dialog: systemDialog, ipcMain, nativeImage, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } = require('./layout');
+const { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { bare, pickSuggestions } = require('./suggest');
 const { addSaved, addVisit, listAt, readBookmarks, readSites, titleVisit, toggleSaved, visitUrl } = require('./sites');
@@ -29,6 +29,7 @@ const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const LAYOUT_MENU = { width: 350, height: 148 }; // as in style.css
+const BADGE = { width: 360, height: 72 }; // the most it needs
 const PAGER = 28; // the page buttons of the Focus panel
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus', 'custom'];
 const ALLOWED_PERMISSIONS = new Set([
@@ -43,6 +44,8 @@ let framesView; // bottom layer: the header strip of each pane
 let toolsView; // above the panes: the floating tools of the Work mode
 let dropView; // above the panes while one is dragged: where it would go
 let suggestView; // above everything while you edit an address: the suggestions
+let peekView; // in the Single view, below the small pictures of the other panes: their labels
+let badgeView; // the number of the pane you switched to
 let menuView; // below the top bar: the layouts that are not in it
 let topbarView; // top layer: global controls; slides over the panes in watch mode
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
@@ -85,6 +88,11 @@ let saveTimer = null;
 let sites = readSites(); // { saved, visited } for the suggestions, in a file of their own
 let savedTexts = new Set(); // to find out quickly whether a page is saved
 let sitesTimer = null;
+let peeking = false; // the other panes show at the side of the Single view
+let peek = null; // then { box, cards }
+let peekWait = 0; // how often in a row the mouse was at that edge; below 0 until it has left
+let hasPeeked = false; // so the user needs no hint for it
+let badgeTimer = null;
 let menuOpen = false;
 let menuLeftAt = 0; // when a click elsewhere closed it, which can be a click on its own button
 let hasArranged = false; // the user has moved a pane in the Custom layout, so needs no hint
@@ -108,6 +116,7 @@ function loadState() {
       large: Number.isInteger(saved.large) ? saved.large : 0,
       syncScroll: saved.syncScroll === true,
       hasArranged: saved.hasArranged === true,
+      hasPeeked: saved.hasPeeked === true,
       tools: readTools(saved.tools),
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
@@ -128,7 +137,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, tree: null, side: 'right', large: 0, syncScroll: false, hasArranged: false, tools: readTools(),
+      mode: 'media', layout: 'auto', sizes: {}, tree: null, side: 'right', large: 0, syncScroll: false, hasArranged: false, hasPeeked: false, tools: readTools(),
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -159,7 +168,7 @@ function writeFile(file, data) {
 
 function saveNow() {
   clearTimeout(saveTimer);
-  writeFile(statePath(), JSON.stringify({ settings, syncScroll, hasArranged, tools, groups, ...snapshot() }, null, 2));
+  writeFile(statePath(), JSON.stringify({ settings, syncScroll, hasArranged, hasPeeked, tools, groups, ...snapshot() }, null, 2));
 }
 
 // ---------- saved and visited sites ----------
@@ -313,12 +322,64 @@ function relayout() {
       if (panel.axis === 'y') bounds.height = Math.max(0, Math.min(bounds.height, panel.y - y));
       else bounds.width = Math.max(0, Math.min(bounds.width, panel.x - bounds.x));
     }
+    pane.page = bounds;
     pane.view.setBounds(bounds);
   });
+  placePeek();
   panes.forEach(updateVisibility);
   panes.forEach(updateZoom);
   placeTools();
   publish();
+}
+
+/** Like the Focus panel, but not at the top, where the bars are, or at the right, where pages have their scroll bar. */
+const peekSide = () => (side === 'top' || side === 'bottom' ? 'bottom' : 'left');
+const canPeek = () => onlyActive && panes.length > 1;
+
+/** In the Single view, puts small pictures of the other panes over the page, or takes them away. */
+function placePeek() {
+  const area = findPane(activeId)?.page;
+  peeking &&= canPeek() && area.width > 0 && area.height > 0; // a minimized window has no size
+  const others = peeking ? panes.filter((p) => p.id !== activeId) : [];
+  const isNew = others.some((p) => !p.peeked);
+  for (const p of panes) p.peeked = others.includes(p);
+  if (!peeking) {
+    peek = null;
+    return peekView.setVisible(false);
+  }
+  const { box, tiles } = peekTiles(others.length, area, peekSide());
+  peekView.setBounds(box);
+  if (isNew) win.contentView.addChildView(peekView); // above the page, and the pictures above this
+  others.forEach((p, i) => {
+    const { x, y, width, height } = tiles[i];
+    p.peekZoom = Math.max(0.25, width / area.width); // so it looks the same as when it is large
+    p.view.setBounds({ x, y: y + PEEK_LABEL, width, height: height - PEEK_LABEL });
+    if (isNew) win.contentView.addChildView(p.view);
+  });
+  if (isNew) {
+    win.contentView.addChildView(toolsView);
+    win.contentView.addChildView(topbarView);
+  }
+  peekView.setVisible(true);
+  peek = {
+    box,
+    cards: others.map((p, i) => ({
+      id: p.id, number: panes.indexOf(p) + 1, title: p.title || p.url, isAudible: !isMuted(p), ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
+    })),
+  };
+}
+
+/** Says which pane you switched to where nothing else does: with only one in view, or without address bars. */
+function showBadge(pane) {
+  if (!pane.page || !(onlyActive || headersHide())) return;
+  const { x, y, width } = pane.page;
+  const room = Math.min(BADGE.width, width - 24);
+  badgeView.setBounds({ x: x + width - room - 12, y: y + 12, width: room, height: BADGE.height });
+  win.contentView.addChildView(badgeView); // on top
+  badgeView.setVisible(true);
+  badgeView.webContents.send('badge', { number: panes.indexOf(pane) + 1, title: pane.title || pane.url });
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => win && badgeView.setVisible(false), 1800); // it has faded by then
 }
 
 const showsTools = () => mode === 'work' && panes.length > 0;
@@ -334,12 +395,19 @@ function placeTools() {
 
 /** Only the Work mode has the buttons to change the size of a page, so only there it applies. */
 function updateZoom(pane) {
-  const zoom = mode === 'work' ? pane.zoom : 1;
+  const zoom = pane.peeked ? pane.peekZoom : mode === 'work' ? pane.zoom : 1;
   if (Math.abs(pane.view.webContents.getZoomFactor() - zoom) > 0.01) pane.view.webContents.setZoomFactor(zoom);
 }
 
 /** Whether panes scroll together, or whether this one takes part. */
 const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== false;
+
+/** What the top bar says about something you cannot see, until you have done it once. */
+function hintNow() {
+  if (panes.length < 2) return '';
+  if (onlyActive) return hasPeeked ? '' : `Move the mouse to the ${peekSide()} edge to see the other panes`;
+  return layout === 'custom' && !hasArranged ? 'Drag a pane’s number to an edge of another pane' : '';
+}
 
 /** Sends the current state to both UI layers and schedules a save. */
 function publish() {
@@ -362,7 +430,8 @@ function publish() {
     soundId: soundId(),
     revealedId,
     menuOpen,
-    hintArrange: layout === 'custom' && !onlyActive && !hasArranged && panes.length > 1,
+    hint: hintNow(),
+    peek: peek?.cards ?? null,
     syncing: isSyncing(),
     canBringBack: soundBefore !== null,
     groups: groups.map((g) => g.name),
@@ -400,6 +469,8 @@ function publish() {
   dropView.webContents.send('state', state);
   suggestView.webContents.send('state', state);
   menuView.webContents.send('state', state);
+  peekView.webContents.send('state', state);
+  badgeView.webContents.send('state', state);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -410,7 +481,7 @@ const isInView = (pane) => !onlyActive || pane.id === activeId;
 const isShown = (pane) => isInView(pane) && !offPage.has(pane.id);
 
 /** A pane that you cannot see or hear stops until you go back to it. */
-const shouldPause = (pane) => settings.pauseHidden && mode === 'media' && !pane.shown && isMuted(pane);
+const shouldPause = (pane) => settings.pauseHidden && mode === 'media' && !pane.shown && !pane.peeked && isMuted(pane);
 function updatePaused(pane) {
   if (pane.paused === shouldPause(pane)) return;
   pane.paused = !pane.paused;
@@ -419,10 +490,12 @@ function updatePaused(pane) {
 
 function updateVisibility(pane) {
   const shown = isShown(pane);
-  if (pane.shown === shown) return;
   pane.shown = shown;
-  pane.view.setVisible(shown);
-  if (shown && watching) fillPane(pane, true);
+  const visible = shown || pane.peeked;
+  if (pane.visible === visible) return;
+  pane.visible = visible;
+  pane.view.setVisible(visible);
+  if (visible && watching) fillPane(pane, true);
 }
 
 /** Runs in every frame, because players are often embedded from another site. */
@@ -449,10 +522,10 @@ const resumeMedia = (pane) => runInFrames(pane, `{
 function select(pane) {
   activeId = pane.id;
   largeId = pane.id;
-  // In watch mode, show the controls briefly so it is clear which pane is active.
-  if (watching) flashUntil = Date.now() + 1500;
+  if (peeking) peekWait = -1; // not again until the mouse has left the edge
+  peeking = false;
   relayout();
-  if (watching) updateReveal();
+  showBadge(pane);
   pane.view.webContents.focus();
 }
 
@@ -471,7 +544,9 @@ function setOnlyActive(on) {
     if (hadFocus) large.view.webContents.focus();
   }
   onlyActive = on && panes.length > 0;
+  peeking = false;
   relayout();
+  if (onlyActive) showBadge(findPane(activeId));
 }
 
 // ---------- panes ----------
@@ -504,13 +579,19 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
       disableHtmlFullscreenWindowResize: true,
     },
   });
-  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true, paused: false, error: null, blocked: null, shown: true, filled: false, typed: false, visit: reopened ? visitUrl(url) : null };
+  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true, paused: false, error: null, blocked: null, shown: true, visible: true, peeked: false, filled: false, typed: false, visit: reopened ? visitUrl(url) : null };
   const wc = view.webContents;
   wc.setAudioMuted(muted);
   wc.setZoomMode('isolated'); // otherwise panes on the same site would share it
   wc.on('dom-ready', () => updateZoom(pane));
   wc.on('zoom-changed', (_e, direction) => mode === 'work' && zoomPane(pane, direction === 'in' ? 1 : -1)); // Ctrl and the wheel
   handleShortcuts(wc, pane);
+  // A click on its small picture only goes to the pane.
+  wc.on('before-mouse-event', (event, mouse) => {
+    if (!pane.peeked) return;
+    event.preventDefault();
+    if (mouse.type === 'mouseDown') setImmediate(() => win && panes.includes(pane) && select(pane));
+  });
 
   const onUrl = () => {
     if (isWebUrl(wc.getURL())) pane.url = wc.getURL();
@@ -979,7 +1060,7 @@ function setWatching(on) {
 
 /** Panes swallow mouse events, so follow the cursor while something waits for it. */
 function updatePolling() {
-  const needed = barHides() || headersHide();
+  const needed = barHides() || headersHide() || canPeek();
   if (needed === Boolean(revealTimer)) return;
   clearInterval(revealTimer);
   revealTimer = needed ? setInterval(updateReveal, 100) : null;
@@ -1004,6 +1085,21 @@ function isAtPager(x, y) {
   return panel.axis === 'y' ? y >= panel.y + panel.height - 3 : x >= panel.x + panel.width - 3;
 }
 
+/** Whether the mouse asks for the other panes in the Single view: it rests at the edge, or is on their pictures. */
+function wantsPeek(x, y) {
+  const area = findPane(activeId)?.page;
+  if (!canPeek() || !area || dialog || menuOpen || editing) return false;
+  const at = peekSide();
+  const isWithin = (box, more) => x >= box.x - more && x < box.x + box.width + more && y >= box.y - more && y < box.y + box.height + more;
+  if (peeking) return isWithin(peek.box, 16);
+  const depth = watching ? 3 : 6;
+  const isAtEdge = isWithin(area, 0)
+    && (at === 'left' ? x < area.x + depth : y >= area.y + area.height - depth);
+  if (!isAtEdge) peekWait = 0;
+  else if (peekWait >= 0) peekWait++;
+  return peekWait > 2;
+}
+
 /** Shows the controls that are waiting for the cursor. */
 function updateReveal() {
   const { x, y } = screen.getCursorScreenPoint();
@@ -1021,7 +1117,10 @@ function updateReveal() {
   wasUnder = under;
   const pane = editing || dragging ? revealedId : settled ? under : null;
   const pager = watching && hovering && !pane && isAtPager(x - b.x, y - b.y);
-  if (reveal !== topbarRevealed || pane !== revealedId || pager !== pagerRevealed) {
+  const others = hovering && wantsPeek(x - b.x, y - b.y);
+  if (reveal !== topbarRevealed || pane !== revealedId || pager !== pagerRevealed || others !== peeking) {
+    peeking = others;
+    hasPeeked ||= others;
     topbarRevealed = reveal;
     revealedId = pane;
     pagerRevealed = pager;
@@ -1297,6 +1396,7 @@ function createWindow() {
   side = saved.side;
   syncScroll = saved.syncScroll;
   hasArranged = saved.hasArranged;
+  hasPeeked = saved.hasPeeked;
   tools = saved.tools;
   settings = saved.settings;
   groups = saved.groups;
@@ -1310,6 +1410,12 @@ function createWindow() {
   suggestView = createUiView('suggestions.html');
   suggestView.setBackgroundColor('#00000000');
   suggestView.setVisible(false);
+  peekView = createUiView('peek.html');
+  peekView.setBackgroundColor('#00000000');
+  peekView.setVisible(false);
+  badgeView = createUiView('badge.html');
+  badgeView.setBackgroundColor('#00000000');
+  badgeView.setVisible(false);
   menuView = createUiView('layout-menu.html');
   menuView.setBackgroundColor('#00000000');
   menuView.setVisible(false);
@@ -1323,6 +1429,8 @@ function createWindow() {
   win.contentView.addChildView(dropView);
   win.contentView.addChildView(suggestView);
   win.contentView.addChildView(menuView);
+  win.contentView.addChildView(peekView);
+  win.contentView.addChildView(badgeView);
   win.contentView.addChildView(topbarView);
   win.maximize();
 
@@ -1340,6 +1448,7 @@ function createWindow() {
     clearInterval(revealTimer);
     clearTimeout(saveTimer);
     clearTimeout(sitesTimer);
+    clearTimeout(badgeTimer);
     win = null;
     app.quit();
   });
