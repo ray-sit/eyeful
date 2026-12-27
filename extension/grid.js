@@ -8,6 +8,8 @@ import { wireDividers } from './dividers.js';
 import { wirePanel } from './panel.js';
 import { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } from './tree.js';
 import { wireDrag } from './drag.js';
+import { wireLayoutMenu } from './layout-menu.js';
+import { drawMore } from './more-button.js';
 import { createSuggestions } from './suggest-list.js';
 import { wireTools } from './tools.js';
 import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-form.js';
@@ -37,6 +39,7 @@ let large = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let syncScroll = false; // only in the Work mode
+let hasArranged = false; // the user has moved a pane in the Custom layout, so needs no hint
 let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
@@ -148,7 +151,7 @@ const snapshot = () => ({
 
 const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), syncScroll, group, used } });
 /** The settings and groups belong to all Eyeful tabs. */
-const saveShared = () => chrome.storage.local.set({ settings, groups, tools });
+const saveShared = () => chrome.storage.local.set({ settings, groups, tools, hasArranged });
 
 // ---------- panes ----------
 
@@ -584,7 +587,12 @@ function wireMove(pane) {
     },
     drop() {
       end();
-      if (target) move(panes.indexOf(pane), target.index, target.place);
+      if (!target) return;
+      if (layout === 'custom' && !hasArranged) {
+        hasArranged = true;
+        saveShared();
+      }
+      move(panes.indexOf(pane), target.index, target.place);
     },
     cancel: end,
     click: () => select(pane),
@@ -762,11 +770,14 @@ function render() {
   drawChips();
   placeTools();
 
-  for (const button of document.querySelectorAll('[data-layout]')) {
+  for (const button of topbar.querySelectorAll('.group [data-layout]')) {
     const on = !onlyActive && button.dataset.layout === layout;
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
+  drawMore(byId('more'), onlyActive ? null : layout);
+  const hint = layout === 'custom' && !onlyActive && !hasArranged && panes.length > 1 ? 'Drag a pane’s number to an edge of another pane' : '';
+  if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
   byId('undo').hidden = !(lastClosed || beforeGroup) || Date.now() >= undoUntil;
   byId('undo').title = lastClosed ? 'Open the closed pane again' : 'Go back to the panes from before';
   byId('add').disabled = panes.length >= MAX_PANES;
@@ -844,6 +855,7 @@ function drawChips() {
     chip.classList.toggle('audible', audible);
     chip.setAttribute('aria-pressed', pane === active);
   });
+  topbar.querySelector('.panes').hidden = panes.length === 0;
   for (const id of ['previous', 'next']) {
     byId(id).hidden = !onlyActive;
     byId(id).disabled = panes.length < 2;
@@ -851,8 +863,8 @@ function drawChips() {
   byId('single').disabled = panes.length === 0;
   byId('panel').hidden = !(layout === 'focus' && !onlyActive && panes.length > 1);
   byId('panel').dataset.side = side;
-  byId('panel').querySelector('.label').textContent = `Panel: ${side}`;
-  byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
+  byId('panel').querySelector('.label').textContent = 'Move small panes';
+  byId('panel').title = `The small panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -1008,11 +1020,39 @@ byId('muteAll').onclick = () => {
 };
 for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => setMode(button.dataset.mode);
 byId('watch').onclick = () => setWatching(!watching);
-for (const button of document.querySelectorAll('[data-layout]')) {
-  button.onclick = () => {
-    setLayout(button.dataset.layout);
-  };
+for (const button of topbar.querySelectorAll('.group [data-layout]')) button.onclick = () => setLayout(button.dataset.layout);
+
+const more = byId('more');
+const layoutMenu = byId('layoutMenu');
+const startLayoutMenu = wireLayoutMenu(layoutMenu, {
+  choose(value) {
+    closeLayoutMenu();
+    setLayout(value);
+    active?.frame.focus();
+  },
+  close() {
+    closeLayoutMenu();
+    more.focus();
+  },
+});
+function closeLayoutMenu() {
+  if (layoutMenu.hidden) return;
+  layoutMenu.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+  if (!topbar.matches(':hover')) hideTopbar(); // it waited for the menu
 }
+more.onclick = () => {
+  if (!layoutMenu.hidden) return closeLayoutMenu();
+  layoutMenu.style.left = `${more.getBoundingClientRect().left}px`;
+  layoutMenu.hidden = false;
+  more.setAttribute('aria-expanded', 'true');
+  startLayoutMenu(onlyActive ? null : layout);
+};
+more.onkeydown = (e) => { if (e.key === 'ArrowDown') more.click(); };
+layoutMenu.addEventListener('focusout', (e) => {
+  if (!layoutMenu.contains(e.relatedTarget) && e.relatedTarget !== more) closeLayoutMenu();
+});
+window.addEventListener('resize', closeLayoutMenu);
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
   || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
   || (e.altKey && !e.ctrlKey && e.shiftKey && /^Arrow(Up|Down)$/.test(e.code))
@@ -1066,7 +1106,7 @@ function cancelEdge() {
 hotEdge.onmouseleave = (e) => { if (!topbar.contains(e.relatedTarget)) cancelEdge(); };
 const hideTopbar = () => {
   cancelEdge();
-  if (Date.now() >= flashUntil) topbar.classList.remove('revealed');
+  if (Date.now() >= flashUntil && layoutMenu.hidden) topbar.classList.remove('revealed');
   revealHeader(null);
   pager.classList.remove('revealed');
 };
@@ -1094,10 +1134,11 @@ await checkAllowed();
 await allowFraming(tabId);
 
 const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
-const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', ...OLD_KEYS, keyOf(sessionId)]);
+const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', 'hasArranged', ...OLD_KEYS, keyOf(sessionId)]);
 settings = { ...settings, ...stored.settings };
 groups = readGroups(stored.groups);
 tools = readTools(stored.tools);
+hasArranged = stored.hasArranged === true;
 let saved = stored[keyOf(sessionId)];
 if (!saved && stored.panes) {
   saved = stored;

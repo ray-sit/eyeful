@@ -60,6 +60,8 @@ Drag the number at the top left of a pane onto another pane. A highlight shows w
 - **Custom:** drop it at an edge to put it on that side of the other pane, or in the middle to swap them. Only this layout
   changes the shape of the grid.
 
+Columns, Rows and Custom are under **More** in the top bar.
+
 For example, to put one tall pane beside two others, choose **Custom**, drop the first at the left edge, then drop the third at
 the bottom of the second. In Custom, a new pane takes half of the largest one, and you can always resize panes. Groups remember the arrangement.
 
@@ -141,7 +143,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
 - Extension: if a site looks signed out in a pane although you are signed in, turn on **Help sites see that I am signed in**
   in the settings and reload the pane.
-- In the **Focus** view, the **Panel** button moves the other panes to the right, bottom, left or top. If they would get too
+- In the **Focus** view, the **Move small panes** button moves the other panes to the right, bottom, left or top. If they would get too
   small, the panel shows them in pages: use the arrows at its end, or Alt+Page Up and Alt+Page Down. In full screen, move
   the mouse to that edge of the screen to show the arrows. The settings let you choose how many panes a page has.
   In Media mode, the panes on other pages are paused too.

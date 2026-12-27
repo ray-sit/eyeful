@@ -28,6 +28,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
+const LAYOUT_MENU = { width: 350, height: 148 }; // as in style.css
 const PAGER = 28; // the page buttons of the Focus panel
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus', 'custom'];
 const ALLOWED_PERMISSIONS = new Set([
@@ -42,6 +43,7 @@ let framesView; // bottom layer: the header strip of each pane
 let toolsView; // above the panes: the floating tools of the Work mode
 let dropView; // above the panes while one is dragged: where it would go
 let suggestView; // above everything while you edit an address: the suggestions
+let menuView; // below the top bar: the layouts that are not in it
 let topbarView; // top layer: global controls; slides over the panes in watch mode
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
@@ -83,6 +85,9 @@ let saveTimer = null;
 let sites = readSites(); // { saved, visited } for the suggestions, in a file of their own
 let savedTexts = new Set(); // to find out quickly whether a page is saved
 let sitesTimer = null;
+let menuOpen = false;
+let menuLeftAt = 0; // when a click elsewhere closed it, which can be a click on its own button
+let hasArranged = false; // the user has moved a pane in the Custom layout, so needs no hint
 let suggestingId = null; // the pane whose suggestions show
 
 // ---------- saved state ----------
@@ -102,6 +107,7 @@ function loadState() {
       side: PANEL_SIDES.includes(saved.side) ? saved.side : 'right',
       large: Number.isInteger(saved.large) ? saved.large : 0,
       syncScroll: saved.syncScroll === true,
+      hasArranged: saved.hasArranged === true,
       tools: readTools(saved.tools),
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
@@ -122,7 +128,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, tree: null, side: 'right', large: 0, syncScroll: false, tools: readTools(),
+      mode: 'media', layout: 'auto', sizes: {}, tree: null, side: 'right', large: 0, syncScroll: false, hasArranged: false, tools: readTools(),
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -153,7 +159,7 @@ function writeFile(file, data) {
 
 function saveNow() {
   clearTimeout(saveTimer);
-  writeFile(statePath(), JSON.stringify({ settings, syncScroll, tools, groups, ...snapshot() }, null, 2));
+  writeFile(statePath(), JSON.stringify({ settings, syncScroll, hasArranged, tools, groups, ...snapshot() }, null, 2));
 }
 
 // ---------- saved and visited sites ----------
@@ -355,6 +361,8 @@ function publish() {
     onlyActive,
     soundId: soundId(),
     revealedId,
+    menuOpen,
+    hintArrange: layout === 'custom' && !onlyActive && !hasArranged && panes.length > 1,
     syncing: isSyncing(),
     canBringBack: soundBefore !== null,
     groups: groups.map((g) => g.name),
@@ -391,6 +399,7 @@ function publish() {
   toolsView.webContents.send('state', state);
   dropView.webContents.send('state', state);
   suggestView.webContents.send('state', state);
+  menuView.webContents.send('state', state);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -752,6 +761,27 @@ function enlarge(pane) {
   }
 }
 
+// ---------- the menu with more layouts ----------
+
+function openLayoutMenu(left) {
+  if (menuOpen) return closeLayoutMenu();
+  if (Date.now() - menuLeftAt < 250) return;
+  menuOpen = true;
+  menuView.setBounds({ x: Math.max(0, Math.round(left)), y: TOPBAR_HEIGHT, ...LAYOUT_MENU });
+  win.contentView.addChildView(menuView); // on top
+  menuView.setVisible(true);
+  menuView.webContents.focus();
+  menuView.webContents.send('layout-menu', onlyActive ? null : layout);
+  publish();
+}
+
+function closeLayoutMenu() {
+  if (!menuOpen) return;
+  menuOpen = false;
+  menuView.setVisible(false);
+  publish();
+}
+
 // ---------- moving panes ----------
 
 const reorder = (order) => panes.splice(0, panes.length, ...order.map((i) => panes[i]));
@@ -791,7 +821,9 @@ function endDrag(pane, isDropped) {
   const { target } = dragging;
   dropView.setVisible(false);
   dragging = null;
-  if (isDropped && target && panes.includes(pane)) move(panes.indexOf(pane), target.index, target.place);
+  if (!isDropped || !target || !panes.includes(pane)) return;
+  if (layout === 'custom') hasArranged = true;
+  move(panes.indexOf(pane), target.index, target.place);
 }
 
 function moveToSide(side) {
@@ -982,7 +1014,7 @@ function updateReveal() {
   const limit = topbarRevealed ? TOPBAR_HEIGHT + lowered + 10 : watching ? 2 : 6;
   const atEdge = hovering && y < b.y + limit;
   // In a window the mouse often only passes the edge on its way from the title bar.
-  const reveal = barHides() && ((atEdge && (watching || topbarRevealed || wasAtEdge)) || Date.now() < flashUntil);
+  const reveal = barHides() && (menuOpen || (atEdge && (watching || topbarRevealed || wasAtEdge)) || Date.now() < flashUntil);
   wasAtEdge = atEdge;
   const under = headersHide() && hovering ? headerAt(x - b.x, y - b.y) : null;
   const settled = watching || under === revealedId || under === wasUnder;
@@ -1086,6 +1118,14 @@ const commands = {
   },
   layout: (_pane, value) => {
     if (LAYOUTS.includes(value)) setLayout(value);
+    if (!menuOpen) return;
+    closeLayoutMenu();
+    findPane(activeId)?.view.webContents.focus();
+  },
+  layoutMenu: (_pane, left) => openLayoutMenu(Number(left)),
+  closeLayoutMenu: () => { // with the keyboard, so go on from its button
+    closeLayoutMenu();
+    topbarView.webContents.focus();
   },
   mode: (_pane, value) => setMode(value === 'work' ? 'work' : 'media'),
   resize: (_pane, value) => resize(value),
@@ -1186,6 +1226,7 @@ function run(name, id, value) {
 
 function shortcutFor(input, pane) {
   const key = input.key.toLowerCase();
+  if (key === 'escape' && menuOpen) return ['closeLayoutMenu'];
   if (key === 'f11') return ['watch'];
   if (key === 'f9') return ['onlyActive'];
   if (key === 'f1') return ['help'];
@@ -1255,6 +1296,7 @@ function createWindow() {
   tree = saved.tree;
   side = saved.side;
   syncScroll = saved.syncScroll;
+  hasArranged = saved.hasArranged;
   tools = saved.tools;
   settings = saved.settings;
   groups = saved.groups;
@@ -1268,16 +1310,25 @@ function createWindow() {
   suggestView = createUiView('suggestions.html');
   suggestView.setBackgroundColor('#00000000');
   suggestView.setVisible(false);
+  menuView = createUiView('layout-menu.html');
+  menuView.setBackgroundColor('#00000000');
+  menuView.setVisible(false);
+  menuView.webContents.on('blur', () => {
+    if (menuOpen) menuLeftAt = Date.now();
+    if (win) closeLayoutMenu();
+  });
   topbarView = createUiView('topbar.html');
   win.contentView.addChildView(framesView);
   win.contentView.addChildView(toolsView);
   win.contentView.addChildView(dropView);
   win.contentView.addChildView(suggestView);
+  win.contentView.addChildView(menuView);
   win.contentView.addChildView(topbarView);
   win.maximize();
 
   win.on('resize', () => {
     hideSuggestions();
+    closeLayoutMenu();
     relayout();
   });
   win.on('leave-full-screen', () => setWatching(false));

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Drag the number of a pane onto another pane to change their order. Alt+Shift+Arrow swaps panes too.
+- A calmer top bar: Auto, Focus and Single, with Columns, Rows and Custom under **More**.
 - Make your own grid in the new **Custom** layout: drop a pane at any edge of another one, and drag the bars to resize them.
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
   are amber for the panes you can hear, in place of a speaker beside each number.

@@ -8,14 +8,11 @@
 <div class="topbar">
   <button id="add" title="Add a pane (Alt+N or Ctrl+T)"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
   <button id="groups" title="Groups: save these panes, or open a saved set"><span class="glyph icon" aria-hidden="true">&#xE8F1;</span><span class="label">Groups</span></button>
-  <button id="undo" class="neutral" hidden><span class="glyph icon" aria-hidden="true">&#xE7A7;</span><span class="label">Undo</span></button>
   <div class="group" role="group" aria-label="Layout">
     <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
-    <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
-    <button data-layout="rows" title="Rows: stacked"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><span class="label">Rows</span></button>
     <button data-layout="focus" title="Focus: one pane large, the others beside it"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg><span class="label">Focus</span></button>
     <button id="single" title="Single: one pane at a time, the others hidden (F9)"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg><span class="label">Single</span></button>
-    <button data-layout="custom" title="Custom: your own grid. Drag the number of a pane to an edge of another pane to put it there, or to the middle to swap them."><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="9" height="8" rx="1"/><rect x="0" y="10" width="9" height="4" rx="1"/><rect x="11" y="0" width="5" height="4" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg><span class="label">Custom</span></button>
+    <button id="more" aria-haspopup="menu" aria-expanded="false"><svg data-for="more" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><circle cx="2.5" cy="7" r="1.6"/><circle cx="8" cy="7" r="1.6"/><circle cx="13.5" cy="7" r="1.6"/></svg><svg data-for="columns" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><svg data-for="rows" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><svg data-for="custom" class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="9" height="8" rx="1"/><rect x="0" y="10" width="9" height="4" rx="1"/><rect x="11" y="0" width="5" height="4" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg><span class="label">More</span><span class="icon chevron" aria-hidden="true">&#xE70D;</span></button>
   </div>
   <div class="group panes" role="group" aria-label="Panes">
     <button id="previous" class="icon" title="Previous pane (Alt+,)" aria-label="Previous pane">&#xE76B;</button>
@@ -23,9 +20,10 @@
     <button id="next" class="icon" title="Next pane (Alt+.)" aria-label="Next pane">&#xE76C;</button>
   </div>
   <button id="panel"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1" opacity=".35"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label"></span></button>
-  <div class="spacer"></div>
+  <button id="undo" class="neutral" hidden><span class="glyph icon" aria-hidden="true">&#xE7A7;</span><span class="label">Undo</span></button>
+  <div class="spacer" id="hint" role="status"></div>
   <div class="group" role="group" aria-label="Mode">
-    <button data-mode="media" title="Media mode: sound follows what you watch, and hidden videos pause"><span class="glyph icon" aria-hidden="true">&#xE714;</span><span class="label">Media</span></button>
+    <button data-mode="media" title="Media mode: for watching. One sound at a time, and hidden videos pause"><span class="glyph icon" aria-hidden="true">&#xE714;</span><span class="label">Media</span></button>
     <button data-mode="work" title="Work mode: panes you can resize, new panes start muted, and hidden pages keep running"><span class="glyph icon" aria-hidden="true">&#xE821;</span><span class="label">Work</span></button>
   </div>
   <button id="muteAll"><span class="glyph icon" aria-hidden="true">&#xE74F;</span><span class="label">Mute all</span></button>
@@ -33,6 +31,7 @@
   <button id="settings" class="icon" title="Settings" aria-label="Settings">&#xE713;</button>
   <button id="watch" class="neutral"><span class="glyph icon" aria-hidden="true">&#xE740;</span><span class="label">Full screen</span></button>
 </div>
+<script src="more-button.js"></script>
 <script src="topbar.js"></script>
 </body>
 </html>

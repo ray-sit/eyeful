@@ -1,3 +1,4 @@
+/* global drawMore */
 const byId = (id) => document.getElementById(id);
 const layoutButtons = document.querySelectorAll('[data-layout]');
 
@@ -5,6 +6,10 @@ for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'sett
 for (const button of layoutButtons) {
   button.onclick = () => browser.run('layout', null, button.dataset.layout);
 }
+
+const more = byId('more');
+more.onclick = () => browser.run('layoutMenu', null, more.getBoundingClientRect().left);
+more.onkeydown = (e) => { if (e.key === 'ArrowDown') more.click(); };
 
 for (const button of document.querySelectorAll('[data-mode]')) {
   button.onclick = () => browser.run('mode', null, button.dataset.mode);
@@ -47,6 +52,7 @@ browser.onState((state) => {
   document.documentElement.classList.toggle('work', state.mode === 'work');
   iconsOnly = state.iconsOnly;
   drawChips(state);
+  document.querySelector('.panes').hidden = state.panes.length === 0;
   for (const id of ['previous', 'next']) {
     byId(id).hidden = !state.onlyActive;
     byId(id).disabled = state.panes.length < 2;
@@ -56,8 +62,8 @@ browser.onState((state) => {
   byId('single').setAttribute('aria-pressed', state.onlyActive);
   byId('panel').hidden = !(state.layout === 'focus' && !state.onlyActive && state.panes.length > 1);
   byId('panel').dataset.side = state.side;
-  byId('panel').querySelector('.label').textContent = `Panel: ${state.side}`;
-  byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[state.side]}. Click to move them.`;
+  byId('panel').querySelector('.label').textContent = 'Move small panes';
+  byId('panel').title = `The small panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[state.side]}. Click to move them.`;
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === state.mode);
     button.setAttribute('aria-pressed', button.dataset.mode === state.mode);
@@ -67,6 +73,10 @@ browser.onState((state) => {
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
+  drawMore(more, state.onlyActive ? null : state.layout);
+  more.setAttribute('aria-expanded', state.menuOpen);
+  const hint = state.hintArrange ? 'Drag a pane’s number to an edge of another pane' : '';
+  if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
   byId('undo').hidden = !state.offerUndo;
   byId('undo').title = state.offerUndo === 'pane' ? 'Open the closed pane again' : 'Go back to the panes from before';
   byId('add').disabled = state.full;

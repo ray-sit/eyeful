@@ -32,9 +32,9 @@ button .icon, button.icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Asset
 
 .topbar, .header, .pager, body { transition: background-color .3s; }
 @media (prefers-reduced-motion: reduce) { .topbar, .header, .pager, body { transition: none; } }
-.topbar { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; background: var(--bar); }
+.topbar { position: absolute; inset: 0 0 auto; z-index: 4; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; background: var(--bar); }
 .group { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--base); }
-.spacer { flex: 1; }
+.spacer { flex: 1; min-width: 0; overflow: hidden; padding-left: 6px; color: #b9bfca; text-overflow: ellipsis; white-space: nowrap; }
 .topbar > button, .topbar > .group:not(.panes) { flex: none; }
 .neutral { background: var(--button); color: #fff; }
 .neutral:hover:not(:disabled) { background: var(--button-hover); }
@@ -42,7 +42,7 @@ button .icon, button.icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Asset
 svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px; }
 .glyph + .label { margin-left: 6px; }
 /* Screen readers still get the text of a button that shows only its icon. */
-.fewer-labels :is(#groups, #muteAll, #watch) .label, .no-layout-labels :is([data-layout], #single, #panel) .label, .icons-only .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fewer-labels :is(#groups, #muteAll, #watch) .label, .no-layout-labels :is([data-layout], #single, #more, #panel) .label, .icons-only .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .primary { background: var(--accent); color: #fff; }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
 
@@ -54,7 +54,7 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .header.active { background: var(--bar-active); border-top-color: var(--highlight); }
 .header input {
   flex: 1; min-width: 0; height: 24px; margin: 0 4px; padding: 0 8px;
-  border: 0; border-radius: 5px; background: var(--field); color: inherit; font: inherit;
+  border: 0; border-radius: 5px; background: var(--field); color: inherit; font: inherit; text-overflow: ellipsis;
 }
 .header button { flex: none; }
 .header svg.glyph { width: 14px; height: 12px; vertical-align: -1px; opacity: .85; }
@@ -193,6 +193,18 @@ body:not(.watching) .hot-edge { height: 6px; }
 .suggestion span { overflow: hidden; text-overflow: ellipsis; }
 .suggestion .address { flex: 0 1 auto; min-width: 40%; }
 .suggestion .title { flex: 0 1 auto; opacity: .7; }
-.suggestion .star { flex: none; margin-right: -4px; color: #ffc46b; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 12px; }
+.suggestion .star { flex: none; width: 12px; margin-right: -4px; color: #ffc46b; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 12px; }
 .suggestion[aria-selected=true] .star { color: inherit; }
 .suggestions { position: absolute; z-index: 5; box-shadow: 0 6px 20px #000a; }
+/* The menu with the layouts that are not in the top bar. */
+:where(#more) .label { display: inline-block; min-width: 52px; text-align: left; }
+.chevron { margin-left: 4px; font-size: 9px; }
+.menu { width: 350px; padding: 4px; border: 1px solid var(--button-hover); border-radius: 8px; background: var(--bar); }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 10px; text-align: left; }
+.menu button:focus { background: var(--button); }
+.menu .about { flex: 1; min-width: 0; }
+.menu .about b { display: block; color: #fff; font-weight: 600; }
+.menu .about span { color: #b9bfca; font-size: 12px; }
+.menu [aria-checked=false] .tick { visibility: hidden; }
+.menu .tick { color: var(--highlight); }
+.topbar .menu { position: absolute; top: 40px; box-shadow: 0 6px 20px #000a; }

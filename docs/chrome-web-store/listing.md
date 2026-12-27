@@ -139,7 +139,7 @@ No account is needed.
 1. Click the Eyeful icon. A tab opens with one pane.
 2. Type an address in the pane's address box, for example https://www.wikipedia.org, and press Enter.
 3. Click "Add pane" and open another site, for example https://example.com.
-4. Try the Columns, Rows, Focus and Single buttons, then "Full screen". Press Esc to leave.
+4. Try the Focus and Single buttons, and Columns, Rows and Custom under More, then "Full screen". Press Esc to leave.
 5. On any other page, right-click a link and choose "Open link in Eyeful".
 6. Optional permission: click the gear, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
 7. Click "Work" in the top bar. A floating panel appears: try Sync scrolling, Zoom and Screenshot. Screenshot asks for permission the first time.
