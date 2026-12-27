@@ -13,11 +13,13 @@ short description come from `extension/manifest.json`.
 **Description**
 
 ```text
-Two matches on at once? Three streamers live together? Watch them all in one tab.
+Two matches on at once? Three streamers live together? A video on while you shop? Keep it all in one tab.
 
 Eyeful puts up to 16 videos, streams or web pages side by side, and can fill your whole screen with them. Listen to one while you keep an eye on the rest, and switch the sound with a keyboard shortcut.
 
 It works with most websites, so a match on one site can sit right next to a stream from another.
+
+It's great for multitasking too. Keep a video playing beside the article you're reading or the shop you're browsing, without switching between tabs.
 
 FOR WATCHING
 • Each page gets its own pane, sized to fit your screen.
