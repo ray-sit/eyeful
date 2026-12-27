@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-12-27
 
 - Extension: the large icon has clear space around it, as the Chrome Web Store asks.
 - Added a [privacy policy](https://github.com/ray-sit/eyeful/blob/main/PRIVACY.md).
