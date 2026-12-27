@@ -1,0 +1,569 @@
+import { computeLayout } from './layout.js';
+import { isWebUrl, toAddress, toUrl } from './address.js';
+import { paneShim } from './pane-shim.js';
+import { SIGN_IN_HOSTS, popupAction } from './popups.js';
+
+const MAX_PANES = 16;
+const TOPBAR_HEIGHT = 40;
+const HEADER_HEIGHT = 34;
+const GAP = 3;
+const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
+// Granted to any site (*): a pane often moves on from the address it was opened with, and the
+// default would cover only that first site.
+const PANE_FEATURES = [
+  'autoplay', 'clipboard-write', 'encrypted-media', 'fullscreen', 'picture-in-picture', 'screen-wake-lock',
+];
+const byId = (id) => document.getElementById(id);
+const topbar = document.querySelector('.topbar');
+const fullscreen = matchMedia('(display-mode: fullscreen)'); // true for the button and for F11
+
+let panes = []; // { frame, header, input, url, muted, blocked, history, index }; the order gives the numbers
+let active = null; // the pane being used
+let previousLayout = 'auto'; // what Enlarge goes back to
+let large = null; // the big pane in the focus layout
+let onlyActive = false; // the Single view: just the active pane
+let viewMuted = false; // the user muted the Single or Focus view
+let pauseHidden = true;
+let layout = 'auto';
+let settings = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
+
+// ---------- browser plumbing ----------
+
+/** Lets sites load inside this tab's panes. Scoped to this tab; other tabs keep their protection. */
+async function allowFraming(tabId) {
+  const stale = await chrome.declarativeNetRequest.getSessionRules();
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: stale.map((rule) => rule.id),
+    addRules: [{
+      id: tabId,
+      condition: { tabIds: [tabId], resourceTypes: ['sub_frame'] },
+      action: {
+        type: 'modifyHeaders',
+        responseHeaders: ['x-frame-options', 'content-security-policy'].map((header) => ({ header, operation: 'remove' })),
+      },
+    }],
+  });
+}
+
+function injectShim(tabId) {
+  chrome.webNavigation.onCommitted.addListener(({ tabId: tab, frameId, url }) => {
+    // Players also live in about:srcdoc, about:blank and blob: frames.
+    if (tab !== tabId || frameId === 0 || !/^(https?|about|blob):/.test(url)) return;
+    chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] },
+      world: 'MAIN',
+      injectImmediately: true,
+      func: paneShim,
+      args: [SIGN_IN_HOSTS],
+    }).catch(() => {}); // the frame can be gone already
+  });
+}
+
+/** Closes tabs that a page managed to open past the blocker in pane-shim.js. */
+let contextMenuAt = 0;
+function blockNewTabs(tabId) {
+  chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId: opened, url }) => {
+    if (sourceTabId !== tabId || popupAction(url, 'foreground-tab') === 'window') return;
+    if (Date.now() - contextMenuAt < 15000) return; // chosen from Brave's right-click menu
+    chrome.tabs.remove(opened).catch(() => {});
+    if (active) block(active, url);
+  });
+}
+
+const save = () => chrome.storage.local.set({
+  layout,
+  settings,
+  pauseHidden,
+  large: Math.max(0, panes.indexOf(large)),
+  panes: panes.map(({ url, muted }) => ({ url, muted })),
+});
+
+// ---------- panes ----------
+
+function load(pane, url) {
+  pane.url = url;
+  pane.frame.src = url;
+}
+
+function navigate(pane, url) {
+  visit(pane, url);
+  load(pane, url);
+  render();
+}
+
+/** Each pane keeps its own history: the browser's is shared by every frame in the tab. */
+function visit(pane, url) {
+  if (pane.history[pane.index] === url) return;
+  pane.history.splice(pane.index + 1, Infinity, url);
+  pane.index = pane.history.length - 1;
+}
+
+function step(pane, by) {
+  const url = pane.history[pane.index + by];
+  if (!url) return;
+  pane.index += by;
+  load(pane, url);
+  render();
+}
+
+function addPane(url = settings.homepage, muted = false, activate = true) {
+  if (panes.length >= MAX_PANES) return;
+  const frame = document.createElement('iframe');
+  frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
+  const header = byId('header').content.firstElementChild.cloneNode(true);
+  const pane = { frame, header, input: header.querySelector('input'), url, title: '', muted, blocked: null, history: [], index: -1 };
+  for (const button of header.querySelectorAll('[data-run]')) {
+    button.onclick = () => commands[button.dataset.run](pane);
+  }
+  wireAddress(pane);
+  panes.push(pane);
+  if (activate || !active) active = pane;
+  large ??= pane;
+  navigate(pane, url);
+  document.body.append(header, frame);
+}
+
+function setLayout(value) {
+  if (value === 'focus' && !soundPane()) viewMuted = false;
+  if (layout !== 'focus') previousLayout = layout;
+  layout = value;
+  onlyActive = false;
+  render();
+}
+
+/** Goes to a pane; it also becomes the large one, or the only one, if that is the current view. */
+function select(pane) {
+  active = pane;
+  large = pane;
+  render();
+  if (watching) flashTopbar();
+  pane.frame.focus();
+}
+
+function selectNext(step) {
+  if (panes.length) select(panes[(panes.indexOf(active) + step + panes.length) % panes.length]);
+}
+
+function block(pane, url) {
+  pane.blocked = { count: (pane.blocked?.count ?? 0) + 1, url: isWebUrl(url) ? url : null };
+  render();
+}
+
+/** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
+function soundPane() {
+  if (onlyActive) return active;
+  return layout === 'focus' ? large : null;
+}
+const isMuted = (pane) => (soundPane() ? viewMuted || pane !== soundPane() : pane.muted);
+const isAlone = (pane) => panes.length > 1 && !pane.muted && panes.every((p) => p === pane || p.muted);
+let soundBefore = null; // pane -> muted, from before one pane was singled out
+
+const commands = {
+  openBlocked: (pane) => addPane(pane.blocked.url, true),
+  back: (pane) => step(pane, -1),
+  forward: (pane) => step(pane, 1),
+  reload: (pane) => load(pane, pane.url),
+  home: (pane) => navigate(pane, settings.homepage),
+  mute(pane) {
+    if (soundPane()) viewMuted = !viewMuted;
+    else pane.muted = !pane.muted;
+    render();
+  },
+  /** Hear only this pane, or bring back the sound from before if it already is the only one. */
+  solo(pane) {
+    if (soundPane()) {
+      viewMuted = false;
+      return select(pane);
+    }
+    if (isAlone(pane)) {
+      // With nothing to go back to, such as after a restart, turn everything on.
+      for (const p of panes) p.muted = soundBefore ? soundBefore.get(p) ?? p.muted : false;
+      soundBefore = null;
+    } else {
+      if (!soundBefore || !panes.some(isAlone)) soundBefore = new Map(panes.map((p) => [p, p.muted]));
+      for (const p of panes) p.muted = p !== pane;
+    }
+    render();
+  },
+  enlarge(pane) {
+    if (!onlyActive && layout === 'focus' && large === pane) {
+      setLayout(previousLayout);
+    } else {
+      setLayout('focus');
+      select(pane);
+    }
+  },
+  close(pane) {
+    const index = panes.indexOf(pane);
+    panes = panes.filter((p) => p !== pane);
+    if (active === pane) active = panes[Math.min(index, panes.length - 1)] ?? null;
+    if (large === pane) large = panes[0] ?? null;
+    if (!panes.length) onlyActive = false;
+    pane.frame.remove();
+    pane.header.remove();
+    render();
+  },
+};
+
+function wireAddress(pane) {
+  const { input } = pane;
+  // The page title is shown until you go to edit the address.
+  input.onfocus = () => {
+    input.value = pane.url;
+    input.select();
+    suggest('');
+  };
+  input.oninput = () => suggest(input.value);
+  input.onblur = () => { input.value = pane.title || pane.url; };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      const url = toUrl(input.value);
+      input.blur();
+      if (url) navigate(pane, url);
+    } else if (e.key === 'Escape') {
+      input.blur();
+    }
+  };
+}
+
+let suggestion = 0;
+async function suggest(text) {
+  const request = ++suggestion;
+  const found = await chrome.history.search({ text, maxResults: 12, startTime: 0 });
+  if (request !== suggestion) return; // a newer keystroke is already being answered
+  byId('history').replaceChildren(...found.filter((item) => isWebUrl(item.url)).map((item) => {
+    const option = document.createElement('option');
+    option.value = item.url;
+    option.label = item.title || item.url;
+    return option;
+  }));
+}
+
+// ---------- drawing ----------
+
+const isShown = (pane) => !onlyActive || pane === active;
+
+let watching = false;
+let holdUntil = 0;
+
+/**
+ * A video's built-in button takes the monitor for a moment before pane-shim.js undoes it.
+ * That is not the user switching watch mode, so keep the current mode until it has passed.
+ */
+function updateWatching() {
+  if (document.fullscreenElement?.localName === 'iframe') {
+    holdUntil = Infinity;
+  } else if (holdUntil === Infinity) {
+    holdUntil = Date.now() + 1000;
+    setTimeout(render, 1050);
+  }
+  if (Date.now() >= holdUntil) watching = fullscreen.matches;
+}
+document.addEventListener('fullscreenchange', render);
+
+/**
+ * Full screen for the whole window, like F11. With the page's own requestFullscreen, Brave leaves
+ * a video that uses the built-in controls stuck over the other panes.
+ */
+let windowState = 'normal'; // what to go back to
+async function setWatching(on) {
+  const { id, state } = await chrome.windows.getCurrent();
+  if (on && state !== 'fullscreen') windowState = state;
+  if (on !== (state === 'fullscreen')) await chrome.windows.update(id, { state: on ? 'fullscreen' : windowState });
+}
+
+/** Buttons lose their text if the user prefers that, or if it would not fit. */
+const narrow = matchMedia('(max-width: 1200px)');
+
+function render() {
+  document.body.classList.toggle('icons-only', settings.iconsOnly || narrow.matches);
+  updateWatching();
+  document.body.classList.toggle('watching', watching);
+  const top = watching ? 0 : TOPBAR_HEIGHT;
+  const headerHeight = watching ? 0 : HEADER_HEIGHT;
+  const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
+  const shown = panes.filter(isShown);
+  // The large pane takes the first cell; the others keep their order. Only this list is sorted:
+  // moving an iframe in the document would reload it.
+  if (layout === 'focus' && shown.includes(large)) shown.sort((a, b) => (b === large) - (a === large));
+  const cells = computeLayout(layout, shown.length, area, { gap: watching ? 0 : GAP, headerHeight });
+
+  panes.forEach((pane, i) => {
+    pane.header.hidden = !isShown(pane);
+    pane.frame.style.visibility = isShown(pane) ? '' : 'hidden';
+    drawHeader(pane, i);
+    tell(pane.frame.contentWindow, pane);
+  });
+  shown.forEach((pane, i) => {
+    const { x, y, width, height } = cells[i];
+    const px = (box) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, `${v}px`]));
+    Object.assign(pane.header.style, px({ left: x, top: y, width }));
+    Object.assign(pane.frame.style, px({ left: x, top: y + headerHeight, width, height: Math.max(0, height - headerHeight) }));
+  });
+  drawChips();
+
+  for (const button of document.querySelectorAll('[data-layout]')) {
+    const on = !onlyActive && button.dataset.layout === layout;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', on);
+  }
+  byId('add').disabled = panes.length >= MAX_PANES;
+  byId('muteAll').disabled = panes.length === 0;
+  const muteAll = panes.some((p) => !isMuted(p)) ? 'Mute all' : 'Unmute all';
+  byId('muteAll').querySelector('.label').textContent = muteAll;
+  byId('muteAll').querySelector('.icon').textContent = muteAll === 'Mute all' ? '\uE74F' : '\uE767';
+  byId('muteAll').title = muteAll;
+  byId('watch').querySelector('.label').textContent = watching ? 'Exit full screen' : 'Full screen';
+  byId('watch').title = watching ? 'Exit full screen (F11 or Esc)' : 'Fill the screen with the panes (F11)';
+  byId('empty').hidden = panes.length > 0;
+  save();
+}
+
+function drawHeader(pane, i) {
+  const button = (name) => pane.header.querySelector(`[data-run=${name}]`);
+  pane.header.classList.toggle('active', pane === active);
+  pane.header.querySelector('.number').textContent = i + 1;
+  const { blocked } = pane;
+  button('openBlocked').hidden = !blocked;
+  if (blocked) {
+    button('openBlocked').textContent = `${blocked.count} blocked`;
+    button('openBlocked').disabled = !blocked.url;
+    button('openBlocked').title = blocked.url
+      ? `Pop-up blocked. Click to open it in a new pane: ${blocked.url}`
+      : 'Pop-up blocked';
+  }
+  if (document.activeElement !== pane.input) pane.input.value = pane.title || pane.url; // don't clobber typing
+  pane.input.title = pane.url;
+  button('back').disabled = pane.index <= 0;
+  button('forward').disabled = pane.index >= pane.history.length - 1;
+  const muted = isMuted(pane);
+  button('mute').textContent = muted ? '\uE74F' : '\uE767';
+  button('mute').title = `${muted ? 'Unmute' : 'Mute'} (Alt+M)`;
+  button('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+  button('mute').classList.toggle('audible', !muted);
+  const alone = isAlone(pane);
+  button('solo').title = `${alone ? 'Bring back the other sound' : 'Hear only this pane'}${i < 9 ? ` (Alt+Shift+${i + 1})` : ''}`;
+  for (const [name, on] of [['solo', alone], ['enlarge', !onlyActive && layout === 'focus' && pane === large]]) {
+    button(name).classList.toggle('on', on);
+    button(name).setAttribute('aria-pressed', on);
+  }
+  button('solo').classList.toggle('audible', alone);
+  button('solo').hidden = Boolean(soundPane()); // sound goes with the pane being watched
+  button('mute').disabled = Boolean(soundPane()) && pane !== soundPane();
+  if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
+}
+
+/** One chip per pane: its number goes to it, its speaker mutes it. */
+function drawChips() {
+  const chips = byId('chips');
+  while (chips.children.length > panes.length) chips.lastChild.remove();
+  while (chips.children.length < panes.length) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    const mute = document.createElement('button');
+    mute.className = 'icon';
+    chip.append(document.createElement('button'), mute);
+    chips.append(chip);
+  }
+  panes.forEach((pane, i) => {
+    const [number, mute] = chips.children[i].children;
+    number.onclick = () => select(pane);
+    number.textContent = i + 1;
+    number.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}`;
+    number.setAttribute('aria-label', `Pane ${i + 1}: ${pane.title || pane.url}`);
+    if (pane === active && !number.classList.contains('on')) {
+      chips.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    number.classList.toggle('on', pane === active);
+    number.setAttribute('aria-pressed', pane === active);
+    mute.onclick = () => commands.mute(pane);
+    const muted = isMuted(pane);
+    mute.textContent = muted ? '\uE74F' : '\uE767';
+    mute.title = `${muted ? 'Unmute' : 'Mute'} pane ${i + 1}`;
+    mute.setAttribute('aria-label', mute.title);
+    mute.disabled = Boolean(soundPane()) && pane !== soundPane();
+    if (mute.disabled) mute.title = 'Sound follows the pane you are watching in this view';
+    mute.classList.toggle('muted', muted);
+    mute.classList.toggle('audible', !muted);
+  });
+  for (const id of ['previous', 'next']) byId(id).disabled = panes.length < 2;
+  byId('single').disabled = panes.length === 0;
+  byId('pauseHidden').hidden = !onlyActive;
+  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden]]) {
+    byId(id).classList.toggle('on', on);
+    byId(id).setAttribute('aria-pressed', on);
+  }
+}
+
+// ---------- talking to the pages ----------
+
+/** Sends a pane's settings to a frame and everything nested in it. */
+function tell(target, pane) {
+  if (!target) return;
+  const paused = pauseHidden && !isShown(pane);
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching }, '*');
+  for (let i = 0; i < target.length; i++) tell(target[i], pane);
+}
+
+function paneOf(source) {
+  let frame = source;
+  while (frame && frame.parent !== window && frame.parent !== frame) frame = frame.parent;
+  return panes.find((p) => p.frame.contentWindow === frame);
+}
+
+window.addEventListener('message', (e) => {
+  if (!e.data?.eyeful || !e.source) return;
+  const pane = paneOf(e.source);
+  if (!pane) return;
+  const { type, url } = e.data;
+  if (type === 'key') return void shortcut(e.data.code, e.data.shift);
+  if (type === 'contextmenu') return void (contextMenuAt = Date.now());
+  if (type === 'blocked') return block(pane, url);
+  if (type === 'open' && isWebUrl(url)) return addPane(url, true, false), render();
+  if (type === 'navigate' && isWebUrl(url)) return navigate(pane, url);
+  if (type === 'focus') {
+    if (pane === active || !isShown(pane)) return;
+    active = pane;
+    return render();
+  }
+  if (type === 'pointer') return hideTopbar();
+  if (type === 'leave') return void setWatching(false);
+  if (type === 'title') {
+    if (e.source !== pane.frame.contentWindow || pane.title === String(e.data.title)) return;
+    pane.title = String(e.data.title);
+    return render();
+  }
+  if (type !== 'location') return;
+  tell(e.source, pane);
+  // A page may only report an address on its own site.
+  if (e.source !== pane.frame.contentWindow || !isWebUrl(url) || new URL(url).origin !== e.origin) return;
+  if (e.data.loaded) {
+    pane.blocked = null;
+    pane.title = '';
+    render();
+  }
+  if (url === pane.url) return;
+  pane.url = url;
+  visit(pane, url);
+  render();
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message.type === 'add' && isWebUrl(message.url)) addPane(message.url, true, false);
+});
+
+// ---------- settings ----------
+
+const settingsForm = byId('settings');
+
+byId('openSettings').onclick = () => {
+  settingsForm.homepage.value = settings.homepage;
+  settingsForm.startup.value = settings.startup;
+  settingsForm.iconsOnly.checked = settings.iconsOnly;
+  byId('error').textContent = '';
+  byId('settingsDialog').showModal();
+};
+byId('help').onclick = () => byId('helpDialog').showModal();
+byId('cancel').onclick = () => byId('settingsDialog').close();
+settingsForm.onsubmit = (e) => {
+  e.preventDefault();
+  const homepage = toAddress(settingsForm.homepage.value);
+  if (!homepage) {
+    byId('error').textContent = 'Enter a web address, such as youtube.com.';
+    settingsForm.homepage.focus();
+    return;
+  }
+  settings = { homepage, startup: settingsForm.startup.value, iconsOnly: settingsForm.iconsOnly.checked };
+  render();
+  byId('settingsDialog').close();
+};
+
+// ---------- startup ----------
+
+/** Every shortcut ends up here, whether it was pressed in the grid or reported by a pane. */
+function shortcut(code, shift) {
+  if (code === 'F9') return setOnlyActive(!onlyActive);
+  if (code === 'F1') return byId('helpDialog').showModal();
+  if (code === 'KeyM') return active && commands.mute(active);
+  if (code === 'Comma') return selectNext(-1);
+  if (code === 'Period') return selectNext(1);
+  const pane = panes[Number(code.at(-1)) - 1];
+  if (pane) (shift ? commands.solo : select)(pane);
+}
+
+function setOnlyActive(on) {
+  if (on && !soundPane()) viewMuted = false;
+  onlyActive = on && panes.length > 0;
+  render();
+}
+
+byId('add').onclick = () => addPane();
+byId('previous').onclick = () => selectNext(-1);
+byId('next').onclick = () => selectNext(1);
+byId('single').onclick = () => setOnlyActive(true);
+byId('pauseHidden').onclick = () => {
+  pauseHidden = !pauseHidden;
+  render();
+};
+byId('muteAll').onclick = () => {
+  const mute = panes.some((p) => !isMuted(p));
+  if (soundPane()) viewMuted = mute;
+  else for (const p of panes) p.muted = mute;
+  render();
+};
+byId('watch').onclick = () => setWatching(!watching);
+for (const button of document.querySelectorAll('[data-layout]')) {
+  button.onclick = () => {
+    setLayout(button.dataset.layout);
+  };
+}
+window.addEventListener('keydown', (e) => {
+  const dialog = document.querySelector('dialog[open]');
+  if (e.key === 'Escape' && watching && e.target.localName !== 'input' && !dialog) setWatching(false);
+  if (dialog || !((e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code)) || ['F1', 'F9'].includes(e.key))) return;
+  e.preventDefault();
+  if (!e.repeat) shortcut(e.code, e.shiftKey);
+});
+window.addEventListener('resize', render);
+// Coming back with the Back button can revive this page after its header rule was removed.
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+fullscreen.addEventListener('change', () => {
+  if (topbar.contains(document.activeElement)) document.activeElement.blur(); // it would keep the bar open
+  flashUntil = 0;
+  hideTopbar();
+  render();
+  if (watching) flashTopbar(2000); // show where the controls are, then hide them
+});
+// Panes swallow the mouse, so a thin strip along the top edge brings the controls back.
+document.querySelector('.hot-edge').onmouseenter = () => topbar.classList.add('revealed');
+let flashUntil = 0;
+const hideTopbar = () => {
+  if (Date.now() >= flashUntil) topbar.classList.remove('revealed');
+};
+/** In watch mode, shows the controls briefly so it is clear which pane is active. */
+function flashTopbar(time = 1500) {
+  flashUntil = Date.now() + time;
+  topbar.classList.add('revealed');
+  setTimeout(() => topbar.matches(':hover') || hideTopbar(), time + 50);
+}
+topbar.onmouseleave = hideTopbar;
+
+const { id: tabId } = await chrome.tabs.getCurrent();
+injectShim(tabId);
+blockNewTabs(tabId);
+await allowFraming(tabId);
+const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden']);
+const { pendingUrl } = await chrome.storage.session.get('pendingUrl');
+await chrome.storage.session.remove('pendingUrl');
+if (LAYOUTS.includes(saved.layout)) layout = saved.layout;
+settings = { ...settings, ...saved.settings };
+pauseHidden = saved.pauseHidden ?? true;
+// Refreshing the tab is not a new session, so it always keeps the panes.
+const refreshed = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+const reopen = settings.startup === 'last' || refreshed;
+const start = reopen ? (saved.panes ?? []).filter((p) => isWebUrl(p.url)) : [];
+if (!start.length && !pendingUrl) start.push({ url: settings.homepage, muted: false });
+for (const p of start) addPane(p.url, Boolean(p.muted), false);
+large = panes[saved.large] ?? panes[0] ?? null;
+if (pendingUrl) addPane(pendingUrl, start.length > 0);
+render();

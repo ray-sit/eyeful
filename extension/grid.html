@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Eyeful</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="style.css">
+<body>
+<div class="topbar">
+  <button id="add" title="Add a pane"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
+  <div class="group" role="group" aria-label="Layout">
+    <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
+    <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
+    <button data-layout="rows" title="Rows: stacked"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><span class="label">Rows</span></button>
+    <button data-layout="focus" title="Focus: one pane large, the others beside it"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg><span class="label">Focus</span></button>
+    <button id="single" title="Single: one pane at a time, the others hidden (F9)"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg><span class="label">Single</span></button>
+  </div>
+  <div class="group panes" role="group" aria-label="Panes">
+    <button id="previous" class="icon" title="Previous pane (Alt+,)" aria-label="Previous pane">&#xE76B;</button>
+    <div id="chips"></div>
+    <button id="next" class="icon" title="Next pane (Alt+.)" aria-label="Next pane">&#xE76C;</button>
+  </div>
+  <button id="pauseHidden" title="Pause videos in panes that are hidden"><span class="glyph icon" aria-hidden="true">&#xE769;</span><span class="label">Pause hidden</span></button>
+  <div class="spacer"></div>
+  <button id="muteAll"><span class="glyph icon" aria-hidden="true">&#xE74F;</span><span class="label">Mute all</span></button>
+  <button id="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">?</button>
+  <button id="openSettings" class="icon" title="Settings" aria-label="Settings">&#xE713;</button>
+  <button id="watch" class="neutral"><span class="glyph icon" aria-hidden="true">&#xE740;</span><span class="label">Full screen</span></button>
+</div>
+<div class="hot-edge"></div>
+<div id="empty" class="empty" hidden>No panes open. Use “Add pane” to start.</div>
+<dialog id="settingsDialog" aria-label="Settings">
+<form id="settings" class="settings">
+  <label for="homepage">Homepage</label>
+  <input id="homepage" spellcheck="false" aria-describedby="error">
+  <p class="hint">New panes open here.</p>
+  <fieldset>
+    <legend>When it opens</legend>
+    <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
+    <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
+  </fieldset>
+  <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
+  <p class="hint">Narrow windows always do.</p>
+  <p id="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="cancel">Cancel</button>
+    <button class="primary">Save</button>
+  </div>
+</form>
+</dialog>
+<dialog id="helpDialog" aria-label="Keyboard shortcuts">
+<form method="dialog" class="settings">
+<table class="shortcuts">
+<tbody>
+  <tr><th colspan="2" scope="rowgroup" class="heading">Watch</th></tr>
+  <tr><th scope="row">F11</th><td>Full screen on or off</td></tr>
+  <tr><th scope="row">Esc</th><td>Leave full screen</td></tr>
+  <tr><th scope="row">Mouse to the top edge</th><td>Show the controls in full screen</td></tr>
+  <tr><th scope="row">F9</th><td>Switch to the Single view, or back</td></tr>
+</tbody>
+<tbody>
+  <tr><th colspan="2" scope="rowgroup" class="heading">Sound</th></tr>
+  <tr><th scope="row">Alt+Shift+1 to 9</th><td>Hear only that pane, or go back to the sound you had</td></tr>
+  <tr><th scope="row">Alt+M</th><td>Mute or unmute this pane</td></tr>
+</tbody>
+<tbody>
+  <tr><th colspan="2" scope="rowgroup" class="heading">Panes</th></tr>
+  <tr><th scope="row">Alt+1 to 9</th><td>Go to that pane</td></tr>
+  <tr><th scope="row">Alt+, and Alt+.</th><td>Previous or next pane</td></tr>
+  <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
+  <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, from any tab</td></tr>
+</tbody>
+</table>
+  <div class="actions"><button class="primary">Close</button></div>
+</form>
+</dialog>
+<datalist id="history"></datalist>
+<template id="header">
+  <div class="header">
+    <span class="number"></span>
+    <button class="icon" data-run="back" aria-label="Back" title="Back">&#xE72B;</button>
+    <button class="icon" data-run="forward" aria-label="Forward" title="Forward">&#xE72A;</button>
+    <button class="icon" data-run="reload" aria-label="Reload" title="Reload">&#xE72C;</button>
+    <button class="icon" data-run="home" aria-label="Home" title="Home">&#xE80F;</button>
+    <input list="history" spellcheck="false" aria-label="Address, search or history">
+    <button data-run="openBlocked" class="blocked" hidden></button>
+    <button class="icon" data-run="mute"></button>
+    <button class="icon" data-run="solo" aria-label="Hear only this">&#xE7F6;</button>
+    <button class="icon" data-run="enlarge" aria-label="Enlarge" title="Enlarge this pane, or return to the grid">&#xE740;</button>
+    <button class="icon" data-run="close" aria-label="Close pane" title="Close pane">&#xE711;</button>
+  </div>
+</template>
+<script type="module" src="grid.js"></script>
+</body>
+</html>

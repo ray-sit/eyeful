@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Eyeful",
+  "version": "0.1.0",
+  "description": "Watch several web pages side by side in one tab, edge to edge. Like Terminator, but for browser tabs.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Open Eyeful",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "contextMenus",
+    "declarativeNetRequestWithHostAccess",
+    "history",
+    "scripting",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": ["http://*/*", "https://*/*"]
+}

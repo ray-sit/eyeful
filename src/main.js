@@ -1,0 +1,632 @@
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, screen, session } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { computeLayout } = require('./layout');
+const { isWebUrl, toAddress, toUrl } = require('./address');
+const { popupAction } = require('./popups');
+
+const DEFAULT_SETTINGS = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
+const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
+const ICON = path.join(__dirname, 'icon.ico');
+const MAX_PANES = 16;
+const TOPBAR_HEIGHT = 40;
+const HEADER_HEIGHT = 34;
+const GAP = 3;
+const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
+const ALLOWED_PERMISSIONS = new Set([
+  'fullscreen',
+  'clipboard-sanitized-write',
+  'storage-access',
+  'top-level-storage-access',
+]);
+
+let win;
+let framesView; // bottom layer: the header strip of each pane
+let topbarView; // top layer: global controls; slides over the panes in watch mode
+let panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
+let nextId = 1;
+let activeId = null;
+let layout = 'auto';
+let previousLayout = 'auto'; // what Enlarge goes back to
+let largeId = null; // the big pane in the focus layout
+let onlyActive = false; // the Single view: just the active pane
+let viewMuted = false; // the user muted the Single or Focus view
+let pauseHidden = true;
+let settings = DEFAULT_SETTINGS;
+let dialog = null; // the settings or help window
+let watching = false;
+let topbarRevealed = false;
+let revealTimer = null;
+let flashUntil = 0;
+let saveTimer = null;
+
+// ---------- saved state ----------
+
+const statePath = () => path.join(app.getPath('userData'), 'state.json');
+
+function loadState() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
+    return {
+      layout: LAYOUTS.includes(saved.layout) ? saved.layout : 'auto',
+      large: Number.isInteger(saved.large) ? saved.large : 0,
+      pauseHidden: saved.pauseHidden !== false,
+      settings: {
+        homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
+        startup: saved.settings?.startup === 'new' ? 'new' : 'last',
+        iconsOnly: saved.settings?.iconsOnly === true,
+      },
+      panes: (Array.isArray(saved.panes) ? saved.panes : [])
+        .filter((p) => p && isWebUrl(p.url))
+        .slice(0, MAX_PANES),
+    };
+  } catch {
+    return { layout: 'auto', large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, panes: [] };
+  }
+}
+
+function saveNow() {
+  clearTimeout(saveTimer);
+  const large = Math.max(0, panes.findIndex((p) => p.id === largeId));
+  const data = { settings, layout, large, pauseHidden, panes: panes.map(({ url, muted }) => ({ url, muted })) };
+  try {
+    fs.writeFileSync(statePath(), JSON.stringify(data, null, 2));
+  } catch (err) {
+    console.error('Could not save state:', err);
+  }
+}
+
+// ---------- layout and UI state ----------
+
+function relayout() {
+  if (!win) return;
+  const [width, height] = win.getContentSize();
+  const top = watching ? 0 : TOPBAR_HEIGHT;
+  const headerHeight = watching ? 0 : HEADER_HEIGHT;
+  const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
+  const shown = panes.filter(isShown);
+  const large = shown.find((p) => p.id === largeId);
+  // The large pane takes the first cell; the others keep their order.
+  if (layout === 'focus' && large) shown.sort((a, b) => (b === large) - (a === large));
+  const cells = computeLayout(layout, shown.length, area, { gap: watching ? 0 : GAP, headerHeight });
+
+  framesView.setBounds({ x: 0, y: 0, width, height });
+  topbarView.setBounds({ x: 0, y: 0, width, height: TOPBAR_HEIGHT });
+  topbarView.setVisible(!watching || topbarRevealed);
+  shown.forEach((pane, i) => {
+    pane.cell = cells[i];
+    pane.view.setBounds({
+      ...cells[i],
+      y: cells[i].y + headerHeight,
+      height: Math.max(0, cells[i].height - headerHeight),
+    });
+  });
+  panes.forEach(updateVisibility);
+  publish();
+}
+
+/** Sends the current state to both UI layers and schedules a save. */
+function publish() {
+  if (!win) return;
+  for (const p of panes) p.view.webContents.setAudioMuted(isMuted(p));
+  const state = {
+    layout,
+    watching,
+    activeId,
+    largeId,
+    onlyActive,
+    soundId: soundId(),
+    pauseHidden,
+    iconsOnly: settings.iconsOnly,
+    full: panes.length >= MAX_PANES,
+    panes: panes.map((p) => ({
+      id: p.id,
+      url: p.url,
+      title: p.title,
+      muted: isMuted(p),
+      error: p.error,
+      cell: p.cell,
+      shown: p.shown,
+      blocked: p.blocked,
+      canGoBack: p.view.webContents.navigationHistory.canGoBack(),
+      canGoForward: p.view.webContents.navigationHistory.canGoForward(),
+    })),
+  };
+  framesView.webContents.send('state', state);
+  topbarView.webContents.send('state', state);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 500);
+}
+
+// ---------- showing and hiding panes ----------
+
+const isShown = (pane) => !onlyActive || pane.id === activeId;
+
+function updateVisibility(pane) {
+  const shown = isShown(pane);
+  if (pane.shown === shown) return;
+  pane.shown = shown;
+  pane.view.setVisible(shown);
+  if (shown) {
+    resumeMedia(pane);
+    if (watching) fillPane(pane, true);
+  } else if (pauseHidden) {
+    pauseMedia(pane);
+  }
+}
+
+/** Runs in every frame, because players are often embedded from another site. */
+function runInFrames(pane, script) {
+  for (const frame of pane.view.webContents.mainFrame.framesInSubtree) {
+    frame.executeJavaScript(script, true).catch(() => {}); // the frame can be gone already
+  }
+}
+
+const pauseMedia = (pane) => runInFrames(pane, `{
+  const paused = window.__eyefulPaused ??= new Set();
+  for (const media of document.querySelectorAll('video, audio')) {
+    if (!media.paused) { paused.add(media); media.pause(); }
+  }
+}`);
+
+/** Resumes only what pauseMedia stopped, not what the user had paused. */
+const resumeMedia = (pane) => runInFrames(pane, `{
+  for (const media of window.__eyefulPaused ?? []) media.play().catch(() => {});
+  window.__eyefulPaused?.clear();
+}`);
+
+function setPauseHidden(on) {
+  pauseHidden = on;
+  panes.filter((p) => !p.shown).forEach(on ? pauseMedia : resumeMedia);
+  publish();
+}
+
+/** Moves to a pane; it also becomes the large one, or the only one, if that is the current view. */
+function select(pane) {
+  activeId = pane.id;
+  largeId = pane.id;
+  // In watch mode, show the controls briefly so it is clear which pane is active.
+  if (watching) flashUntil = Date.now() + 1500;
+  relayout();
+  if (watching) updateReveal();
+  pane.view.webContents.focus();
+}
+
+function selectNext(step) {
+  if (!panes.length) return;
+  const index = panes.findIndex((p) => p.id === activeId);
+  select(panes[(index + step + panes.length) % panes.length]);
+}
+
+function setOnlyActive(on) {
+  if (on && soundId() === null) viewMuted = false;
+  onlyActive = on && panes.length > 0;
+  relayout();
+}
+
+// ---------- panes ----------
+
+const findPane = (id) => panes.find((p) => p.id === id);
+
+function navigate(pane, url) {
+  pane.url = url;
+  pane.error = null;
+  // Failures are reported through did-fail-load.
+  pane.view.webContents.loadURL(url).catch(() => {});
+  publish();
+}
+
+function addPane(url = settings.homepage, { muted = false, activate = true } = {}) {
+  if (panes.length >= MAX_PANES) return;
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: PARTITION,
+      // Otherwise every page that finishes loading makes its pane the active one.
+      focusOnNavigation: false,
+      // A video's own fullscreen button fills its pane instead of the whole monitor.
+      disableHtmlFullscreenWindowResize: true,
+    },
+  });
+  const pane = { id: nextId++, view, url, title: '', muted, error: null, blocked: null, shown: true, filled: false };
+  const wc = view.webContents;
+  wc.setAudioMuted(muted);
+  handleShortcuts(wc, pane);
+
+  const onUrl = () => {
+    if (isWebUrl(wc.getURL())) pane.url = wc.getURL();
+    publish();
+  };
+  wc.on('did-start-navigation', (details) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    pane.error = null;
+    pane.blocked = null;
+  });
+  wc.on('enter-html-full-screen', () => { pane.filled = true; });
+  wc.on('leave-html-full-screen', () => { pane.filled = false; });
+  wc.on('did-navigate', () => {
+    pane.title = '';
+    onUrl();
+  });
+  wc.on('did-navigate-in-page', onUrl);
+  wc.on('dom-ready', () => { if (watching) updateScrollbars(pane); });
+  wc.on('page-title-updated', (_e, title) => {
+    pane.title = title;
+    publish();
+  });
+  wc.on('did-fail-load', (_e, code, description, failedUrl, isMainFrame) => {
+    if (!isMainFrame || code === -3) return; // -3: superseded by another navigation
+    pane.error = `Could not load ${failedUrl} (${description})`;
+    publish();
+  });
+  wc.on('render-process-gone', () => {
+    pane.error = 'This page crashed. Reload to try again.';
+    publish();
+  });
+  wc.on('focus', () => {
+    if (activeId === pane.id || !pane.shown) return;
+    activeId = pane.id;
+    publish();
+  });
+  // A hidden page can start playing late, for example when it finishes loading.
+  wc.on('media-started-playing', () => {
+    if (!pane.shown && pauseHidden) pauseMedia(pane);
+  });
+  // Electron shows no "Leave site?" prompt and would silently block the navigation.
+  wc.on('will-prevent-unload', (e) => e.preventDefault());
+  wc.on('context-menu', (_e, params) => showContextMenu(wc, params));
+  wc.setWindowOpenHandler(({ url: target, disposition }) => {
+    const action = popupAction(target, disposition);
+    if (action === 'window') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { partition: PARTITION } },
+      };
+    }
+    if (action === 'pane') {
+      addPane(target, { muted: true, activate: false });
+    } else {
+      pane.blocked = { count: (pane.blocked?.count ?? 0) + 1, url: isWebUrl(target) ? target : null };
+      publish();
+    }
+    return { action: 'deny' };
+  });
+  wc.on('did-create-window', (child) => {
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+
+  panes.push(pane);
+  win.contentView.addChildView(view);
+  win.contentView.addChildView(topbarView); // re-adding moves it back to the top
+  if (activate || activeId === null) activeId = pane.id;
+  largeId ??= pane.id;
+  relayout();
+  navigate(pane, url);
+  if (activate) wc.focus();
+}
+
+function closePane(pane) {
+  const index = panes.indexOf(pane);
+  panes.splice(index, 1);
+  win.contentView.removeChildView(pane.view);
+  pane.view.webContents.close();
+  if (activeId === pane.id) {
+    const next = panes[Math.min(index, panes.length - 1)];
+    activeId = next ? next.id : null;
+  }
+  if (largeId === pane.id) largeId = panes[0]?.id ?? null;
+  if (!panes.length) onlyActive = false;
+  relayout();
+  (findPane(activeId)?.view ?? framesView).webContents.focus();
+}
+
+/** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
+function soundId() {
+  if (onlyActive) return activeId;
+  return layout === 'focus' ? largeId : null;
+}
+const isMuted = (pane) => (soundId() === null ? pane.muted : viewMuted || pane.id !== soundId());
+
+const isAlone = (pane) => panes.length > 1 && !pane.muted && panes.every((p) => p === pane || p.muted);
+let soundBefore = null; // pane id -> muted, from before one pane was singled out
+
+/** Hear only this pane, or bring back the sound from before if it already is the only one. */
+function solo(pane) {
+  if (soundId() !== null) {
+    viewMuted = false;
+    return select(pane);
+  }
+  if (isAlone(pane)) {
+    // With nothing to go back to, such as after a restart, turn everything on.
+    for (const p of panes) p.muted = soundBefore ? soundBefore.get(p.id) ?? p.muted : false;
+    soundBefore = null;
+  } else {
+    if (!soundBefore || !panes.some(isAlone)) soundBefore = new Map(panes.map((p) => [p.id, p.muted]));
+    for (const p of panes) p.muted = p !== pane;
+  }
+  publish();
+}
+
+function setLayout(value) {
+  if (value === 'focus' && soundId() === null) viewMuted = false;
+  if (layout !== 'focus') previousLayout = layout;
+  layout = value;
+  onlyActive = false;
+  relayout();
+}
+
+/** Makes this pane the large one, or returns to the previous layout if it already is. */
+function enlarge(pane) {
+  if (!onlyActive && layout === 'focus' && largeId === pane.id) {
+    setLayout(previousLayout);
+  } else {
+    setLayout('focus');
+    select(pane);
+  }
+}
+
+function showContextMenu(wc, params) {
+  const items = [];
+  if (isWebUrl(params.linkURL)) {
+    items.push(
+      { label: 'Open link in new pane', click: () => addPane(params.linkURL, { muted: true, activate: false }) },
+      { label: 'Copy link', click: () => clipboard.writeText(params.linkURL) },
+    );
+  }
+  if (params.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' });
+  else if (params.selectionText) items.push({ role: 'copy' });
+  if (items.length) items.push({ type: 'separator' });
+  items.push({ label: 'Reload', click: () => wc.reload() });
+  Menu.buildFromTemplate(items).popup({ window: win });
+}
+
+// ---------- watch mode ----------
+
+const isYouTube = (url) => /(^|\.)youtube\.com$/.test(new URL(url).hostname);
+
+/** YouTube's player button makes the video fill its pane. Other sites are left as they are. */
+function fillPane(pane, on) {
+  if (!isYouTube(pane.url)) return;
+  const script = on
+    ? `if (/^\\/(watch|live)/.test(location.pathname) && !document.fullscreenElement)
+         document.querySelector('.ytp-fullscreen-button')?.click(); 0`
+    : `if (document.fullscreenElement) document.exitFullscreen(); 0`;
+  pane.view.webContents.executeJavaScript(script, true).catch(() => {});
+}
+
+/** In full screen no page shows a scroll bar; the wheel and the keyboard still scroll. */
+async function updateScrollbars(pane) {
+  const wc = pane.view.webContents;
+  const old = pane.scrollbarCss;
+  pane.scrollbarCss = watching
+    ? wc.insertCSS('* { scrollbar-width: none !important; }', { cssOrigin: 'user' }).catch(() => null)
+    : null;
+  const key = await old;
+  if (key && !wc.isDestroyed()) wc.removeInsertedCSS(key).catch(() => {}); // gone if the page has changed
+}
+
+function setWatching(on) {
+  if (watching === on) return;
+  watching = on;
+  topbarRevealed = false;
+  flashUntil = on ? Date.now() + 2000 : 0; // show where the controls are, then hide them
+  win.setFullScreen(on);
+  relayout();
+  for (const pane of panes) {
+    if (pane.shown || !on) fillPane(pane, on);
+    updateScrollbars(pane);
+  }
+
+  clearInterval(revealTimer);
+  if (on) revealTimer = setInterval(updateReveal, 150);
+}
+
+/** Panes swallow mouse events, so poll the cursor to show the controls at the top edge. */
+function updateReveal() {
+  const { x, y } = screen.getCursorScreenPoint();
+  const b = win.getContentBounds();
+  const inside = x >= b.x && x < b.x + b.width && y >= b.y;
+  const limit = topbarRevealed ? TOPBAR_HEIGHT + 10 : 2;
+  const reveal = (inside && y < b.y + limit && win.isFocused()) || Date.now() < flashUntil;
+  if (reveal === topbarRevealed) return;
+  topbarRevealed = reveal;
+  topbarView.setVisible(reveal);
+}
+
+// ---------- settings and help ----------
+
+function openDialog(name, title, height) {
+  if (dialog) return dialog.focus();
+  dialog = new BrowserWindow({
+    parent: win,
+    modal: true,
+    width: 460,
+    height,
+    useContentSize: true,
+    resizable: false,
+    minimizable: false,
+    title,
+    icon: ICON,
+    backgroundColor: '#15171c',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`));
+  dialog.on('closed', () => { dialog = null; });
+}
+
+/** Returns a message for the user if the settings cannot be used. */
+function saveSettings({ homepage, startup, iconsOnly }) {
+  const url = toAddress(String(homepage));
+  if (!url) return 'Enter a web address, such as youtube.com.';
+  settings = { homepage: url, startup: startup === 'new' ? 'new' : 'last', iconsOnly: iconsOnly === true };
+  publish();
+  saveNow();
+  return null;
+}
+
+// ---------- commands (shared by buttons and shortcuts) ----------
+
+const commands = {
+  add: () => addPane(),
+  watch: () => setWatching(!watching),
+  settings: () => openDialog('settings', 'Settings', 330),
+  help: () => openDialog('help', 'Keyboard shortcuts', 560),
+  next: () => selectNext(1),
+  previous: () => selectNext(-1),
+  onlyActive: () => setOnlyActive(!onlyActive),
+  single: () => setOnlyActive(true),
+  pauseHidden: () => setPauseHidden(!pauseHidden),
+  layout: (_pane, value) => {
+    if (LAYOUTS.includes(value)) setLayout(value);
+  },
+  muteAll: () => {
+    const mute = panes.some((p) => !isMuted(p));
+    if (soundId() !== null) viewMuted = mute;
+    else for (const p of panes) p.muted = mute;
+    publish();
+  },
+};
+
+const paneCommands = {
+  go: (pane, text) => {
+    const url = toUrl(String(text));
+    if (url) navigate(pane, url);
+    pane.view.webContents.focus();
+  },
+  back: (pane) => pane.view.webContents.navigationHistory.goBack(),
+  forward: (pane) => pane.view.webContents.navigationHistory.goForward(),
+  reload: (pane) => {
+    if (pane.error) navigate(pane, pane.url);
+    else pane.view.webContents.reload();
+  },
+  home: (pane) => navigate(pane, settings.homepage),
+  mute: (pane) => {
+    if (soundId() !== null) viewMuted = !viewMuted;
+    else pane.muted = !pane.muted;
+    publish();
+  },
+  select,
+  solo,
+  enlarge,
+  openBlocked: (pane) => {
+    if (pane.blocked?.url) addPane(pane.blocked.url, { muted: true });
+  },
+  close: closePane,
+  address: (pane) => {
+    setWatching(false);
+    framesView.webContents.focus();
+    framesView.webContents.send('focus-address', pane.id);
+  },
+};
+
+function run(name, id, value) {
+  if (Object.hasOwn(commands, name)) return commands[name](null, value);
+  const pane = findPane(id);
+  if (pane && Object.hasOwn(paneCommands, name)) paneCommands[name](pane, value);
+}
+
+function shortcutFor(input, pane) {
+  const key = input.key.toLowerCase();
+  if (key === 'f11') return ['watch'];
+  if (key === 'f9') return ['onlyActive'];
+  if (key === 'f1') return ['help'];
+  // The first Esc belongs to the page if a video fills its pane.
+  if (key === 'escape' && watching && !pane?.filled) return ['watch'];
+  if (input.control && !input.alt && key === 'tab') return [input.shift ? 'previous' : 'next'];
+  if (input.alt && !input.control) {
+    if (/^Digit[1-9]$/.test(input.code)) {
+      return [input.shift ? 'solo' : 'select', panes[Number(input.code.at(-1)) - 1]?.id];
+    }
+    const name = { Comma: 'previous', Period: 'next', KeyM: 'mute' }[input.code];
+    if (name) return [name, activeId];
+  }
+  if (key === 'f5') return ['reload', activeId];
+  if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
+  if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];
+  if (input.alt && !input.control && key === 'home') return ['home', activeId];
+  if (!input.control || input.alt || input.shift) return null;
+  if (/^[1-9]$/.test(key)) return ['select', panes[Number(key) - 1]?.id];
+  const name = { t: 'add', w: 'close', l: 'address', r: 'reload', m: 'mute' }[key];
+  return name ? [name, activeId] : null;
+}
+
+function handleShortcuts(wc, pane) {
+  wc.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const shortcut = shortcutFor(input, pane);
+    if (!shortcut) return;
+    event.preventDefault();
+    if (input.isAutoRepeat) return;
+    // Deferred because closing a pane inside its own input event would destroy it mid-dispatch.
+    setImmediate(() => win && run(...shortcut));
+  });
+}
+
+// ---------- startup ----------
+
+function createUiView(file) {
+  const view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  view.webContents.loadFile(path.join(__dirname, 'ui', file));
+  view.webContents.on('did-finish-load', publish);
+  handleShortcuts(view.webContents);
+  return view;
+}
+
+function configureSession() {
+  const ses = session.fromPartition(PARTITION);
+  // Some sites turn away unknown browsers, so drop the app and Electron tokens.
+  ses.setUserAgent(ses.getUserAgent().replace(/ (?!Chrome|Safari|AppleWebKit|Mozilla)[^\s/()]+\/[\d.]+(?= Chrome)/g, '').replace(/ Electron\/\S+/, ''));
+  ses.setPermissionRequestHandler((_wc, permission, done) => done(ALLOWED_PERMISSIONS.has(permission)));
+  ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+}
+
+function createWindow() {
+  const saved = loadState();
+  layout = saved.layout;
+  pauseHidden = saved.pauseHidden;
+  settings = saved.settings;
+  win = new BaseWindow({ width: 1280, height: 800, title: 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
+  framesView = createUiView('frames.html');
+  topbarView = createUiView('topbar.html');
+  win.contentView.addChildView(framesView);
+  win.contentView.addChildView(topbarView);
+  win.maximize();
+
+  win.on('resize', relayout);
+  win.on('leave-full-screen', () => setWatching(false));
+  win.on('close', saveNow);
+  win.on('closed', () => {
+    clearInterval(revealTimer);
+    clearTimeout(saveTimer);
+    win = null;
+    app.quit();
+  });
+
+  const reopen = settings.startup === 'last' && saved.panes.length > 0;
+  const start = reopen ? saved.panes : [{ url: settings.homepage }];
+  start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
+  largeId = (panes[saved.large] ?? panes[0]).id;
+  relayout();
+}
+
+// The app was first called Multi Split Browser: keep the sign-ins and panes of anyone who used it then.
+const firstProfile = path.join(app.getPath('appData'), 'Multi Split Browser');
+if (!app.commandLine.hasSwitch('user-data-dir') && fs.existsSync(firstProfile)) app.setPath('userData', firstProfile);
+
+// Two instances would fight over the same profile and saved state.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    configureSession();
+    ipcMain.on('command', (_e, name, id, value) => win && run(name, id, value));
+    ipcMain.handle('get-settings', () => settings);
+    ipcMain.handle('save-settings', (_e, values) => saveSettings(values));
+    createWindow();
+  });
+}

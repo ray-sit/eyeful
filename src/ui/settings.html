@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Settings</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<form id="settings" class="settings">
+  <label for="homepage">Homepage</label>
+  <input id="homepage" spellcheck="false" aria-describedby="error">
+  <p class="hint">New panes open here.</p>
+  <fieldset>
+    <legend>When it opens</legend>
+    <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
+    <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
+  </fieldset>
+  <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
+  <p class="hint">Narrow windows always do.</p>
+  <p id="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="cancel">Cancel</button>
+    <button class="primary">Save</button>
+  </div>
+</form>
+<script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Controls</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<div class="topbar">
+  <button id="add" title="Add a pane (Ctrl+T)"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
+  <div class="group" role="group" aria-label="Layout">
+    <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
+    <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
+    <button data-layout="rows" title="Rows: stacked"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><span class="label">Rows</span></button>
+    <button data-layout="focus" title="Focus: one pane large, the others beside it"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg><span class="label">Focus</span></button>
+    <button id="single" title="Single: one pane at a time, the others hidden (F9)"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg><span class="label">Single</span></button>
+  </div>
+  <div class="group panes" role="group" aria-label="Panes">
+    <button id="previous" class="icon" title="Previous pane (Alt+,)" aria-label="Previous pane">&#xE76B;</button>
+    <div id="chips"></div>
+    <button id="next" class="icon" title="Next pane (Alt+.)" aria-label="Next pane">&#xE76C;</button>
+  </div>
+  <button id="pauseHidden" title="Pause videos in panes that are hidden"><span class="glyph icon" aria-hidden="true">&#xE769;</span><span class="label">Pause hidden</span></button>
+  <div class="spacer"></div>
+  <button id="muteAll"><span class="glyph icon" aria-hidden="true">&#xE74F;</span><span class="label">Mute all</span></button>
+  <button id="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">?</button>
+  <button id="settings" class="icon" title="Settings" aria-label="Settings">&#xE713;</button>
+  <button id="watch" class="neutral"><span class="glyph icon" aria-hidden="true">&#xE740;</span><span class="label">Full screen</span></button>
+</div>
+<script src="topbar.js"></script>
+</body>
+</html>

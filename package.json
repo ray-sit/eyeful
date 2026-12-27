@@ -1,0 +1,22 @@
+{
+  "name": "eyeful",
+  "productName": "Eyeful",
+  "version": "0.1.0",
+  "description": "Watch several web pages side by side, edge to edge. Like Terminator, but for browser tabs.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "packageManager": "bun@1.4.4",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "bun test",
+    "icons": "electron icon/build.js",
+    "package": "bun scripts/package.js",
+    "release": "bun scripts/package.js --zip",
+    "smoke": "bun scripts/smoke.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}

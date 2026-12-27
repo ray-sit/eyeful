@@ -1,0 +1,136 @@
+<h1><img src="extension/icons/48.png" width="32" alt=""> Eyeful</h1>
+
+Watch several web pages side by side, edge to edge: streams, sports, YouTube, anything with an address.
+Like [Terminator](https://github.com/gnome-terminator/terminator), the Linux terminal that tiles its windows, but for browser tabs.
+
+![Four videos playing side by side in Eyeful](docs/screenshot.png)
+
+- Up to 16 pages at once, in a grid, columns, rows, one large pane with the rest beside it, or one at a time
+- A video's own full screen button fills its pane, not your whole monitor
+- Choose which panes you hear, or let the sound follow the pane you are watching
+- Full screen hides every bar, so only the videos are left
+- Pop-ups are blocked
+- Reopens your panes where you left off
+
+![One large pane with three smaller ones beside it](docs/focus.png)
+
+## App or extension?
+
+There are two versions with the same controls.
+
+| | Windows app | Browser extension |
+| --- | --- | --- |
+| Works on | Windows 10 and 11 (64-bit) | Brave; probably Chrome and other Chromium browsers, but only tested in Brave |
+| Your existing logins | No, sign in again | Yes |
+| Your ad blocker and other extensions | No | Depends on the extension; not tested |
+| Netflix and other copy-protected video | No | Possibly; not tested |
+| Sites that refuse to run inside another page | Work | A few do not |
+
+## Install
+
+Download the latest version from the [releases page](../../releases/latest).
+
+### Windows app
+
+1. Download `Eyeful-…-windows-x64.zip`, right-click it and choose **Extract All**.
+2. Open `Eyeful.exe` in the extracted folder. Keep the folder's files together.
+
+The app is not code signed, so Windows may warn you the first time. If you see "Windows protected your PC", choose
+**More info**, then **Run anyway** if you trust this project. Smart App Control offers no such choice. If it blocks
+the app, use the extension; please don't turn Smart App Control off for this.
+
+`Eyeful.exe` shows the Electron icon in File Explorer. [This is deliberate](#how-the-app-is-packaged).
+
+### Browser extension
+
+1. Download `Eyeful-…-extension.zip` and extract it to a folder you will keep.
+2. Open `brave://extensions` (or `chrome://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the extracted folder.
+4. Open Eyeful from the puzzle-piece menu.
+
+To update, replace the folder's contents with the new version and press the reload arrow on the extension's card.
+Please read [how it works](extension/README.md#how-it-works) before you use it for anything sensitive.
+
+## Shortcuts
+
+| Key | Action | App | Extension |
+| --- | --- | :-: | :-: |
+| F11 | Full screen on or off | ✓ | ✓ |
+| Esc | Leave full screen | ✓ | ✓ |
+| Mouse to the top edge | Show the controls in full screen | ✓ | ✓ |
+| F9 | Switch to the Single view, or back | ✓ | ✓ |
+| Alt+Shift+1 to 9 | Hear only that pane, or go back to the sound you had | ✓ | ✓ |
+| Alt+M | Mute or unmute this pane | ✓ | ✓ |
+| Alt+1 to 9 | Go to that pane | ✓ | ✓ |
+| Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
+| Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
+| F1 | Show the shortcuts | ✓ | ✓ |
+| Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
+| Ctrl+1 to 9 | Go to that pane | ✓ | |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |
+| Ctrl+M | Mute or unmute this pane | ✓ | |
+| Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
+| Ctrl+L | Edit the address | ✓ | |
+| F5 | Reload | ✓ | |
+| Alt+Left, Alt+Right | Back or forward | ✓ | |
+| Alt+Home | Go to the homepage | ✓ | |
+
+## Good to know
+
+- In the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
+- The **Single** view pauses the panes it hides. Turn off **Pause hidden** to keep them playing.
+- When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
+  Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
+- The gear in the top bar sets the homepage, what opens at the start, and whether the bar shows only icons.
+- If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
+
+## Privacy
+
+Eyeful has no server, analytics or accounts. Your panes and settings stay on your computer: the app keeps them, with your
+sign-ins, in `%APPDATA%\Eyeful`, and the extension uses your browser's extension storage. Text in the address bar that is
+not an address is sent to Google as a search. The pages you open follow their own privacy policies, as in any browser.
+
+## Development
+
+You need Windows and [Bun](https://bun.sh).
+
+```sh
+bun install
+bun run start     # run the app from source
+bun run test
+bun run package   # build the app into dist/ (close Eyeful first)
+bun run smoke     # check that the built app starts
+bun run release   # package, and also write the release zips into release/
+bun run icons     # redraw the icons after editing icon/*.svg
+```
+
+For the extension, load the `extension` folder as described above. There is no build step.
+
+- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js` and `popups.js` exist in both, because an
+  extension can only load files from its own folder. A test checks that the copies match.
+- When you change a shortcut, also update the lists in `src/ui/help.html`, `extension/grid.html` and this file.
+
+### How the app is packaged
+
+The packager normally stamps the app's name and icon into the exe. That makes every build a program Windows has never seen,
+which Smart App Control blocks. `scripts/package.js` puts Electron's own exe back, so the file has the Electron icon
+while the window and taskbar show Eyeful's.
+
+### Releasing
+
+1. Set the new version in both `package.json` and `extension/manifest.json`, and commit it.
+2. Tag that commit and push the tag: `git tag v0.2.0`, then `git push origin v0.2.0`.
+
+GitHub Actions then tests and packages both versions, and publishes a release with the two zips and their checksums.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE). You may use, change and share Eyeful for any noncommercial purpose. For commercial
+use, open an issue to ask about a separate licence.
+
+If you would like to contribute code, please open an issue first, so we can agree how your work may be licensed.
+
+The app includes Electron and Chromium, which have their own licences; they are in the download.
+
+The screenshots show the trailers of [Sintel](https://durian.blender.org) and [Big Buck Bunny](https://peach.blender.org),
+© Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

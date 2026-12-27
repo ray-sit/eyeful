@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Panes</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="empty" class="empty" hidden>No panes open. Press Ctrl+T to add one.</div>
+<template id="header">
+  <div class="header">
+    <span class="number"></span>
+    <button class="icon" data-run="back" aria-label="Back" title="Back (Alt+Left)">&#xE72B;</button>
+    <button class="icon" data-run="forward" aria-label="Forward" title="Forward (Alt+Right)">&#xE72A;</button>
+    <button class="icon" data-run="reload" aria-label="Reload" title="Reload (F5)">&#xE72C;</button>
+    <button class="icon" data-run="home" aria-label="Home" title="Home (Alt+Home)">&#xE80F;</button>
+    <input spellcheck="false" aria-label="Address or search">
+    <button data-run="openBlocked" class="blocked" hidden></button>
+    <button class="icon" data-run="mute"></button>
+    <button class="icon" data-run="solo" aria-label="Hear only this">&#xE7F6;</button>
+    <button class="icon" data-run="enlarge" aria-label="Enlarge" title="Enlarge this pane, or return to the grid">&#xE740;</button>
+    <button class="icon" data-run="close" aria-label="Close pane" title="Close pane (Ctrl+W)">&#xE711;</button>
+  </div>
+</template>
+<script src="frames.js"></script>
+</body>
+</html>

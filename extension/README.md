@@ -1,0 +1,30 @@
+# Eyeful browser extension
+
+Shows up to 16 web pages side by side in one tab, using your normal browser logins. The
+[main README](../README.md) covers installing it, the shortcuts and development.
+
+## How it works
+
+- Sites normally refuse to load inside another page. `grid.js` removes the two response headers that
+  say so (`X-Frame-Options` and `Content-Security-Policy`), only for frames in the grid tab.
+  `background.js` drops that rule when the tab closes or goes elsewhere.
+- `pane-shim.js` runs in the panes to handle mute, pausing and pop-ups, and to keep "full screen" inside the pane.
+- `layout.js`, `address.js` and `popups.js` are copies of the desktop app's files; a test keeps them in step.
+
+**This has a security cost.** Those headers are among a site's own defences against malicious pages and scripts. They are
+only removed inside the grid, but do your banking and similar in a normal tab.
+
+## Permissions
+
+| Permission | Why it is needed |
+| --- | --- |
+| Read and change data on all sites | Show any site in a pane, and control its sound, pop-ups and full screen |
+| Browsing history | Suggest addresses as you type; the suggestions stay in your browser |
+| Storage | Remember your panes and settings |
+| Context menus | **Open link in Eyeful** |
+
+## Limits
+
+- Some sites detect that they are inside another page and refuse to work.
+- Pages visited inside a pane are not added to your browser history.
+- With the browser's built-in video controls, going full screen flashes briefly before the video settles into its pane.
