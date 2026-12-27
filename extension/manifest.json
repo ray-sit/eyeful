@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Eyeful",
-  "version": "0.2.1",
-  "description": "Watch several web pages side by side in one tab, edge to edge. Like Terminator, but for browser tabs.",
+  "name": "Eyeful – Multi-View for Live Streams, Videos & Web Pages",
+  "short_name": "Eyeful",
+  "version": "0.2.2",
+  "description": "Watch live streams, videos and web pages side by side in one tab. Full screen them all together and choose which one you hear.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": {

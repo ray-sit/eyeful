@@ -13,43 +13,44 @@ short description come from `extension/manifest.json`.
 **Description**
 
 ```text
-Watch several streams, videos or web pages at once, side by side in a single tab.
+Two matches on at once? Three streamers live together? Watch them all in one tab.
 
-Eyeful splits one browser tab into panes and opens a different page in each. Keep the match on beside a video, follow a few live streams together, or put two documents next to each other and scroll them as one.
+Eyeful puts up to 16 videos, streams or web pages side by side, then makes the whole set full screen. Hear one, keep an eye on the rest, and switch with a key.
 
-WHY YOU'LL LIKE IT
-• No more arranging windows: panes fit themselves to the screen, edge to edge
-• Full screen for everything at once: the bars disappear and only your pages are left
-• No clashing sound: Eyeful plays one pane at a time, unless you choose to hear more
-• No signing in again on most sites: it uses the logins already in your browser
-• Your panes are still there next time
+It isn't tied to one video site: if a page opens in a pane, you can watch it here. A few sites refuse.
 
 FOR WATCHING
-• Auto: up to 16 pages in a neat grid
-• Focus: one large pane, with the small ones on any side
-• Single: one pane at a time. Hold Alt to see the others, and flick through them like TV channels
+• Panes fit themselves to the screen, edge to edge, with no windows to arrange
+• Full screen for everything at once: the bars disappear and only your videos are left
+• No clashing sound: one pane plays at a time, unless you choose to hear more
+• Focus: one large pane, with the others in view beside it
+• Single: flick through your panes like TV channels. Hold Alt to list them all
 • A video's own full screen button fills its pane, so it doesn't cover the others
 
 FOR WORK
-• Scroll pages together to compare them
+• Scroll two or more pages together to compare them
 • Resize the panes, or build your own grid by dragging them
 • Zoom each page separately, and take a screenshot of one pane or all of them
 
-HANDY EVERY DAY
-• Save a set of panes as a group, and open it again in one click
-• Right-click any link or page to open it in Eyeful
-• Open several Eyeful tabs, each with its own panes
-• Keyboard shortcuts for all the main controls: press F1 to see them
+EVERY DAY
+• Uses the logins already in your browser. If a site looks signed out, a setting can help
+• Your panes are still there next time
+• Save a set of panes as a group, and open it again any time
+• Right-click a link or page to open it in Eyeful
+• Pop-ups are blocked, and you can still open one if you want it
+
+GET STARTED
+Add Eyeful, click its icon, paste a link into each pane and press Full screen. It's free, with no account.
+
+WHY IT ASKS FOR ACCESS TO ALL SITES
+You choose what to open, and that could be any site. Many sites block being shown inside another page, so Eyeful removes the two headers that do this (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Your other tabs are untouched. Those headers are a security protection, so use a normal tab for banking and other sensitive sites.
 
 PRIVACY
-Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Three extras are off until you ask for them: address suggestions from your browsing history, using cookies to help sites see that you are signed in, and screenshots. What they use stays on your computer too.
+Eyeful has no server, analytics or adverts. Your panes and settings stay on your computer. Text you type in an address box that isn't an address goes to Google as a search. Three extras are off until you ask for them: suggestions from your browsing history, using cookies to help sites see that you are signed in, and screenshots. Eyeful sends none of that anywhere.
 
-PLEASE NOTE
-Most sites refuse to load inside another page. To show them, Eyeful removes the two response headers that say so (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Those headers are among a site's defences, so use a normal tab for banking and other sensitive sites.
+Made by one person. Something not working? Tell me on the support page.
 
-Some sites detect that they are inside another page and may not work.
-
-Eyeful is free for noncommercial use, and its source code is public: https://github.com/ray-sit/eyeful
+You can use Eyeful for free, at home and at work. Its source code is public: https://github.com/ray-sit/eyeful
 
 Eyeful is not affiliated with the sites you watch in it. The pictures show Big Buck Bunny, Sintel, Tears of Steel and Caminandes: Gran Dillama, © Blender Foundation, CC BY 3.0.
 ```
@@ -59,7 +60,7 @@ Eyeful is not affiliated with the sites you watch in it. The pictures show Big B
 | Category | Entertainment, or the closest one offered |
 | Language | English |
 | Store icon | `extension/icons/128.png` |
-| Screenshots | `1-grid.png`, `2-focus.png`, `3-full-screen.png`, `4-single.png`, `5-work-mode.png`, in this folder and in this order |
+| Screenshots | `1-grid.png`, `2-full-screen.png`, `3-focus.png`, `4-single.png`, `5-compare.png`, in this folder and in this order |
 | Small promo tile | `promo-440x280.png`, in this folder |
 | Marquee promo tile | `promo-1400x560.png`, in this folder |
 | Homepage URL | https://github.com/ray-sit/eyeful |

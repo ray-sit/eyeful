@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - 2026-12-27
+
+- The licence now lets you and your company use Eyeful at work. Selling it, or building it into a commercial product, is still
+  not allowed.
+- Extension: a clearer name and summary for the Chrome Web Store.
+
 ## 0.2.1 - 2026-12-27
 
 - Security, extension: with the optional setting **Help sites see that I am signed in** on, a pane that moved to another site at

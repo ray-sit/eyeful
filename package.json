@@ -1,9 +1,9 @@
 {
   "name": "eyeful",
   "productName": "Eyeful",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Watch several web pages side by side, edge to edge. Like Terminator, but for browser tabs.",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "packageManager": "bun@1.4.4",
   "main": "src/main.js",

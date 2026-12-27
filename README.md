@@ -219,8 +219,9 @@ notes from the changelog.
 
 ## Licence
 
-[PolyForm Noncommercial 1.0.0](LICENSE). You may use, change and share Eyeful for any noncommercial purpose. For commercial
-use, open an issue to ask about a separate licence.
+[PolyForm Noncommercial 1.0.0](LICENSE), with permission to use it at work. You may use, change and share Eyeful for any
+noncommercial purpose, and you and your company may use it for your work, paid or not. Selling it, or making it part of a
+commercial product or service, is not allowed: open an issue to ask about a separate licence.
 
 If you would like to contribute code, please open an issue first, so we can agree how your work may be licensed.
 
