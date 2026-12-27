@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-27
 
 - Security, extension: with the optional setting **Help sites see that I am signed in** on, a pane that moved to another site at
   the wrong moment could briefly show that site cookies of the one before. This affects 0.2.0 only.
