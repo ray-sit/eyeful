@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-27
 
 - Drag the number of a pane onto another pane to change their order. Alt+Shift+Arrow swaps panes too.
 - Auto gives every pane the same size: with 3 panes, the last one is centred below the other two and no longer twice as wide.
@@ -31,6 +31,10 @@
   A setting chooses how many each page has.
 - Work mode: a floating panel with tools. **Sync scrolling** moves every pane to the same place in its page as you scroll one
   of them, with a button to leave a pane out, **Screenshot** copies or saves one pane or all of them, and **Zoom** changes the size of the page in one pane.
+- App: save sites with the star in the address bar (Ctrl+D), and get suggestions from them and from the sites you visit most.
+  The settings can import bookmarks from another browser, and turn off or clear visited sites.
+- Extension: address suggestions work like the browser's own. They start with the sites you visit most, put main sites before
+  single pages, and finish the address of a site you use as you type.
 - Extension: an optional setting, **Help sites see that I am signed in**, for sites that look signed out in a pane.
 - Extension: open several Eyeful tabs, each with its own panes, layout and mode. The browser restores them after a restart.
 - Work mode: drag the bars between panes to resize them, new panes start muted, and hidden pages keep running. Switch between
@@ -50,10 +54,6 @@
 ## 0.1.1 - 2026-12-27
 
 - Extension: F5 and Ctrl+R reload only the active pane. Ctrl+F5 still reloads the whole grid.
-- App: save sites with the star in the address bar (Ctrl+D), and get suggestions from them and from the sites you visit most.
-  The settings can import bookmarks from another browser, and turn off or clear visited sites.
-- Extension: address suggestions work like the browser's own. They start with the sites you visit most, put main sites before
-  single pages, and finish the address of a site you use as you type.
 - Extension: reading your browser history is now optional. To get address suggestions from it, turn them on in the settings.
 - Clicking a pane's address box makes that pane the active one, so shortcuts act on it.
 - Extension: only website addresses can be opened in a pane, whichever way they get there.
