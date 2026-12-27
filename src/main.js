@@ -29,6 +29,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
+const GRAB = 8; // in full screen, where there is no gap: the part of the panes that resizes them
 const LAYOUT_MENU = { width: 350, height: 148 }; // as in style.css
 const BADGE = { width: 360, height: 72 }; // the most it needs
 const PAGER = 28; // the page buttons of the Focus panel
@@ -43,6 +44,8 @@ const ALLOWED_PERMISSIONS = new Set([
 let win;
 let framesView; // bottom layer: the header strip of each pane
 let toolsView; // above the panes: the floating tools of the Work mode
+let gripView; // in full screen, above the edge between two panes while the mouse is there: drag it to resize them
+let grip = null; // that edge: { key, index }, and `from` while it is dragged
 let dropView; // above the panes while one is dragged: where it would go
 let suggestView; // above everything while you edit an address: the suggestions
 let peekView; // in the Single view, below the small pictures of the other panes: their labels
@@ -297,7 +300,7 @@ function relayout() {
   if (layout === 'focus' && large) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
-    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
+    gap: watching ? 0 : gap, grab: GRAB, headerHeight, sizes: canResize() ? sizes : {}, side,
     start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, stretch: settings.stretchLast, tree,
   });
   panel = arranged.panel && { ...arranged.panel, hidden: watching && !pagerRevealed };
@@ -309,7 +312,8 @@ function relayout() {
     activeId = large.id;
     if (hadFocus) large.view.webContents.focus();
   }
-  dividers = canResize() && !watching ? arranged.dividers : [];
+  dividers = canResize() ? arranged.dividers : [];
+  placeGrip();
 
   framesView.setBounds({ x: 0, y: 0, width, height });
   topbarView.setBounds({ x: 0, y: 0, width, height: TOPBAR_HEIGHT });
@@ -424,7 +428,7 @@ function publish() {
   const state = {
     mode,
     layout,
-    dividers,
+    dividers: watching ? [] : dividers, // in full screen the panes cover them, and there is the grip
     panel,
     side,
     watching,
@@ -471,6 +475,7 @@ function publish() {
   topbarView.webContents.send('state', state);
   toolsView.webContents.send('state', state);
   dropView.webContents.send('state', state);
+  gripView.webContents.send('state', state);
   suggestView.webContents.send('state', state);
   menuView.webContents.send('state', state);
   peekView.webContents.send('state', state);
@@ -846,6 +851,32 @@ function resize({ key, index, position }) {
   relayout();
 }
 
+/** Puts the grip on its edge, or takes it away. */
+function placeGrip() {
+  const divider = grip && watching && dividers.find((d) => d.key === grip.key && d.index === grip.index);
+  if (!divider) {
+    grip = null;
+    return gripView.setVisible(false);
+  }
+  const { x, y, width, height } = divider;
+  gripView.setBounds({ x, y, width, height });
+  if (!gripView.getVisible()) win.contentView.addChildView(gripView); // on top
+  gripView.setVisible(true);
+}
+
+/** The mouse on the grip. `at` is where it is on the screen: { x, y }, or nothing when it is let go. */
+function dragGrip(at) {
+  const divider = grip && dividers.find((d) => d.key === grip.key && d.index === grip.index);
+  if (!divider) return;
+  if (!at) {
+    delete grip.from;
+    return findPane(activeId)?.view.webContents.focus(); // the click took it
+  }
+  const mouse = Number(at[divider.axis]);
+  grip.from ??= divider.edges[divider.index] - mouse;
+  resize({ ...grip, position: grip.from + mouse });
+}
+
 /** Makes this pane the large one, or returns to the previous layout if it already is. */
 function enlarge(pane) {
   if (!onlyActive && layout === 'focus' && largeId === pane.id) {
@@ -1092,6 +1123,12 @@ function headerAt(x, y) {
   return panes.find((p) => p.shown && over(p, p.cell.y > 0 ? 8 : watching ? 2 : 6))?.id ?? null;
 }
 
+/** The edge between two panes at this place, in full screen. */
+function gripAt(x, y) {
+  const at = dividers.find((d) => x >= d.x && x < d.x + d.width && y >= d.y && y < d.y + d.height);
+  return at ? { key: at.key, index: at.index } : null;
+}
+
 /** The page buttons of the Focus panel are at the edge of the screen. */
 function isAtPager(x, y) {
   if (!panel || x < panel.x || y < panel.y || x >= panel.x + panel.width || y >= panel.y + panel.height) return false;
@@ -1119,6 +1156,7 @@ function wantsPeek(x, y) {
 
 /** Shows the controls that are waiting for the cursor. */
 function updateReveal() {
+  if (grip?.from !== undefined) return; // resizing
   const { x, y } = screen.getCursorScreenPoint();
   const b = win.getContentBounds();
   const inside = x >= b.x && x < b.x + b.width && y >= b.y;
@@ -1135,6 +1173,12 @@ function updateReveal() {
   const pane = editing || dragging ? revealedId : settled ? under : null;
   const pager = watching && hovering && !pane && isAtPager(x - b.x, y - b.y);
   const others = isAltHeld() || (hovering && wantsPeek(x - b.x, y - b.y));
+  const canGrip = watching && hovering && !reveal && !pane && !pager && !others && !dragging && !editing && !menuOpen && !dialog;
+  const wanted = canGrip ? gripAt(x - b.x, y - b.y) : null;
+  if (wanted?.key !== grip?.key || wanted?.index !== grip?.index) {
+    grip = wanted;
+    placeGrip();
+  }
   if (reveal !== topbarRevealed || pane !== revealedId || pager !== pagerRevealed || others !== peeking) {
     peeking = others;
     hasPeeked ||= others;
@@ -1213,6 +1257,8 @@ const commands = {
   groups: () => openDialog('groups', 'Groups', { height: 450 }),
   undo,
   openGroup: (_pane, name) => runGroups('open', name),
+  grip: (_pane, at) => dragGrip(at),
+  resetGrip: () => grip && resize(grip),
   help: () => openDialog('help', 'Help', { width: 780 }),
   next: () => selectNext(1),
   step: (_pane, step) => selectNext(step, onlyActive ? activeId : largeId),
@@ -1451,6 +1497,8 @@ function createWindow() {
   framesView = createUiView('frames.html');
   toolsView = createUiView('tools.html');
   toolsView.setBackgroundColor('#00000000'); // its corners are round
+  gripView = createUiView('grip.html');
+  gripView.setVisible(false);
   dropView = createUiView('drop-mark.html');
   dropView.setBackgroundColor('#00000000');
   dropView.setVisible(false);
@@ -1473,6 +1521,7 @@ function createWindow() {
   topbarView = createUiView('topbar.html');
   win.contentView.addChildView(framesView);
   win.contentView.addChildView(toolsView);
+  win.contentView.addChildView(gripView);
   win.contentView.addChildView(dropView);
   win.contentView.addChildView(suggestView);
   win.contentView.addChildView(menuView);

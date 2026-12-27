@@ -38,17 +38,19 @@ function edges(sizes, start, size, count, usual = Array(count).fill(1)) {
  * thick and take room from the panes unless `overlay`. `start` asks for the page with that pane, and
  * `perPage` sets the panes on a page; 0 is as many as fit. `stretch` lets a short last row fill the width.
  */
-function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false, stretch = false, tree = null } = {}) {
+function arrange(mode, count, area, { gap = 0, grab = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false, stretch = false, tree = null } = {}) {
   const cells = [];
   const dividers = [];
   let panel = null;
 
-  /** Splits a box into neighbours along one axis, with a divider in each gap. */
+  /** Splits a box into neighbours along one axis, with a divider in each gap, or `grab` wide over the panes if there is none. */
   function split(box, axis, parts, key, usual) {
     const [at, length] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
     const lines = edges(sizes[key], box[at], box[length], parts, usual);
+    const thick = gap || grab;
+    const before = gap || (axis === 'x' ? grab / 2 : grab); // not over the top of a pane, where its address bar appears
     for (let index = 1; index < parts; index++) {
-      dividers.push({ key, index, axis, edges: lines, ...box, [at]: lines[index] - gap, [length]: gap });
+      dividers.push({ key, index, axis, edges: lines, ...box, [at]: lines[index] - before, [length]: thick });
     }
     return lines.slice(1).map((end, i) => (
       { ...box, [at]: lines[i], [length]: end - lines[i] - (i < parts - 1 ? gap : 0) }

@@ -35,7 +35,7 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | | Media | Work |
 | --- | --- | --- |
 | Colour | Blue | Green |
-| Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
+| Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it. In full screen, a bar appears when the mouse is on the edge between two panes |
 | Sound | One pane at a time: new panes start muted if another has sound, and it follows the pane you are watching in Focus and Single. Turn on the speaker of any other pane to hear it too | Each pane has its own mute button, and new panes start muted |
 | Work tools | | A small floating panel, described below |
 | Homepage for new panes | YouTube, unless you change it | Google, unless you change it |

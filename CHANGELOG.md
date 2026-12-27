@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- You can resize panes in full screen too, wherever you can in a window: in Custom, in Work mode, or with the setting for
+  Media mode. Move the mouse to the edge between two panes, and drag the bar that appears.
 - Settings has tabs, so you no longer have to scroll, and an address that needs correcting opens the right tab.
 - Help is wider and shorter, with a tab for getting started and a tab for all the shortcuts.
 

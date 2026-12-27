@@ -90,6 +90,16 @@ test('every gap has a divider, and moving one keeps the area filled', () => {
   }
 });
 
+test('without a gap, a divider lies over the panes and still moves their edge', () => {
+  const box = { x: 0, y: 0, width: 1200, height: 600 };
+  const { cells, dividers } = arrange('auto', 4, box, { grab: 8 });
+  expect(covered(cells)).toBe(1200 * 600);
+  const [across, down] = [dividers.find((d) => d.axis === 'y'), dividers.find((d) => d.axis === 'x')];
+  expect([across.y, across.height]).toEqual([292, 8]); // above the edge: below it the address bar appears
+  expect([down.x, down.width]).toEqual([596, 8]);
+  expect(arrange('auto', 4, box, { grab: 8, sizes: { [across.key]: moveDivider(across, 400) } }).cells.map((c) => c.height)).toEqual([400, 400, 200, 200]);
+});
+
 test('unusable saved sizes are dropped', () => {
   expect(readSizes(undefined)).toEqual({});
   expect(readSizes({ a: [1, 2], b: 'x', c: [1, -1], d: [1, null] })).toEqual({ a: [1, 2] });

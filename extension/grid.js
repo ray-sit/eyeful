@@ -24,6 +24,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
+const GRAB = 8; // in full screen, where there is no gap: the part of the panes that resizes them
 const PAGER = 28; // the page buttons of the Focus panel
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus', 'custom'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
@@ -756,7 +757,7 @@ function render() {
   if (layout === 'focus' && inView.includes(large)) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
-    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
+    gap: watching ? 0 : gap, grab: GRAB, headerHeight, sizes: canResize() ? sizes : {}, side,
     start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, stretch: settings.stretchLast, tree,
   });
   panel = arranged.panel;
@@ -768,7 +769,7 @@ function render() {
     active = large;
   }
   drawPanel(panel);
-  drawDividers(canResize() && !watching ? arranged.dividers : []);
+  drawDividers(canResize() ? arranged.dividers : []);
 
   peeking &&= canPeek() && area.width > 0 && area.height > headerHeight;
   peeked = peeking && panes.length <= MAX_PICTURES ? panes.filter((pane) => pane !== active) : [];

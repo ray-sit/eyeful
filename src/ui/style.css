@@ -96,6 +96,8 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 #panel[data-side=bottom] svg { transform: rotate(90deg); }
 #panel[data-side=top] svg { transform: rotate(-90deg); }
 .divider { position: absolute; z-index: 1; touch-action: none; }
+.grip { background: var(--highlight); cursor: row-resize; touch-action: none; }
+.grip.x { cursor: col-resize; }
 .divider.x { cursor: col-resize; }
 .divider.y { cursor: row-resize; }
 .divider:hover, .divider:active { background: var(--highlight); }
