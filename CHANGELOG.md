@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Arrange the panes your own way: drag the number of a pane onto another pane, to an edge to put it there or to the middle to
+  swap them. The new **Custom** layout keeps your arrangement, with bars to resize it. Alt+Shift+Arrow swaps panes too.
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
   are amber for the panes you can hear, in place of a speaker beside each number.
 - In Focus and Single you can also turn on the sound of other panes, with their speaker or by right-clicking their number.

@@ -131,6 +131,9 @@ body:has(> .settings) { height: auto; overflow: auto; background: var(--bar); }
 dialog { width: 460px; padding: 0; border: 1px solid var(--button); border-radius: 10px; background: var(--bar); color: inherit; }
 dialog::backdrop { background: #000a; }
 .number { min-width: 20px; text-align: center; font-weight: 600; color: #8e95a3; }
+.header .number { flex: none; min-width: 24px; padding: 4px 0; border-radius: 5px; cursor: grab; touch-action: none; }
+.header .number:hover { background: var(--button); color: #fff; }
+.dragging .number { cursor: grabbing; }
 .active .number { color: var(--highlight); }
 .blocked { color: #ffc46b; }
 .panes { min-width: 0; }
@@ -169,6 +172,8 @@ body:not(.bar-hides) .hot-edge { display: none; }
 body:not(.watching) .hot-edge { height: 6px; }
 /* In a window the panes' own bars stay, and make room while the top bar shows. */
 .bar-hides .topbar:is(.revealed, :has(:focus-visible)) ~ .header.first { z-index: 2; margin-top: 40px; box-shadow: 0 2px 8px #000a; }
+/* Where a dragged pane would go. */
+.drop-mark { position: absolute; z-index: 4; border: 2px solid var(--highlight); background: color-mix(in srgb, var(--highlight) 35%, transparent); pointer-events: none; }
 .pane-edge { position: absolute; height: 8px; z-index: 1; }
 .headers-hide .header { z-index: 2; box-shadow: 0 2px 8px #000a; }
 .headers-hide .header:not(.revealed):not(:has(input:focus)) { display: none; }

@@ -5,6 +5,7 @@ const { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTool
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { popupAction } = require('./popups');
 const { changeGroups, readGroups } = require('./groups');
+const { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } = require('./tree');
 
 const DEFAULT_SETTINGS = {
   homepage: 'https://www.youtube.com/',
@@ -25,7 +26,7 @@ const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const PAGER = 28; // the page buttons of the Focus panel
-const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
+const LAYOUTS = ['auto', 'columns', 'rows', 'custom', 'focus'];
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
   'clipboard-sanitized-write',
@@ -36,6 +37,7 @@ const ALLOWED_PERMISSIONS = new Set([
 let win;
 let framesView; // bottom layer: the header strip of each pane
 let toolsView; // above the panes: the floating tools of the Work mode
+let dropView; // above the panes while one is dragged: where it would go
 let topbarView; // top layer: global controls; slides over the panes in watch mode
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
@@ -43,6 +45,7 @@ let activeId = null;
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
+let tree = null; // the boxes of the Custom layout, from tree.js
 let dividers = [];
 let side = 'right'; // where the focus layout puts the other panes
 let panel = null; // which page of those panes shows, if they do not all fit
@@ -62,6 +65,7 @@ let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
 let lastClosed = null; // the pane that was closed last
 let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it for groups
+let dragging = null; // the pane that is being moved: { id, target }
 let dialog = null; // the settings, groups or help window
 let watching = false;
 let topbarRevealed = false;
@@ -86,6 +90,7 @@ function loadState() {
       mode: saved.mode === 'work' ? 'work' : 'media',
       layout: LAYOUTS.includes(saved.layout) ? saved.layout : 'auto',
       sizes: readSizes(saved.sizes),
+      tree: readTree(saved.tree),
       side: PANEL_SIDES.includes(saved.side) ? saved.side : 'right',
       large: Number.isInteger(saved.large) ? saved.large : 0,
       syncScroll: saved.syncScroll === true,
@@ -108,7 +113,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, syncScroll: false, tools: readTools(),
+      mode: 'media', layout: 'auto', sizes: {}, tree: null, side: 'right', large: 0, syncScroll: false, tools: readTools(),
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -119,6 +124,7 @@ const snapshot = () => ({
   mode,
   layout,
   sizes,
+  ...(tree && { tree }),
   side,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
   panes: panes.map(({ url, muted, zoom, synced, playAlong }) => ({
@@ -145,7 +151,7 @@ const barHides = () => watching || (settings.hideTopbar && panes.length > 0);
 /** Whether a pane's address bar only shows with the mouse at the top of the pane. */
 const headersHide = () => watching || settings.hideHeaders;
 
-const canResize = () => mode === 'work' || settings.resizeInMedia;
+const canResize = () => mode === 'work' || settings.resizeInMedia || (layout === 'custom' && !onlyActive);
 
 function relayout() {
   if (!win) return;
@@ -156,12 +162,13 @@ function relayout() {
   const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
   const inView = panes.filter(isInView);
   const large = inView.find((p) => p.id === largeId);
+  if (layout === 'custom' && panes.length) tree = fitTree(tree, panes.length);
   // The large pane takes the first cell; the others keep their order.
   if (layout === 'focus' && large) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
     gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
-    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, tree,
   });
   panel = arranged.panel && { ...arranged.panel, hidden: watching && !pagerRevealed };
   offPage = new Set(inView.filter((_, i) => !arranged.cells[i]).map((p) => p.id));
@@ -269,6 +276,7 @@ function publish() {
   framesView.webContents.send('state', state);
   topbarView.webContents.send('state', state);
   toolsView.webContents.send('state', state);
+  dropView.webContents.send('state', state);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -441,7 +449,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
-  panes.push(pane);
+  makeRoom(pane);
   win.contentView.addChildView(view);
   win.contentView.addChildView(toolsView); // re-adding moves these back to the top
   win.contentView.addChildView(topbarView);
@@ -451,6 +459,16 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
   navigate(pane, url);
   if (activate) wc.focus();
   return pane;
+}
+
+/** Adds a pane to the list. In the Custom layout it takes half of the largest one. */
+function makeRoom(pane) {
+  let index = panes.length;
+  if (layout === 'custom' && index && tree && countPanes(tree) === index) { // else saved panes are being opened
+    const { index: at, place } = roomiest(tree, ...win.getContentSize());
+    ({ tree, index } = insertPane(tree, at, place));
+  }
+  panes.splice(index, 0, pane);
 }
 
 /** For the Add button. In the Work mode you can type an address right away. */
@@ -482,11 +500,12 @@ function scrolled(event, position) {
 function closePane(pane) {
   const index = panes.indexOf(pane);
   const { url, muted, zoom, synced, playAlong } = pane;
-  lastClosed = { url, muted, zoom, synced, playAlong, index, large: largeId === pane.id, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane.id) };
+  lastClosed = { tree, url, muted, zoom, synced, playAlong, index, large: largeId === pane.id, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane.id) };
   undoUntil = Date.now() + 15000;
   if (barHides()) flashUntil = Date.now() + 4000; // the Undo button is in the top bar
   setTimeout(publish, 15100);
   discard(pane);
+  if (layout === 'custom') tree = removePane(tree, index);
   if (activeId === pane.id) {
     const next = panes[Math.min(index, panes.length - 1)];
     activeId = next ? next.id : null;
@@ -513,11 +532,13 @@ function keepSound() {
 function undo() {
   undoUntil = 0;
   if (!lastClosed) return runGroups('undo');
-  const { index, large, sound, before, wasMuted, url, ...saved } = lastClosed;
+  const { tree: oldTree, index, large, sound, before, wasMuted, url, ...saved } = lastClosed;
   lastClosed = null;
+  if (layout === 'custom') tree = oldTree; // with room for it
   const pane = addPane(url, saved);
   if (!pane) return;
-  panes.splice(index, 0, panes.pop());
+  panes.splice(panes.indexOf(pane), 1);
+  panes.splice(index, 0, pane);
   for (const [p, muted] of sound) p.muted = muted;
   soundBefore = before && new Map([...before, [pane.id, wasMuted]]);
   if (large) largeId = pane.id;
@@ -560,6 +581,11 @@ function solo(pane) {
 }
 
 function setLayout(value) {
+  if (value === 'custom' && !tree && panes.length) { // start from what is on the screen
+    const now = treeOf(currentCells());
+    tree = now.tree;
+    reorder(now.order);
+  }
   if (value === 'focus' && soundId() === null) viewMuted = false;
   if (value === 'focus' && (onlyActive || layout !== 'focus')) largeId = activeId ?? largeId;
   if (layout !== 'focus') previousLayout = layout;
@@ -583,6 +609,10 @@ function setMode(value) {
 function resize({ key, index, position }) {
   const divider = dividers.find((d) => d.key === key && d.index === index);
   if (!divider) return;
+  if (key.startsWith('custom')) {
+    tree = resizeTree(tree, key, Number.isFinite(position) ? moveDivider(divider, position) : null);
+    return relayout();
+  }
   sizes = { ...sizes };
   if (Number.isFinite(position)) sizes[key] = moveDivider(divider, position);
   else delete sizes[key];
@@ -599,6 +629,56 @@ function enlarge(pane) {
   }
 }
 
+// ---------- moving panes ----------
+
+const reorder = (order) => panes.splice(0, panes.length, ...order.map((i) => panes[i]));
+const shownCells = () => panes.map((p) => (p.shown ? p.cell : null));
+
+/** The place of every pane. Those on another page of the Focus panel have none, so then as in the Auto layout. */
+function currentCells() {
+  if (panes.every((p) => p.shown && p.cell)) return shownCells();
+  const [width, height] = win.getContentSize();
+  return arrange('auto', panes.length, { x: 0, y: 0, width, height }, { headerHeight: HEADER_HEIGHT }).cells;
+}
+
+function move(from, to, place) {
+  const [id, other] = [panes[from].id, panes[to].id];
+  const moved = movePane({ layout, tree, cells: currentCells(), from, to, place });
+  if (moved.layout !== layout && layout !== 'focus') previousLayout = layout;
+  ({ layout, tree } = moved);
+  reorder(moved.order);
+  if (layout === 'focus' && [id, other].includes(largeId)) largeId = largeId === id ? other : id;
+  activeId = id;
+  relayout();
+}
+
+/** While a pane is dragged, shows where it would go. */
+function dragTo(pane, { x, y }) {
+  if (!dragging) {
+    dragging = { id: pane.id, target: null };
+    win.contentView.addChildView(dropView); // on top
+  }
+  const target = onlyActive ? null : dropAt(shownCells(), Number(x), Number(y));
+  dragging.target = target && panes[target.index] !== pane ? target : null;
+  if (dragging.target) dropView.setBounds(dragging.target.box);
+  dropView.setVisible(Boolean(dragging.target));
+}
+
+function endDrag(pane, isDropped) {
+  if (!dragging) return;
+  const { target } = dragging;
+  dropView.setVisible(false);
+  dragging = null;
+  if (isDropped && target && panes.includes(pane)) move(panes.indexOf(pane), target.index, target.place);
+}
+
+function moveToSide(side) {
+  const from = panes.findIndex((p) => p.id === activeId);
+  if (onlyActive || from < 0) return;
+  const to = neighbour(shownCells(), from, side);
+  if (to >= 0) move(from, to, 'middle');
+}
+
 // ---------- groups ----------
 
 /** Swaps all the panes for a saved set. */
@@ -612,6 +692,7 @@ function openPanes(set) {
   lastClosed = null;
   mode = set.mode;
   sizes = set.sizes;
+  tree = set.tree ?? null;
   side = set.side;
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
@@ -784,7 +865,7 @@ function updateReveal() {
   const under = headersHide() && hovering ? headerAt(x - b.x, y - b.y) : null;
   const settled = watching || under === revealedId || under === wasUnder;
   wasUnder = under;
-  const pane = editing ? revealedId : settled ? under : null;
+  const pane = editing || dragging ? revealedId : settled ? under : null;
   const pager = watching && hovering && !pane && isAtPager(x - b.x, y - b.y);
   if (reveal !== topbarRevealed || pane !== revealedId || pager !== pagerRevealed) {
     topbarRevealed = reveal;
@@ -885,6 +966,7 @@ const commands = {
   },
   mode: (_pane, value) => setMode(value === 'work' ? 'work' : 'media'),
   resize: (_pane, value) => resize(value),
+  moveToSide: (_pane, value) => moveToSide(value),
   panel: () => {
     side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
     panelStart = 0;
@@ -937,6 +1019,8 @@ const paneCommands = {
     if (pane.blocked?.url) addPane(pane.blocked.url, { muted: true });
   },
   close: closePane,
+  dragTo,
+  endDrag,
   activate: (pane) => {
     activeId = pane.id;
     publish();
@@ -977,6 +1061,8 @@ function shortcutFor(input, pane) {
   if (input.alt && !input.control && key === 'pageup') return ['turnPanel', null, -1];
   if (input.alt && !input.control && key === 'pagedown') return ['turnPanel', null, 1];
   if (key === 'f5') return ['reload', activeId];
+  const side = { arrowleft: 'left', arrowright: 'right', arrowup: 'top', arrowdown: 'bottom' }[key];
+  if (side && input.alt && input.shift && !input.control) return ['moveToSide', null, side];
   if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
   if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];
   if (input.alt && !input.control && key === 'home') return ['home', activeId];
@@ -1024,6 +1110,7 @@ function createWindow() {
   mode = saved.mode;
   layout = saved.layout;
   sizes = saved.sizes;
+  tree = saved.tree;
   side = saved.side;
   syncScroll = saved.syncScroll;
   tools = saved.tools;
@@ -1033,9 +1120,13 @@ function createWindow() {
   framesView = createUiView('frames.html');
   toolsView = createUiView('tools.html');
   toolsView.setBackgroundColor('#00000000'); // its corners are round
+  dropView = createUiView('drop-mark.html');
+  dropView.setBackgroundColor('#00000000');
+  dropView.setVisible(false);
   topbarView = createUiView('topbar.html');
   win.contentView.addChildView(framesView);
   win.contentView.addChildView(toolsView);
+  win.contentView.addChildView(dropView);
   win.contentView.addChildView(topbarView);
   win.maximize();
 

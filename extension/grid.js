@@ -6,6 +6,8 @@ import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
 import { wirePanel } from './panel.js';
+import { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } from './tree.js';
+import { wireDrag } from './drag.js';
 import { wireTools } from './tools.js';
 import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-form.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
@@ -17,7 +19,7 @@ const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const PAGER = 28; // the page buttons of the Focus panel
-const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
+const LAYOUTS = ['auto', 'columns', 'rows', 'custom', 'focus'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
 // default would cover only that first site.
 const PANE_FEATURES = [
@@ -38,6 +40,7 @@ let tools = readTools(); // where the floating tools are, and whether they are s
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
+let tree = null; // the boxes of the Custom layout, from tree.js
 let side = 'right'; // where the focus layout puts the other panes
 let panel = null; // which page of those panes shows, if they do not all fit
 let panelStart = 0; // the first of them on that page
@@ -134,6 +137,7 @@ const snapshot = () => ({
   mode,
   layout,
   sizes,
+  ...(tree && { tree }),
   side,
   large: Math.max(0, panes.indexOf(large)),
   panes: panes.map(({ url, muted, zoom, synced, playAlong }) => ({
@@ -198,7 +202,8 @@ function addPane(url = homepage(), muted = startsMuted(), activate = true) {
   edge.onmouseleave = cancelEdge;
   edge.onmousemove = () => restAtEdge(() => revealHeader(pane)); // not mouseenter: Chrome misses the mouse leaving for a page
   header.onmouseleave = leaveBars;
-  panes.push(pane);
+  wireMove(pane);
+  makeRoom(pane);
   if (activate || !active) active = pane;
   large ??= pane;
   navigate(pane, url);
@@ -209,6 +214,7 @@ function addPane(url = homepage(), muted = startsMuted(), activate = true) {
 function reopen({ url, muted, zoom, synced, playAlong }) {
   const pane = addPane(url, Boolean(muted), false);
   if (pane) Object.assign(pane, { zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true });
+  return pane;
 }
 
 /** For the Add button. In the Work mode you can type an address right away. */
@@ -223,7 +229,22 @@ function editAddress(pane) {
   revealHeader(null);
 }
 
+/** Adds a pane to the list. In the Custom layout it takes half of the largest one. */
+function makeRoom(pane) {
+  let index = panes.length;
+  if (layout === 'custom' && index && tree && countPanes(tree) === index) { // else saved panes are being opened
+    const { index: at, place } = roomiest(tree, innerWidth, innerHeight);
+    ({ tree, index } = insertPane(tree, at, place));
+  }
+  panes.splice(index, 0, pane);
+}
+
 function setLayout(value) {
+  if (value === 'custom' && !tree && panes.length) { // start from what is on the screen
+    const now = treeOf(currentCells());
+    tree = now.tree;
+    panes = now.order.map((i) => panes[i]);
+  }
   if (value === 'focus' && !soundPane()) viewMuted = false;
   if (value === 'focus' && (onlyActive || layout !== 'focus')) large = active ?? large;
   if (layout !== 'focus') previousLayout = layout;
@@ -324,10 +345,11 @@ const commands = {
   close(pane) {
     const index = panes.indexOf(pane);
     const { url, muted, zoom, synced, playAlong } = pane;
-    lastClosed = { url, muted, zoom, synced, playAlong, index, large: large === pane, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane) };
+    lastClosed = { tree, url, muted, zoom, synced, playAlong, index, large: large === pane, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane) };
     undoUntil = Date.now() + 15000;
     setTimeout(render, 15100);
     panes = panes.filter((p) => p !== pane);
+    if (layout === 'custom') tree = removePane(tree, index);
     if (active === pane) active = panes[Math.min(index, panes.length - 1)] ?? null;
     if (large === pane) large = panes[0] ?? null;
     if (!panes.length) onlyActive = false;
@@ -354,10 +376,12 @@ function keepSound() {
 function undo() {
   undoUntil = 0;
   if (!lastClosed) return runGroups('undo');
-  const { index, large: wasLarge, sound, before, wasMuted, ...saved } = lastClosed;
+  const { tree: oldTree, index, large: wasLarge, sound, before, wasMuted, ...saved } = lastClosed;
   lastClosed = null;
-  reopen(saved);
-  const pane = panes.pop();
+  if (layout === 'custom') tree = oldTree; // with room for it
+  const pane = reopen(saved);
+  if (!pane) return;
+  panes.splice(panes.indexOf(pane), 1);
   panes.splice(index, 0, pane);
   for (const [p, muted] of sound) p.muted = muted;
   soundBefore = before && new Map([...before, [pane, wasMuted]]);
@@ -422,6 +446,7 @@ function openPanes(set) {
   group = set.name ?? null;
   mode = set.mode;
   sizes = set.sizes;
+  tree = set.tree ?? null;
   side = set.side;
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
@@ -513,15 +538,69 @@ const barHides = () => watching || (settings.hideTopbar && panes.length > 0);
 /** Whether a pane's address bar only shows with the mouse at the top of the pane. */
 const headersHide = () => watching || settings.hideHeaders;
 
-const canResize = () => mode === 'work' || settings.resizeInMedia;
+const canResize = () => mode === 'work' || settings.resizeInMedia || (layout === 'custom' && !onlyActive);
 
 /** Moves a divider, or without a position puts its panes back to their usual size. */
 const drawDividers = wireDividers((divider, position) => {
+  if (divider.key.startsWith('custom')) {
+    tree = resizeTree(tree, divider.key, position === undefined ? null : moveDivider(divider, position));
+    return render();
+  }
   sizes = { ...sizes };
   if (position === undefined) delete sizes[divider.key];
   else sizes[divider.key] = moveDivider(divider, position);
   render();
 });
+
+// ---------- moving panes ----------
+
+/** The place of every pane. Those on another page of the Focus panel have none, so then as in the Auto layout. */
+function currentCells() {
+  if (!onlyActive && !offPage.size && panes.every((p) => p.cell)) return panes.map((p) => p.cell);
+  return arrange('auto', panes.length, { x: 0, y: 0, width: innerWidth, height: innerHeight }, { headerHeight: HEADER_HEIGHT }).cells;
+}
+
+function move(from, to, place) {
+  const [pane, other] = [panes[from], panes[to]];
+  const moved = movePane({ layout, tree, cells: currentCells(), from, to, place });
+  if (moved.layout !== layout && layout !== 'focus') previousLayout = layout;
+  ({ layout, tree } = moved);
+  panes = moved.order.map((i) => panes[i]);
+  if (layout === 'focus' && [pane, other].includes(large)) large = large === pane ? other : pane;
+  active = pane;
+  render();
+}
+
+const dropMark = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'drop-mark', hidden: true }));
+function wireMove(pane) {
+  let target = null;
+  const end = () => { dropMark.hidden = true; };
+  wireDrag(pane.header.querySelector('.number'), {
+    move(x, y) {
+      const from = panes.indexOf(pane);
+      target = onlyActive ? null : dropAt(panes.map((p) => (isShown(p) ? p.cell : null)), x, y);
+      if (target?.index === from) target = null;
+      dropMark.hidden = !target;
+      if (!target) return;
+      for (const [css, value] of Object.entries({ left: target.box.x, top: target.box.y, width: target.box.width, height: target.box.height })) {
+        dropMark.style[css] = `${value}px`;
+      }
+    },
+    drop() {
+      end();
+      if (target) move(panes.indexOf(pane), target.index, target.place);
+    },
+    cancel: end,
+    click: () => select(pane),
+  });
+}
+
+function moveToSide(side) {
+  if (onlyActive || !active) return;
+  const from = panes.indexOf(active);
+  const to = neighbour(panes.map((p) => (isShown(p) ? p.cell : null)), from, side);
+  if (to >= 0) move(from, to, 'middle');
+}
 
 function turnPanel(step) {
   if (!panel) return;
@@ -644,13 +723,14 @@ function render() {
   const headerHeight = headersHide() ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
   const inView = panes.filter(isInView);
+  if (layout === 'custom' && panes.length) tree = fitTree(tree, panes.length);
   // The large pane takes the first cell; the others keep their order. Only this list is sorted:
   // moving an iframe in the document would reload it.
   if (layout === 'focus' && inView.includes(large)) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
     gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
-    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, tree,
   });
   panel = arranged.panel;
   offPage = new Set(inView.filter((_, i) => !arranged.cells[i]));
@@ -671,7 +751,7 @@ function render() {
     tell(pane.frame.contentWindow, pane);
   });
   shown.forEach((pane, i) => {
-    const { x, y, width, height } = cells[i];
+    const { x, y, width, height } = pane.cell = cells[i];
     const px = (box) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, `${v}px`]));
     // A header that hides lies over the page, and below the top bar where both appear.
     Object.assign(pane.header.style, px({ left: x, top: headersHide() && y === 0 ? TOPBAR_HEIGHT : y, width }));
@@ -890,6 +970,7 @@ function shortcut(code, shift) {
   if (code === 'F9') return setOnlyActive(!onlyActive);
   if (code === 'F1') return byId('helpDialog').showModal();
   if (code === 'F5' || code === 'KeyR') return active && commands.reload(active);
+  if (shift && code.startsWith('Arrow')) return moveToSide({ Left: 'left', Right: 'right', Up: 'top', Down: 'bottom' }[code.slice(5)]);
   const onPage = { KeyM: 'mute', KeyW: 'close', ArrowLeft: 'back', ArrowRight: 'forward', Home: 'home' }[code];
   if (onPage) return active && commands[onPage](active);
   if (code === 'KeyN') return addNew();
@@ -934,6 +1015,7 @@ for (const button of document.querySelectorAll('[data-layout]')) {
 }
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
   || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
+  || (e.altKey && !e.ctrlKey && e.shiftKey && /^Arrow(Up|Down)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 window.addEventListener('keydown', (e) => {
@@ -1034,6 +1116,7 @@ await chrome.storage.session.remove(pendingKey);
 if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;
 if (saved?.mode === 'work') mode = 'work';
 sizes = readSizes(saved?.sizes);
+tree = readTree(saved?.tree);
 if (PANEL_SIDES.includes(saved?.side)) side = saved.side;
 if (saved?.pauseHidden === false && stored.settings?.pauseHidden === undefined) { // it was not a setting before
   settings.pauseHidden = false;

@@ -1,4 +1,4 @@
-/* global wireDividers, wirePanel */
+/* global wireDividers, wireDrag, wirePanel */
 const template = document.getElementById('header');
 const headers = new Map(); // pane id -> header element
 
@@ -11,6 +11,12 @@ function createHeader(id) {
   for (const button of el.querySelectorAll('[data-run]')) {
     button.onclick = () => browser.run(button.dataset.run, id);
   }
+  wireDrag(el.querySelector('.number'), {
+    move: (x, y) => browser.run('dragTo', id, { x, y }),
+    drop: () => browser.run('endDrag', id, true),
+    cancel: () => browser.run('endDrag', id, false),
+    click: () => browser.run('select', id),
+  });
   // The page title is shown until you go to edit the address.
   input.onfocus = () => {
     input.value = input.dataset.url ?? '';

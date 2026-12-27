@@ -87,6 +87,8 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .tools .handle:active { cursor: grabbing; }
 .tools .handle.on { color: #fff; } /* shrunk, while scrolling is synced */
 .tools-page { background: transparent; }
+/* Where a dragged pane would go. */
+.drop-mark { border: 2px solid var(--highlight); background: color-mix(in srgb, var(--highlight) 35%, transparent); }
 .settings label[for=perPage] { display: block; margin: 16px 0 6px; }
 .settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: var(--field); color: inherit; font: inherit; }
 #panel[data-side=left] svg { transform: scaleX(-1); }
@@ -103,6 +105,9 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .empty button { height: 36px; padding: 0 18px; font-size: 14px; }
 .empty .empty-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 600px; }
 .number { min-width: 20px; text-align: center; font-weight: 600; color: #8e95a3; }
+.header .number { flex: none; min-width: 24px; padding: 4px 0; border-radius: 5px; cursor: grab; touch-action: none; }
+.header .number:hover { background: var(--button); color: #fff; }
+.dragging .number { cursor: grabbing; }
 .active .number { color: var(--highlight); }
 .blocked { color: #ffc46b; }
 .panes { min-width: 0; }

@@ -6,6 +6,7 @@ Like [Terminator](https://github.com/gnome-terminator/terminator), the Linux ter
 ![Four videos playing side by side in Eyeful](docs/screenshot.png)
 
 - Up to 16 pages at once, in a grid, columns, rows, one large pane with the rest beside it, or one at a time
+- Or your own arrangement, as in Terminator: drag panes where you want them, and drag the bars between them
 - A video's own full screen button fills its pane, not your whole monitor
 - Choose which panes you hear, or let the sound follow the pane you are watching
 - Full screen hides every bar, so only the videos are left
@@ -49,6 +50,17 @@ Drag the panel by its green button to move it, and click that button to shrink i
 - **Screenshot:** copy or save the visible part of one pane, or of all panes together. Saved pictures go to your downloads.
   The extension asks for a permission the first time. Copy-protected video may come out black.
 - **Zoom:** make the page in one pane smaller or larger.
+
+## Your own arrangement
+
+Drag the number at the top left of a pane onto another pane. A highlight shows where it will go.
+
+- **At an edge:** the pane goes on that side of the other one, and the layout becomes **Custom**. In Columns and Rows, moving a
+  pane along the line only changes the order.
+- **In the middle:** the two panes swap places. This works in every layout except Single.
+
+For example, to put one tall pane beside two others, drop the first at the left edge, then drop the third at the bottom of the
+second. In **Custom**, a new pane takes half of the largest one, and you can always resize panes. Groups remember the arrangement.
 
 ## Several Eyeful tabs
 
@@ -97,6 +109,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
 | Alt+1 to 9 | Go to that pane | ✓ | ✓ |
 | Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
+| Alt+Shift+Arrow | Swap this pane with the one beside it | ✓ | ✓ |
 | Alt+Page Up or Page Down | Turn the page of the Focus panel | ✓ | ✓ |
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
@@ -168,8 +181,8 @@ bun run icons     # redraw the icons after editing icon/*.svg
 
 For the extension, load the `extension` folder as described above. There is no build step.
 
-- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js`,
-  `groups-form.js` and `dividers.js` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
+- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js`, `tree.js`
+  and some files in `src/ui/` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
 - When you change a shortcut, also update the lists in `src/ui/help.html`, `extension/grid.html` and this file.
 
 ### How the app is packaged

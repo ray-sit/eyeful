@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 
 // The extension can only load files from its own folder, so these are copies.
 test('shared files match the desktop app', () => {
-  for (const file of ['layout.js', 'address.js', 'popups.js', 'groups.js']) {
+  for (const file of ['layout.js', 'address.js', 'popups.js', 'groups.js', 'tree.js']) {
     const body = (path) => readFileSync(path, 'utf8')
       .replace(/^(?:const|import) (\{ [\w, ]+ \}) .*'\.\/(\w+)(?:\.js)?'\)?;$/gm, 'IMPORT $1 $2')
       .replace(/^(module\.exports =|export) \{/m, 'EXPORT {');
     expect(body(`extension/${file}`)).toBe(body(`src/${file}`));
   }
   // The app loads these as plain scripts, which have no export.
-  for (const [file, name] of [['groups-form.js', 'wireGroups'], ['dividers.js', 'wireDividers'], ['panel.js', 'wirePanel'], ['tools.js', 'wireTools']]) {
+  for (const [file, name] of [['groups-form.js', 'wireGroups'], ['dividers.js', 'wireDividers'], ['panel.js', 'wirePanel'], ['tools.js', 'wireTools'], ['drag.js', 'wireDrag']]) {
     const script = readFileSync(`src/ui/${file}`, 'utf8').replace(`/* exported ${name} */\n`, '');
     expect(readFileSync(`extension/${file}`, 'utf8')).toBe(`${script}\nexport { ${name} };\n`);
   }

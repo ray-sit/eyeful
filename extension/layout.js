@@ -30,14 +30,15 @@ function edges(sizes, start, size, count, usual = Array(count).fill(1)) {
 }
 
 /**
- * mode: 'auto' | 'columns' | 'rows' | 'focus' (first pane large, the rest in a panel on one side).
+ * mode: 'auto' | 'columns' | 'rows' | 'focus' (first pane large, the rest in a panel on one side) | 'custom',
+ * which needs a `tree` from tree.js.
  * Returns the cells, and the dividers between them. `sizes` holds what moveDivider returned, by divider key.
  * If the panel has more panes than fit, it shows a page of them and the cells of the others are null. `panel`
  * then says which page it is, how many panes a page has (`per`) and where its buttons go, which are `pager`
  * thick and take room from the panes unless `overlay`. `start` asks for the page with that pane, and
  * `perPage` sets the panes on a page; 0 is as many as fit.
  */
-function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false } = {}) {
+function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false, tree = null } = {}) {
   const cells = [];
   const dividers = [];
   let panel = null;
@@ -85,9 +86,17 @@ function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, sid
     panel = { ...box, [at]: box[at] + box[length] - pager, [length]: pager, axis, page, pages, per };
   }
 
+  /** The boxes in boxes of the Custom layout. The key of a divider is the way to its box. */
+  function nest(box, node, key) {
+    if (!node.items) return void cells.push(box);
+    split(box, node.axis, node.items.length, key, node.sizes).forEach((part, i) => nest(part, node.items[i], `${key}.${i}`));
+  }
+
   const key = `${mode}:${count}`;
   if (count === 0) return { cells, dividers, panel };
-  if (mode === 'focus' && count > 1) {
+  if (mode === 'custom' && count > 1) {
+    nest(area, tree, 'custom');
+  } else if (mode === 'focus' && count > 1) {
     const axis = side === 'right' || side === 'left' ? 'x' : 'y';
     const mainFirst = side === 'right' || side === 'bottom';
     const boxes = split(area, axis, 2, `${key}:${side}`, mainFirst ? [3, 1] : [1, 3]);

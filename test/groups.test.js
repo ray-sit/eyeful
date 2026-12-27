@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { changeGroups, readGroups } from '../src/groups.js';
 
-const open = { mode: 'work', layout: 'focus', large: 1, sizes: { 'focus:2:right': [0.6, 0.4] }, side: 'top', panes: [{ url: 'https://a.example/', muted: false }, { url: 'https://b.example/', muted: true, synced: false, playAlong: true }] };
+const open = { mode: 'work', layout: 'focus', large: 1, sizes: { 'focus:2:right': [0.6, 0.4] }, side: 'top', tree: { axis: 'x', sizes: [2, 1], items: ['pane', 'pane'] }, panes: [{ url: 'https://a.example/', muted: false }, { url: 'https://b.example/', muted: true, synced: false, playAlong: true }] };
 const groups = changeGroups([], 'save', '  Match   day ', open).groups;
 
 test('saves the open panes under a tidy name', () => {

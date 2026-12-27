@@ -1,5 +1,6 @@
 const { isWebUrl } = require('./address');
 const { PANEL_SIDES, readSizes, readZoom } = require('./layout');
+const { readTree } = require('./tree');
 
 const MAX_NAME = 40;
 const cleanName = (text) => String(text ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
@@ -21,6 +22,7 @@ function readGroups(saved) {
       side: PANEL_SIDES.includes(item.side) ? item.side : 'right',
       large: Number.isInteger(item.large) ? item.large : 0,
       sizes: readSizes(item.sizes),
+      ...(readTree(item.tree) && { tree: readTree(item.tree) }),
       panes,
     });
   }
