@@ -41,6 +41,8 @@
 ## 0.1.1 - 2026-12-27
 
 - Extension: F5 and Ctrl+R reload only the active pane. Ctrl+F5 still reloads the whole grid.
+- Extension: address suggestions work like the browser's own. They start with the sites you visit most, put main sites before
+  single pages, and finish the address of a site you use as you type.
 - Extension: reading your browser history is now optional. To get address suggestions from it, turn them on in the settings.
 - Clicking a pane's address box makes that pane the active one, so shortcuts act on it.
 - Extension: only website addresses can be opened in a pane, whichever way they get there.

@@ -148,7 +148,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons or
   hides until the mouse is at the top edge, whether address bars hide in the same way, whether panes you cannot see are paused, and whether you can resize panes in Media mode.
-  In the extension it can also turn on address suggestions from your browser history.
+  In the extension it can also turn on address suggestions from your browser history: first the sites you
+  visit most, then matching pages as you type.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 
 ## Privacy

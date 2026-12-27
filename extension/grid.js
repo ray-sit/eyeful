@@ -8,6 +8,7 @@ import { wireDividers } from './dividers.js';
 import { wirePanel } from './panel.js';
 import { countPanes, dropAt, fitTree, insertPane, movePane, neighbour, readTree, removePane, resizeTree, roomiest, treeOf } from './tree.js';
 import { wireDrag } from './drag.js';
+import { createSuggestions } from './suggest-list.js';
 import { wireTools } from './tools.js';
 import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-form.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
@@ -390,41 +391,36 @@ function undo() {
   render();
 }
 
+const suggestions = createSuggestions(() => allowed.includes('history')); // a setting
+
 function wireAddress(pane) {
   const { input } = pane;
+  const go = (url) => {
+    input.blur();
+    if (url) navigate(pane, url);
+  };
   // The page title is shown until you go to edit the address.
   input.onfocus = () => {
     input.value = pane.url;
     input.select();
-    suggest('');
     active = pane; // shortcuts act on the pane whose address you are in
     render();
+    suggestions.open(input, go);
   };
-  input.oninput = () => suggest(input.value);
-  input.onblur = () => { input.value = pane.title || pane.url; };
+  input.oninput = (e) => suggestions.type(e);
+  input.onblur = () => {
+    suggestions.close();
+    input.value = pane.title || pane.url;
+  };
   input.onkeydown = (e) => {
     if (e.key === 'Enter') {
-      const url = toUrl(input.value);
-      input.blur();
-      if (url) navigate(pane, url);
+      go(suggestions.chosen() ?? toUrl(input.value));
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!e.altKey && suggestions.step(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
     } else if (e.key === 'Escape') {
       input.blur();
     }
   };
-}
-
-let suggestion = 0;
-async function suggest(text) {
-  if (!allowed.includes('history')) return byId('history').replaceChildren(); // not allowed in the settings
-  const request = ++suggestion;
-  const found = await chrome.history.search({ text, maxResults: 12, startTime: 0 });
-  if (request !== suggestion) return; // a newer keystroke is already being answered
-  byId('history').replaceChildren(...found.filter((item) => isWebUrl(item.url)).map((item) => {
-    const option = document.createElement('option');
-    option.value = item.url;
-    option.label = item.title || item.url;
-    return option;
-  }));
 }
 
 // ---------- groups ----------

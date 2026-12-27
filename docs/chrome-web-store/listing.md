@@ -107,7 +107,7 @@ Off by default. Browsers hide SameSite cookies from a page's own scripts when it
 history (optional)
 
 ```text
-Off by default. If the user turns on "Suggest addresses from my browser history" in the settings and accepts the browser's prompt, Eyeful looks up matching addresses as they type in a pane's address box. Results are shown in the browser and never saved or sent anywhere.
+Off by default. If the user turns on "Suggest addresses from my browser history" in the settings and accepts the browser's prompt, Eyeful shows their most visited sites and matching addresses when they use a pane's address box. Results are shown in the browser and never saved or sent anywhere.
 ```
 
 Host permissions
