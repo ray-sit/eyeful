@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 - 2026-12-27
 
 - You can resize panes in full screen too, wherever you can in a window: in Custom, in Work mode, or with the setting for
   Media mode. Move the mouse to the edge between two panes, and drag the bar that appears.
