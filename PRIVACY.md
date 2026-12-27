@@ -26,6 +26,8 @@ To delete this data, remove the extension, or delete the app's folder in `%APPDA
 - **Cookies, only if you turn it on:** browsers hide most login cookies from a page's scripts inside a pane, so some sites
   look signed out. This setting reads the cookies of the site open in a pane, hands them to that site's own page, and saves
   the changes that page makes to them. They stay in your browser. Eyeful does not store them or send them anywhere.
+- **Screenshots, only when you take one:** a picture of the visible panes goes to your clipboard or your downloads, as you
+  choose. Eyeful does not keep it or send it anywhere. The extension asks for permission the first time.
 - **Your browsing history, only if you turn it on:** this lets the extension suggest addresses as you type. The suggestions
   are looked up inside your browser and are not saved or sent anywhere. You can turn it off again in the settings.
 

@@ -70,6 +70,18 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .pager { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; background: var(--bar); }
 .pager.across { flex-direction: column; }
 .pager span { min-width: 28px; color: #b9bfca; font-size: 12px; text-align: center; }
+/* The floating tools of the Work mode. */
+.tools {
+  position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 4px; width: max-content; padding: 4px;
+  border: 1px solid var(--button-hover); border-radius: 10px; background: var(--bar);
+}
+.tools-row, .tools-menu { display: flex; align-items: center; gap: 2px; }
+.tools-menu { display: grid; grid-template-columns: 1fr 1fr; }
+.tools-menu button { background: var(--button); }
+.tools-menu button:hover { background: var(--button-hover); }
+.tools-status { padding: 3px 6px; }
+.tools .handle { color: var(--highlight); cursor: grab; touch-action: none; }
+.tools .handle:active { cursor: grabbing; }
 .settings label[for=perPage] { display: block; margin: 18px 0 6px; }
 .settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: var(--field); color: inherit; font: inherit; }
 #panel[data-side=left] svg { transform: scaleX(-1); }
@@ -125,7 +137,7 @@ dialog::backdrop { background: #000a; }
 .shortcuts + .actions { margin-top: 12px; }
 .shortcuts td { padding: 5px 0; color: #b9bfca; }
 [hidden] { display: none !important; }
-iframe { position: absolute; border: 0; background: #fff; }
+iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; }
 .hot-edge { position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; }
 body:not(.bar-hides) .hot-edge { display: none; }
 body:not(.watching) .hot-edge { height: 6px; }
@@ -138,4 +150,7 @@ body:not(.watching) .hot-edge { height: 6px; }
 .watching .pager:not(.revealed) { opacity: 0; }
 .watching .pager:not(.revealed, .across) { height: 3px !important; margin-top: 25px; }
 .watching .pager.across:not(.revealed) { width: 3px !important; margin-left: 25px; }
+/* Keeps Eyeful's floating parts out of its screenshots. */
+.capturing :is(.tools, .hot-edge), .bar-hides.capturing .topbar, .watching.capturing :is(.header, .pager) { visibility: hidden !important; }
+.bar-hides.capturing .header.first { margin-top: 0 !important; }
 .bar-hides .topbar:not(.revealed):not(:has(:focus-visible)) { visibility: hidden; }

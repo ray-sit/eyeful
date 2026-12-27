@@ -36,9 +36,18 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | Colour | Blue | Green |
 | Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
 | Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
-| Sync scrolling | | Optional: scroll one pane and the others move to the same place, in proportion |
+| Work tools | | A small floating panel, described below |
 | Homepage for new panes | YouTube, unless you change it | Google, unless you change it |
 | Panes hidden by Single | Paused | Keep running |
+
+### Work tools
+
+Drag the panel by its green button to move it, and click that button to shrink it. It works on the active pane.
+
+- **Sync scrolling:** scroll one pane and the others move to the same place, in proportion.
+- **Screenshot:** copy or save the visible part of one pane, or of all panes together. Saved pictures go to your downloads.
+  The extension asks for a permission the first time. Copy-protected video may come out black.
+- **Zoom:** make the page in one pane smaller or larger.
 
 ## Several Eyeful tabs
 
@@ -97,6 +106,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+M | Mute or unmute this pane | ✓ | |
 | Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
 | Ctrl+L | Edit the address | ✓ | |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom the page in the active pane, in Work mode | ✓ | |
 | Alt+Left, Alt+Right | Back or forward | ✓ | |
 | Alt+Home | Go to the homepage | ✓ | |
 

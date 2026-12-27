@@ -10,7 +10,7 @@ test('shared files match the desktop app', () => {
     expect(body(`extension/${file}`)).toBe(body(`src/${file}`));
   }
   // The app loads these as plain scripts, which have no export.
-  for (const [file, name] of [['groups-form.js', 'wireGroups'], ['dividers.js', 'wireDividers'], ['panel.js', 'wirePanel']]) {
+  for (const [file, name] of [['groups-form.js', 'wireGroups'], ['dividers.js', 'wireDividers'], ['panel.js', 'wirePanel'], ['tools.js', 'wireTools']]) {
     const script = readFileSync(`src/ui/${file}`, 'utf8').replace(`/* exported ${name} */\n`, '');
     expect(readFileSync(`extension/${file}`, 'utf8')).toBe(`${script}\nexport { ${name} };\n`);
   }

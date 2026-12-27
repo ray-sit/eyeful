@@ -1,7 +1,7 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, screen, session } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PANEL_SIDES, arrange, moveDivider, readSizes } = require('./layout');
+const { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { popupAction } = require('./popups');
 const { changeGroups, readGroups } = require('./groups');
@@ -33,6 +33,7 @@ const ALLOWED_PERMISSIONS = new Set([
 
 let win;
 let framesView; // bottom layer: the header strip of each pane
+let toolsView; // above the panes: the floating tools of the Work mode
 let topbarView; // top layer: global controls; slides over the panes in watch mode
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
@@ -52,6 +53,9 @@ let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
 let syncScroll = false; // only in the Work mode
+let tools = readTools(); // where the floating tools are, and whether they are shrunk
+let toolsSize = { width: 0, height: 0 };
+let toolsStay = null; // the position to keep while they shrink or grow
 let settings = DEFAULT_SETTINGS;
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
@@ -83,6 +87,7 @@ function loadState() {
       large: Number.isInteger(saved.large) ? saved.large : 0,
       pauseHidden: saved.pauseHidden !== false,
       syncScroll: saved.syncScroll === true,
+      tools: readTools(saved.tools),
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
         workHomepage: isWebUrl(saved.settings?.workHomepage) ? saved.settings.workHomepage : DEFAULT_SETTINGS.workHomepage,
@@ -99,7 +104,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, pauseHidden: true, syncScroll: false,
+      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, pauseHidden: true, syncScroll: false, tools: readTools(),
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -112,12 +117,12 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
-  panes: panes.map(({ url, muted }) => ({ url, muted })),
+  panes: panes.map(({ url, muted, zoom }) => ({ url, muted, ...(zoom !== 1 && { zoom }) })),
 });
 
 function saveNow() {
   clearTimeout(saveTimer);
-  const data = { settings, pauseHidden, syncScroll, groups, ...snapshot() };
+  const data = { settings, pauseHidden, syncScroll, tools, groups, ...snapshot() };
   try {
     // Replaced in one step, so a crash cannot leave half a file and lose the groups.
     fs.writeFileSync(`${statePath()}.new`, JSON.stringify(data, null, 2));
@@ -178,7 +183,26 @@ function relayout() {
     pane.view.setBounds(bounds);
   });
   panes.forEach(updateVisibility);
+  panes.forEach(updateZoom);
+  placeTools();
   publish();
+}
+
+const showsTools = () => mode === 'work' && panes.length > 0;
+const toolsArea = () => {
+  const [width, height] = win.getContentSize();
+  const y = barHides() ? 0 : TOPBAR_HEIGHT;
+  return { x: 0, y, width, height: height - y };
+};
+function placeTools() {
+  toolsView.setVisible(showsTools());
+  toolsView.setBounds({ ...floatAt(tools, toolsSize, toolsArea()), ...toolsSize });
+}
+
+/** Only the Work mode has the buttons to change the size of a page, so only there it applies. */
+function updateZoom(pane) {
+  const zoom = mode === 'work' ? pane.zoom : 1;
+  if (Math.abs(pane.view.webContents.getZoomFactor() - zoom) > 0.01) pane.view.webContents.setZoomFactor(zoom);
 }
 
 const isSyncing = () => syncScroll && mode === 'work';
@@ -204,6 +228,14 @@ function publish() {
     revealedId,
     pauseHidden,
     syncScroll,
+    tools: {
+      shown: showsTools(),
+      small: tools.small,
+      sync: syncScroll,
+      zoom: findPane(activeId)?.zoom ?? 1,
+      number: panes.findIndex((p) => p.id === activeId) + 1,
+      at: floatAt(tools, toolsSize, toolsArea()),
+    },
     iconsOnly: settings.iconsOnly,
     offerUndo: beforeGroup !== null && Date.now() < undoUntil,
     full: panes.length >= MAX_PANES,
@@ -223,6 +255,7 @@ function publish() {
   };
   framesView.webContents.send('state', state);
   topbarView.webContents.send('state', state);
+  toolsView.webContents.send('state', state);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -311,7 +344,7 @@ function navigate(pane, url) {
 /** Where new panes open. */
 const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homepage);
 
-function addPane(url = homepage(), { muted = mode === 'work', activate = true } = {}) {
+function addPane(url = homepage(), { muted = mode === 'work', activate = true, zoom = 1 } = {}) {
   if (panes.length >= MAX_PANES) return;
   const view = new WebContentsView({
     webPreferences: {
@@ -323,9 +356,12 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true } 
       disableHtmlFullscreenWindowResize: true,
     },
   });
-  const pane = { id: nextId++, view, url, title: '', muted, error: null, blocked: null, shown: true, filled: false };
+  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), error: null, blocked: null, shown: true, filled: false };
   const wc = view.webContents;
   wc.setAudioMuted(muted);
+  wc.setZoomMode('isolated'); // otherwise panes on the same site would share it
+  wc.on('dom-ready', () => updateZoom(pane));
+  wc.on('zoom-changed', (_e, direction) => mode === 'work' && zoomPane(pane, direction === 'in' ? 1 : -1)); // Ctrl and the wheel
   handleShortcuts(wc, pane);
 
   const onUrl = () => {
@@ -393,12 +429,19 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true } 
 
   panes.push(pane);
   win.contentView.addChildView(view);
-  win.contentView.addChildView(topbarView); // re-adding moves it back to the top
+  win.contentView.addChildView(toolsView); // re-adding moves these back to the top
+  win.contentView.addChildView(topbarView);
   if (activate || activeId === null) activeId = pane.id;
   largeId ??= pane.id;
   relayout();
   navigate(pane, url);
   if (activate) wc.focus();
+}
+
+function zoomPane(pane, step) {
+  pane.zoom = stepZoom(pane.zoom, step);
+  updateZoom(pane);
+  publish();
 }
 
 function discard(pane) {
@@ -512,7 +555,7 @@ function openPanes(set) {
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
-  set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
+  set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0, zoom: p.zoom }));
   if (panes.length) select(panes[set.large] ?? panes[0]);
   else relayout();
 }
@@ -542,6 +585,43 @@ function runGroups(action, name, value) {
     saveNow();
   }
   return { groups, canUndo: beforeGroup !== null, error };
+}
+
+// ---------- screenshots ----------
+
+/** Pictures of the active pane or of all visible ones, with their places, and the part of the window to keep. */
+async function capture(which) {
+  const pane = findPane(activeId);
+  const shown = which === 'all' ? panes.filter((p) => p.shown) : [pane].filter((p) => p?.shown);
+  if (!shown.length) return { error: 'There is no pane to capture.' };
+  const views = [...(which === 'all' ? [framesView] : []), ...shown.map((p) => p.view)]; // the address bars are below the pages
+  try {
+    const images = await Promise.all(views.map(async (view) => {
+      const bounds = view.getBounds();
+      const image = await view.webContents.capturePage();
+      if (image.isEmpty()) throw new Error('empty');
+      return { ...bounds, data: image.toPNG() };
+    }));
+    if (which !== 'all') return { images, crop: pane.view.getBounds() };
+    const top = Math.min(...shown.map((p) => p.cell.y));
+    const { width, height } = framesView.getBounds();
+    return { images, crop: { x: 0, y: top, width, height: height - top } };
+  } catch (err) {
+    console.error('Could not capture:', err);
+    return { error: 'That pane could not be captured.' };
+  }
+}
+
+/** Copies or saves a finished screenshot. Returns a message for the user if it cannot. */
+function deliver(action, bytes, name) {
+  try {
+    if (action === 'copy') clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(bytes)));
+    else fs.writeFileSync(path.join(app.getPath('downloads'), path.basename(name)), bytes, { flag: 'wx' }); // never over another file
+    return null;
+  } catch (err) {
+    console.error('Could not deliver the screenshot:', err);
+    return action === 'copy' ? 'It could not be copied.' : 'It could not be saved.';
+  }
 }
 
 function showContextMenu(wc, params) {
@@ -705,7 +785,7 @@ const commands = {
   settings: () => openDialog('settings', 'Settings', 605),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
-  help: () => openDialog('help', 'Keyboard shortcuts', 640),
+  help: () => openDialog('help', 'Keyboard shortcuts', 670),
   next: () => selectNext(1),
   previous: () => selectNext(-1),
   onlyActive: () => setOnlyActive(!onlyActive),
@@ -713,6 +793,27 @@ const commands = {
   pauseHidden: () => setPauseHidden(!pauseHidden),
   syncScroll: () => {
     syncScroll = !syncScroll;
+    publish();
+  },
+  zoom: (_pane, step) => {
+    const pane = findPane(activeId);
+    if (pane && mode === 'work') zoomPane(pane, Number(step));
+  },
+  toolsSize: (_pane, { width, height }) => {
+    toolsSize = { width, height };
+    if (toolsStay) tools = { ...tools, ...placeOf(toolsStay, toolsSize, toolsArea()) };
+    toolsStay = null;
+    placeTools();
+    publish();
+  },
+  toolsMove: (_pane, position) => {
+    tools = { ...tools, ...placeOf(position, toolsSize, toolsArea()) };
+    placeTools();
+    publish();
+  },
+  toolsSmall: (_pane, on) => {
+    toolsStay = floatAt(tools, toolsSize, toolsArea()); // so the same button is still under the mouse
+    tools = { ...tools, small: on === true };
     publish();
   },
   layout: (_pane, value) => {
@@ -806,6 +907,9 @@ function shortcutFor(input, pane) {
   if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
   if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];
   if (input.alt && !input.control && key === 'home') return ['home', activeId];
+  if (mode === 'work' && input.control && !input.alt && ['+', '=', '-', '0'].includes(key)) {
+    return ['zoom', null, { '-': -1, 0: 0 }[key] ?? 1];
+  }
   if (!input.control || input.alt || input.shift) return null;
   if (/^[1-9]$/.test(key)) return ['select', panes[Number(key) - 1]?.id];
   const name = { t: 'add', w: 'close', l: 'address', r: 'reload', m: 'mute' }[key];
@@ -850,12 +954,16 @@ function createWindow() {
   side = saved.side;
   pauseHidden = saved.pauseHidden;
   syncScroll = saved.syncScroll;
+  tools = saved.tools;
   settings = saved.settings;
   groups = saved.groups;
   win = new BaseWindow({ width: 1280, height: 800, title: 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
   framesView = createUiView('frames.html');
+  toolsView = createUiView('tools.html');
+  toolsView.setBackgroundColor('#00000000'); // its corners are round
   topbarView = createUiView('topbar.html');
   win.contentView.addChildView(framesView);
+  win.contentView.addChildView(toolsView);
   win.contentView.addChildView(topbarView);
   win.maximize();
 
@@ -871,7 +979,7 @@ function createWindow() {
 
   const reopen = settings.startup === 'last' && saved.panes.length > 0;
   const start = reopen ? saved.panes : [{ url: homepage() }];
-  start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
+  start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0, zoom: p.zoom }));
   largeId = (panes[saved.large] ?? panes[0]).id;
   if (barHides()) flashUntil = Date.now() + 3000; // show where the controls are, then hide them
   relayout();
@@ -901,6 +1009,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('get-settings', () => settings);
     handle('save-settings', saveSettings);
     handle('groups', runGroups);
+    handle('capture', capture);
+    handle('deliver', deliver);
     createWindow();
   });
 }

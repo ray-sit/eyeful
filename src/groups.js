@@ -1,5 +1,5 @@
 const { isWebUrl } = require('./address');
-const { PANEL_SIDES, readSizes } = require('./layout');
+const { PANEL_SIDES, readSizes, readZoom } = require('./layout');
 
 const MAX_NAME = 40;
 const cleanName = (text) => String(text ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
@@ -12,7 +12,7 @@ function readGroups(saved) {
     const name = cleanName(item?.name);
     const panes = (Array.isArray(item?.panes) ? item.panes : [])
       .filter((p) => p && isWebUrl(p.url))
-      .map((p) => ({ url: p.url, muted: Boolean(p.muted) }));
+      .map((p) => ({ url: p.url, muted: Boolean(p.muted), ...(readZoom(p.zoom) !== 1 && { zoom: p.zoom }) }));
     if (!name || !panes.length || groups.some((g) => sameName(g.name, name))) continue;
     groups.push({
       name,

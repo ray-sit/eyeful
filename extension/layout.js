@@ -118,4 +118,32 @@ function readSizes(saved) {
   )));
 }
 
-export { PANEL_SIDES, arrange, moveDivider, readSizes };
+const MARGIN = 10; // around the floating tools
+
+/** Where something floating goes. Its place is from 0 to 1 across and down the area, so it survives a resize. */
+function floatAt(place, size, area) {
+  const along = (start, room, share) => Math.round(start + MARGIN + Math.max(0, room - 2 * MARGIN) * share);
+  return {
+    x: along(area.x, area.width - size.width, place.x),
+    y: along(area.y, area.height - size.height, place.y),
+  };
+}
+
+/** The place that belongs to a position. */
+function placeOf({ x, y }, size, area) {
+  const share = (value, start, room) => Math.max(0, Math.min(1, (value - start - MARGIN) / Math.max(1, room - 2 * MARGIN)));
+  return { x: share(x, area.x, area.width - size.width), y: share(y, area.y, area.height - size.height) };
+}
+
+/** Reads the saved state of the floating tools. They start at the bottom, in the middle. */
+function readTools(saved) {
+  const share = (value, usual) => (value >= 0 && value <= 1 ? Number(value) : usual);
+  return { x: share(saved?.x, 0.5), y: share(saved?.y, 1), small: saved?.small === true };
+}
+
+const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const readZoom = (saved) => (ZOOMS.includes(saved) ? saved : 1);
+/** The next size of a page, up (1) or down (-1), or back to normal (0). */
+const stepZoom = (zoom, step) => (step ? ZOOMS[ZOOMS.indexOf(zoom) + Math.sign(step)] ?? zoom : 1);
+
+export { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom };

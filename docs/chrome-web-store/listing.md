@@ -116,6 +116,12 @@ Host permissions
 The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen. The one exception is a tab the user sends to Eyeful with "Open this page in Eyeful": its address is read and the tab is muted.
 ```
 
+Optional host permission `<all_urls>`, if the form asks about it
+
+```text
+Only for the Screenshot button in Work mode, because chrome.tabs.captureVisibleTab needs it. The browser asks the first time the user clicks the button. It captures Eyeful's own tab, only when the user clicks, and the picture goes to the user's clipboard or downloads. Nothing is sent anywhere.
+```
+
 **Remote code:** No.
 
 **Data usage:** tick **Web history** and **Authentication information**. Web history, because Eyeful saves the addresses of open panes on the device and can look up the
@@ -136,6 +142,7 @@ No account is needed.
 4. Try the Columns, Rows, Focus and Single buttons, then "Full screen". Press Esc to leave.
 5. On any other page, right-click a link and choose "Open link in Eyeful".
 6. Optional permission: click the gear, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
+7. Click "Work" in the top bar. A floating panel appears: try Sync scrolling, Zoom and Screenshot. Screenshot asks for permission the first time.
 
 Click ? in the top bar to see all the shortcuts.
 ```

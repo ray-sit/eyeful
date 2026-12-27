@@ -1,4 +1,4 @@
-import { PANEL_SIDES, arrange, moveDivider, readSizes } from './layout.js';
+import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
 import { isWebUrl, toAddress, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
@@ -6,6 +6,7 @@ import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
 import { wirePanel } from './panel.js';
+import { wireTools } from './tools.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
@@ -33,6 +34,7 @@ let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
 let syncScroll = false; // only in the Work mode
+let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
@@ -136,12 +138,12 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.indexOf(large)),
-  panes: panes.map(({ url, muted }) => ({ url, muted })),
+  panes: panes.map(({ url, muted, zoom }) => ({ url, muted, ...(zoom !== 1 && { zoom }) })),
 });
 
 const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), pauseHidden, syncScroll, group, used } });
 /** The settings and groups belong to all Eyeful tabs. */
-const saveShared = () => chrome.storage.local.set({ settings, groups });
+const saveShared = () => chrome.storage.local.set({ settings, groups, tools });
 
 // ---------- panes ----------
 
@@ -185,7 +187,7 @@ function addPane(url = homepage(), muted = mode === 'work', activate = true) {
   const header = byId('header').content.firstElementChild.cloneNode(true);
   const edge = document.createElement('div');
   edge.className = 'pane-edge';
-  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, blocked: null, history: [], index: -1 };
+  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, zoom: 1, blocked: null, history: [], index: -1 };
   for (const button of header.querySelectorAll('[data-run]')) {
     button.onclick = () => commands[button.dataset.run](pane);
   }
@@ -198,6 +200,11 @@ function addPane(url = homepage(), muted = mode === 'work', activate = true) {
   navigate(pane, url);
   document.body.append(header, frame, edge);
   return pane;
+}
+
+function reopen({ url, muted, zoom }) {
+  const pane = addPane(url, Boolean(muted), false);
+  if (pane) pane.zoom = readZoom(zoom);
 }
 
 function setLayout(value) {
@@ -355,7 +362,7 @@ function openPanes(set) {
   panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
-  for (const p of set.panes) addPane(p.url, Boolean(p.muted), false);
+  set.panes.forEach(reopen);
   if (panes.length) select(panes[set.large] ?? panes[0]);
   else render();
 }
@@ -457,6 +464,86 @@ function turnPanel(step) {
 }
 const drawPanel = wirePanel(turnPanel);
 
+const toolsArea = () => {
+  const y = barHides() ? 0 : TOPBAR_HEIGHT;
+  return { x: 0, y, width: innerWidth, height: innerHeight - y };
+};
+const toolsSize = () => ({ width: workTools.panel.offsetWidth, height: workTools.panel.offsetHeight });
+const workTools = wireTools({
+  sync() {
+    syncScroll = !syncScroll;
+    render();
+  },
+  zoom(step) {
+    active.zoom = stepZoom(active.zoom, step);
+    render();
+  },
+  small(on) {
+    const at = floatAt(tools, toolsSize(), toolsArea());
+    tools = { ...tools, small: on };
+    placeTools();
+    tools = { ...tools, ...placeOf(at, toolsSize(), toolsArea()) }; // so the same button is still under the mouse
+    placeTools();
+    saveShared();
+  },
+  move(x, y) {
+    tools = { ...tools, ...placeOf({ x, y }, toolsSize(), toolsArea()) };
+    saveShared();
+    placeTools();
+  },
+  resized: placeTools,
+  capture,
+  deliver,
+});
+function placeTools() {
+  const state = {
+    shown: mode === 'work' && panes.length > 0,
+    small: tools.small,
+    sync: syncScroll,
+    zoom: active?.zoom ?? 1,
+    number: panes.indexOf(active) + 1,
+  };
+  workTools.draw(state); // first, because its size decides its place
+  const at = floatAt(tools, toolsSize(), toolsArea());
+  workTools.draw({ ...state, at });
+  Object.assign(workTools.panel.style, { left: `${at.x}px`, top: `${at.y}px` });
+}
+
+/** A picture of this tab, and the part of it with the active pane or all panes. */
+async function capture(which) {
+  // First, because the browser only shows its question in direct response to a click.
+  if (!await chrome.permissions.request({ origins: ['<all_urls>'] })) {
+    throw new Error('Your browser did not give Eyeful that permission.');
+  }
+  flashUntil = 0;
+  hideTopbar();
+  document.body.classList.add('capturing');
+  try {
+    await new Promise((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 100)); }); // until that is on the screen
+    const boxes = (which === 'all' ? panes.filter(isShown) : [active])
+      .flatMap(({ frame, header }) => (which === 'all' && !watching ? [frame, header] : [frame]))
+      .map((el) => el.getBoundingClientRect());
+    const [x, y] = [Math.min(...boxes.map((box) => box.left)), Math.min(...boxes.map((box) => box.top))];
+    const crop = { x, y, width: Math.max(...boxes.map((box) => box.right)) - x, height: Math.max(...boxes.map((box) => box.bottom)) - y };
+    const picture = await fetch(await chrome.tabs.captureVisibleTab({ format: 'png' }));
+    return { images: [{ x: 0, y: 0, width: innerWidth, height: innerHeight, data: await picture.blob() }], crop };
+  } finally {
+    document.body.classList.remove('capturing');
+  }
+}
+
+async function deliver(action, blob, name) {
+  if (action === 'copy') {
+    window.focus(); // a page in a pane may have it, and then copying is refused
+    return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 /** Buttons lose their text if the user prefers that, or if it does not fit. */
 function drawLabels() {
   document.body.classList.toggle('icons-only', settings.iconsOnly);
@@ -507,9 +594,13 @@ function render() {
     pane.header.classList.toggle('first', y === 0 && !watching); // moves down while the top bar shows
     Object.assign(pane.edge.style, px({ left: x, top: y, width }));
     pane.edge.hidden = !watching || y <= 0; // the top bar's own edge covers the first row
-    Object.assign(pane.frame.style, px({ left: x, top: y + headerHeight, width, height: Math.max(0, height - headerHeight) }));
+    // A smaller page gets a larger frame, which is then shrunk to fit. Only the Work mode has the buttons for it.
+    const zoom = mode === 'work' ? pane.zoom : 1;
+    const box = { left: x, top: y + headerHeight, width: width / zoom, height: Math.max(0, height - headerHeight) / zoom };
+    Object.assign(pane.frame.style, px(box), { transform: zoom === 1 ? '' : `scale(${zoom})` });
   });
   drawChips();
+  placeTools();
 
   for (const button of document.querySelectorAll('[data-layout]')) {
     const on = !onlyActive && button.dataset.layout === layout;
@@ -607,13 +698,12 @@ function drawChips() {
   byId('panel').dataset.side = side;
   byId('panel').querySelector('.label').textContent = `Panel: ${side}`;
   byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
-  byId('syncScroll').hidden = mode !== 'work';
   byId('pauseHidden').hidden = !(onlyActive || panel) || mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
   }
-  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden], ['syncScroll', syncScroll]]) {
+  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden]]) {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
   }
@@ -779,10 +869,6 @@ byId('panel').onclick = () => {
   panelStart = 0;
   render();
 };
-byId('syncScroll').onclick = () => {
-  syncScroll = !syncScroll;
-  render();
-};
 byId('pauseHidden').onclick = () => {
   pauseHidden = !pauseHidden;
   render();
@@ -877,9 +963,10 @@ await checkAllowed();
 await allowFraming(tabId);
 
 const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
-const stored = await chrome.storage.local.get(['settings', 'groups', ...OLD_KEYS, keyOf(sessionId)]);
+const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', ...OLD_KEYS, keyOf(sessionId)]);
 settings = { ...settings, ...stored.settings };
 groups = readGroups(stored.groups);
+tools = readTools(stored.tools);
 let saved = stored[keyOf(sessionId)];
 if (!saved && stored.panes) {
   saved = stored;
@@ -904,7 +991,7 @@ syncScroll = saved?.syncScroll ?? false;
 group = saved?.group ?? null;
 const start = (saved?.panes ?? []).filter((p) => isWebUrl(p.url));
 if (!start.length && !pending) start.push({ url: homepage(), muted: false });
-for (const p of start) addPane(p.url, Boolean(p.muted), false);
+start.forEach(reopen);
 large = panes[saved?.large] ?? panes[0] ?? null;
 function addPage({ url, watch }, muted) {
   const pane = isWebUrl(url) ? addPane(url, muted, false) : null;

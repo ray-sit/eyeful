@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('browser', {
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
   groups: (action, name, value) => ipcRenderer.invoke('groups', action, name, value),
+  capture: (which) => ipcRenderer.invoke('capture', which),
+  deliver: (action, bytes, name) => ipcRenderer.invoke('deliver', action, bytes, name),
   onState: (callback) => ipcRenderer.on('state', (_e, state) => callback(state)),
   onFocusAddress: (callback) => ipcRenderer.on('focus-address', (_e, id) => callback(id)),
 });

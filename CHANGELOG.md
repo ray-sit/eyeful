@@ -6,7 +6,8 @@
 - A setting hides the top bar until the mouse is at the top edge, in a normal window too.
 - Focus view: the other panes can be on the right, bottom, left or top, and are shown in pages when there are too many to fit.
   A setting chooses how many each page has.
-- Work mode: **Sync scrolling** moves every pane to the same place in its page as you scroll one of them.
+- Work mode: a floating panel with tools. **Sync scrolling** moves every pane to the same place in its page as you scroll one
+  of them, **Screenshot** copies or saves one pane or all of them, and **Zoom** changes the size of the page in one pane.
 - Extension: an optional setting, **Help sites see that I am signed in**, for sites that look signed out in a pane.
 - Extension: open several Eyeful tabs, each with its own panes, layout and mode. The browser restores them after a restart.
 - Work mode: drag the bars between panes to resize them, new panes start muted, and hidden pages keep running. Switch between

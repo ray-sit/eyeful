@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PANEL_SIDES, arrange, moveDivider, readSizes } from '../src/layout.js';
+import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } from '../src/layout.js';
 
 const area = { x: 0, y: 40, width: 1921, height: 1041 };
 const computeLayout = (...args) => arrange(...args).cells;
@@ -128,4 +128,27 @@ test('a window without any room still gives every pane a page', () => {
   const { cells, panel } = arrange('focus', 5, { x: 0, y: 0, width: 0, height: 0 }, { headerHeight: 34, pager: 28 });
   expect(cells).toHaveLength(5);
   expect(panel?.per ?? 1).toBeGreaterThan(0);
+});
+
+test('the floating tools stay inside the window and keep their place when it changes size', () => {
+  const size = { width: 200, height: 40 };
+  const start = floatAt(readTools(), size, area);
+  expect(start.x + size.width / 2).toBeCloseTo(area.x + area.width / 2, -1);
+  expect(start.y + size.height).toBe(area.y + area.height - 10);
+  expect(floatAt(placeOf({ x: 300, y: 200 }, size, area), size, area)).toEqual({ x: 300, y: 200 });
+  const corner = placeOf({ x: 1e5, y: -1e5 }, size, area);
+  expect(corner).toEqual({ x: 1, y: 0 });
+  const small = { x: 0, y: 0, width: 400, height: 300 };
+  expect(floatAt(corner, size, small)).toEqual({ x: 190, y: 10 });
+  expect(readTools({ x: 'a', y: 7, small: 1 })).toEqual({ x: 0.5, y: 1, small: false });
+});
+
+test('zoom goes up and down in steps, and stops at the ends', () => {
+  expect(stepZoom(1, 1)).toBe(1.1);
+  expect(stepZoom(1, -1)).toBe(0.9);
+  expect(stepZoom(2, 1)).toBe(2);
+  expect(stepZoom(0.5, -1)).toBe(0.5);
+  expect(stepZoom(1.75, 0)).toBe(1);
+  expect(readZoom(3)).toBe(1);
+  expect(readZoom(0.75)).toBe(0.75);
 });
