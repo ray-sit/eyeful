@@ -43,6 +43,7 @@ let largeId = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
+let syncScroll = false; // only in the Work mode
 let settings = DEFAULT_SETTINGS;
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
@@ -67,6 +68,7 @@ function loadState() {
       sizes: readSizes(saved.sizes),
       large: Number.isInteger(saved.large) ? saved.large : 0,
       pauseHidden: saved.pauseHidden !== false,
+      syncScroll: saved.syncScroll === true,
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
         workHomepage: isWebUrl(saved.settings?.workHomepage) ? saved.settings.workHomepage : DEFAULT_SETTINGS.workHomepage,
@@ -81,7 +83,8 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, groups: [], panes: [],
+      mode: 'media', layout: 'auto', sizes: {}, large: 0, pauseHidden: true, syncScroll: false,
+      settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
 }
@@ -97,7 +100,7 @@ const snapshot = () => ({
 
 function saveNow() {
   clearTimeout(saveTimer);
-  const data = { settings, pauseHidden, groups, ...snapshot() };
+  const data = { settings, pauseHidden, syncScroll, groups, ...snapshot() };
   try {
     // Replaced in one step, so a crash cannot leave half a file and lose the groups.
     fs.writeFileSync(`${statePath()}.new`, JSON.stringify(data, null, 2));
@@ -141,10 +144,15 @@ function relayout() {
   publish();
 }
 
+const isSyncing = () => syncScroll && mode === 'work';
+
 /** Sends the current state to both UI layers and schedules a save. */
 function publish() {
   if (!win) return;
-  for (const p of panes) p.view.webContents.setAudioMuted(isMuted(p));
+  for (const p of panes) {
+    p.view.webContents.setAudioMuted(isMuted(p));
+    p.view.webContents.send('sync-scrolling', isSyncing());
+  }
   const state = {
     mode,
     layout,
@@ -155,6 +163,7 @@ function publish() {
     onlyActive,
     soundId: soundId(),
     pauseHidden,
+    syncScroll,
     iconsOnly: settings.iconsOnly,
     offerUndo: beforeGroup !== null && Date.now() < undoUntil,
     full: panes.length >= MAX_PANES,
@@ -265,6 +274,7 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true } 
   const view = new WebContentsView({
     webPreferences: {
       partition: PARTITION,
+      preload: path.join(__dirname, 'pane-preload.js'),
       // Otherwise every page that finishes loading makes its pane the active one.
       focusOnNavigation: false,
       // A video's own fullscreen button fills its pane instead of the whole monitor.
@@ -292,6 +302,7 @@ function addPane(url = homepage(), { muted = mode === 'work', activate = true } 
     onUrl();
   });
   wc.on('did-navigate-in-page', onUrl);
+  wc.on('dom-ready', () => wc.send('sync-scrolling', isSyncing()));
   wc.on('dom-ready', () => { if (watching) updateScrollbars(pane); });
   wc.on('page-title-updated', (_e, title) => {
     pane.title = title;
@@ -352,6 +363,13 @@ function discard(pane) {
   panes.splice(panes.indexOf(pane), 1);
   win.contentView.removeChildView(pane.view);
   pane.view.webContents.close();
+}
+
+/** The user scrolled a pane, so move the others to the same place. */
+function scrolled(event, position) {
+  const pane = panes.find((p) => p.view.webContents === event.sender);
+  if (!pane?.shown || !isSyncing() || !(position >= 0 && position <= 1)) return;
+  for (const p of panes) if (p !== pane && p.shown) p.view.webContents.send('scroll-to', position);
 }
 
 function closePane(pane) {
@@ -599,6 +617,10 @@ const commands = {
   onlyActive: () => setOnlyActive(!onlyActive),
   single: () => setOnlyActive(true),
   pauseHidden: () => setPauseHidden(!pauseHidden),
+  syncScroll: () => {
+    syncScroll = !syncScroll;
+    publish();
+  },
   layout: (_pane, value) => {
     if (LAYOUTS.includes(value)) setLayout(value);
   },
@@ -715,6 +737,7 @@ function createWindow() {
   layout = saved.layout;
   sizes = saved.sizes;
   pauseHidden = saved.pauseHidden;
+  syncScroll = saved.syncScroll;
   settings = saved.settings;
   groups = saved.groups;
   win = new BaseWindow({ width: 1280, height: 800, title: 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
@@ -757,10 +780,14 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     configureSession();
-    ipcMain.on('command', (_e, name, id, value) => win && run(name, id, value));
-    ipcMain.handle('get-settings', () => settings);
-    ipcMain.handle('save-settings', (_e, values) => saveSettings(values));
-    ipcMain.handle('groups', (_e, action, name, value) => runGroups(action, name, value));
+    ipcMain.on('scrolled', scrolled);
+    // Everything else may only come from Eyeful's own windows, never from a website.
+    const isOurs = (e) => e.senderFrame?.url.startsWith('file:');
+    const handle = (channel, action) => ipcMain.handle(channel, (e, ...args) => (isOurs(e) ? action(...args) : null));
+    ipcMain.on('command', (e, name, id, value) => win && isOurs(e) && run(name, id, value));
+    handle('get-settings', () => settings);
+    handle('save-settings', saveSettings);
+    handle('groups', runGroups);
     createWindow();
   });
 }

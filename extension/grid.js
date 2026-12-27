@@ -30,6 +30,7 @@ let large = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
+let syncScroll = false; // only in the Work mode
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
@@ -129,7 +130,7 @@ const snapshot = () => ({
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
 
-const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), pauseHidden, group, used } });
+const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), pauseHidden, syncScroll, group, used } });
 /** The settings and groups belong to all Eyeful tabs. */
 const saveShared = () => chrome.storage.local.set({ settings, groups });
 
@@ -556,12 +557,13 @@ function drawChips() {
   });
   for (const id of ['previous', 'next']) byId(id).disabled = panes.length < 2;
   byId('single').disabled = panes.length === 0;
+  byId('syncScroll').hidden = mode !== 'work';
   byId('pauseHidden').hidden = !onlyActive || mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
   }
-  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden]]) {
+  for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden], ['syncScroll', syncScroll]]) {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
   }
@@ -569,11 +571,13 @@ function drawChips() {
 
 // ---------- talking to the pages ----------
 
+const isSyncing = () => syncScroll && mode === 'work';
+
 /** Sends a pane's settings to a frame and everything nested in it. */
 function tell(target, pane) {
   if (!target) return;
   const paused = pauseHidden && mode === 'media' && !isShown(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching }, '*');
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, syncScroll: isSyncing() }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -604,6 +608,12 @@ window.addEventListener('message', (e) => {
     if (e.source !== pane.frame.contentWindow || pane.title === String(e.data.title)) return;
     pane.title = String(e.data.title);
     return render();
+  }
+  if (type === 'scrolled') {
+    const scrollTo = Number(e.data.position);
+    if (!isSyncing() || !isShown(pane) || !(scrollTo >= 0 && scrollTo <= 1)) return;
+    for (const p of panes) if (p !== pane && isShown(p)) p.frame.contentWindow.postMessage({ eyeful: true, scrollTo }, '*');
+    return;
   }
   if (type === 'cookie') {
     // Only for the site in the pane itself, and only for that site's own cookies.
@@ -706,6 +716,10 @@ byId('add').onclick = () => addPane();
 byId('previous').onclick = () => selectNext(-1);
 byId('next').onclick = () => selectNext(1);
 byId('single').onclick = () => setOnlyActive(true);
+byId('syncScroll').onclick = () => {
+  syncScroll = !syncScroll;
+  render();
+};
 byId('pauseHidden').onclick = () => {
   pauseHidden = !pauseHidden;
   render();
@@ -788,6 +802,7 @@ if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;
 if (saved?.mode === 'work') mode = 'work';
 sizes = readSizes(saved?.sizes);
 pauseHidden = saved?.pauseHidden ?? true;
+syncScroll = saved?.syncScroll ?? false;
 group = saved?.group ?? null;
 const start = (saved?.panes ?? []).filter((p) => isWebUrl(p.url));
 if (!start.length && !pending) start.push({ url: homepage(), muted: false });

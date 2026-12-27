@@ -1,7 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const layoutButtons = document.querySelectorAll('[data-layout]');
 
-for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help', 'groups', 'undoGroup']) byId(id).onclick = () => browser.run(id);
+for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help', 'groups', 'undoGroup', 'syncScroll']) byId(id).onclick = () => browser.run(id);
 for (const button of layoutButtons) {
   button.onclick = () => browser.run('layout', null, button.dataset.layout);
 }
@@ -64,10 +64,11 @@ browser.onState((state) => {
   drawChips(state);
   for (const id of ['previous', 'next']) byId(id).disabled = state.panes.length < 2;
   byId('single').disabled = state.panes.length === 0;
-  for (const [id, on] of [['single', state.onlyActive], ['pauseHidden', state.pauseHidden]]) {
+  for (const [id, on] of [['single', state.onlyActive], ['pauseHidden', state.pauseHidden], ['syncScroll', state.syncScroll]]) {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
   }
+  byId('syncScroll').hidden = state.mode !== 'work';
   byId('pauseHidden').hidden = !state.onlyActive || state.mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === state.mode);

@@ -29,7 +29,7 @@ WHAT IT DOES
 • Focus view: one large pane with the rest beside it
 • Single view: one pane at a time, with quick switching
 • Keeps a video's own full screen button inside its pane, so it doesn't cover the others
-• Work mode: resize the panes and keep hidden pages running, for comparing pages or keeping an eye on several
+• Work mode: resize the panes, scroll them together and keep hidden pages running, for comparing pages or keeping an eye on several
 • Open several Eyeful tabs, each with its own panes
 • Saves sets of panes as groups, to open again in one click
 • Opens any link or page in a new pane: right-click it and choose "Open link in Eyeful" or "Open this page in Eyeful"
@@ -83,7 +83,7 @@ Most sites send X-Frame-Options or Content-Security-Policy headers that stop the
 scripting
 
 ```text
-Runs a script packaged with the extension in the frames of Eyeful's own tab. It mutes and pauses that pane's media, keeps a video's full screen inside its pane, blocks pop-ups, passes on Eyeful's keyboard shortcuts, and reports the page's address and title to label the pane. No remote code is used.
+Runs a script packaged with the extension in the frames of Eyeful's own tab. It mutes and pauses that pane's media, keeps a video's full screen inside its pane, blocks pop-ups, passes on Eyeful's keyboard shortcuts, scrolls panes together if the user turns that on, and reports the page's address and title to label the pane. No remote code is used.
 ```
 
 storage

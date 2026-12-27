@@ -16,6 +16,11 @@ test('shared files match the desktop app', () => {
   }
 });
 
+test('panes scroll together in the same way in both', () => {
+  const body = (path) => readFileSync(path, 'utf8').match(/^( *)function syncScrolling[\s\S]*?^\1\}$/m)[0].replace(/^ +/gm, '');
+  expect(body('extension/pane-shim.js')).toBe(body('src/pane-preload.js'));
+});
+
 test('the app and the extension have the same version', () => {
   const version = (path) => JSON.parse(readFileSync(path, 'utf8')).version;
   expect(version('extension/manifest.json')).toBe(version('package.json'));
