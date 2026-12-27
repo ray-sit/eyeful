@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
   iconsOnly: false,
   resizeInMedia: false,
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
+  hideTopbar: false, // until the mouse is at the top edge; full screen always does
 };
 const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
 const ICON = path.join(__dirname, 'icon.ico');
@@ -58,6 +59,7 @@ let undoUntil = 0; // when the Undo button goes away; the Groups window still of
 let dialog = null; // the settings, groups or help window
 let watching = false;
 let topbarRevealed = false;
+let wasAtEdge = false; // the mouse, when last checked
 let revealedId = null; // the pane whose address bar shows in full screen
 let editing = false; // the user is typing in an address bar
 let revealTimer = null;
@@ -88,6 +90,7 @@ function loadState() {
         iconsOnly: saved.settings?.iconsOnly === true,
         resizeInMedia: saved.settings?.resizeInMedia === true,
         perPage: readPerPage(saved.settings?.perPage),
+        hideTopbar: saved.settings?.hideTopbar === true,
       },
       groups: readGroups(saved.groups),
       panes: (Array.isArray(saved.panes) ? saved.panes : [])
@@ -126,12 +129,16 @@ function saveNow() {
 
 // ---------- layout and UI state ----------
 
+/** Whether the top bar only shows with the mouse at the top edge. Without panes there is nothing else to use. */
+const barHides = () => watching || (settings.hideTopbar && panes.length > 0);
+
 const canResize = () => mode === 'work' || settings.resizeInMedia;
 
 function relayout() {
   if (!win) return;
   const [width, height] = win.getContentSize();
-  const top = watching ? 0 : TOPBAR_HEIGHT;
+  updatePolling();
+  const top = barHides() ? 0 : TOPBAR_HEIGHT;
   const headerHeight = watching ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
   const inView = panes.filter(isInView);
@@ -156,11 +163,12 @@ function relayout() {
 
   framesView.setBounds({ x: 0, y: 0, width, height });
   topbarView.setBounds({ x: 0, y: 0, width, height: TOPBAR_HEIGHT });
-  topbarView.setVisible(!watching || topbarRevealed);
+  topbarView.setVisible(!barHides() || topbarRevealed);
   shown.forEach((pane, i) => {
     pane.cell = cells[i];
     const revealed = watching && pane.id === revealedId;
-    pane.headerY = cells[i].y + (revealed && cells[i].y === 0 ? TOPBAR_HEIGHT : 0); // below the top bar, which shows too
+    const lowered = cells[i].y === 0 && (watching ? revealed : barHides() && topbarRevealed);
+    pane.headerY = cells[i].y + (lowered ? TOPBAR_HEIGHT : 0); // below the top bar, which shows too
     const y = pane.headerY + (revealed ? HEADER_HEIGHT : headerHeight);
     const bounds = { ...cells[i], y, height: Math.max(0, cells[i].y + cells[i].height - y) };
     if (watching && pagerRevealed && panel && i > 0) { // make room for the page buttons
@@ -517,6 +525,7 @@ function runGroups(action, name, value) {
     if (group) {
       beforeGroup = panes.length ? snapshot() : null;
       undoUntil = Date.now() + 15000;
+      if (barHides()) flashUntil = Date.now() + 4000; // the Undo button is in the top bar
       setTimeout(publish, 15100);
       openPanes(group);
     } else {
@@ -589,9 +598,13 @@ function setWatching(on) {
     if (pane.shown || !on) fillPane(pane, on);
     updateScrollbars(pane);
   }
+}
 
+/** Panes swallow mouse events, so follow the cursor while the top bar is hidden. */
+function updatePolling() {
+  if (barHides() === Boolean(revealTimer)) return;
   clearInterval(revealTimer);
-  if (on) revealTimer = setInterval(updateReveal, 100);
+  revealTimer = barHides() ? setInterval(updateReveal, 100) : null;
 }
 
 /** The pane whose address bar should show with the mouse here, in full screen. */
@@ -613,21 +626,25 @@ function isAtPager(x, y) {
   return panel.axis === 'y' ? y >= panel.y + panel.height - 3 : x >= panel.x + panel.width - 3;
 }
 
-/** Panes swallow mouse events, so poll the cursor to show the controls at the top edge. */
+/** Shows the controls that are waiting for the cursor. */
 function updateReveal() {
   const { x, y } = screen.getCursorScreenPoint();
   const b = win.getContentBounds();
   const inside = x >= b.x && x < b.x + b.width && y >= b.y;
   const hovering = inside && win.isFocused();
-  const lowered = findPane(revealedId)?.cell.y === 0 ? HEADER_HEIGHT : 0; // that pane's address bar is below the top bar
-  const limit = topbarRevealed ? TOPBAR_HEIGHT + lowered + 10 : 2;
-  const reveal = (hovering && y < b.y + limit) || Date.now() < flashUntil;
-  const pane = editing ? revealedId : hovering ? headerAt(x - b.x, y - b.y) : null;
+  const lowered = !watching || findPane(revealedId)?.cell.y === 0 ? HEADER_HEIGHT : 0; // address bars below the top bar
+  const limit = topbarRevealed ? TOPBAR_HEIGHT + lowered + 10 : watching ? 2 : 6;
+  const atEdge = hovering && y < b.y + limit;
+  // In a window the mouse often only passes the edge on its way from the title bar.
+  const reveal = (atEdge && (watching || topbarRevealed || wasAtEdge)) || Date.now() < flashUntil;
+  wasAtEdge = atEdge;
+  const pane = !watching ? null : editing ? revealedId : hovering ? headerAt(x - b.x, y - b.y) : null;
   if (reveal !== topbarRevealed) {
     topbarRevealed = reveal;
     topbarView.setVisible(reveal);
+    if (!watching) relayout();
   }
-  const pager = hovering && !pane && isAtPager(x - b.x, y - b.y);
+  const pager = watching && hovering && !pane && isAtPager(x - b.x, y - b.y);
   if (pane !== revealedId || pager !== pagerRevealed) {
     revealedId = pane;
     pagerRevealed = pager;
@@ -660,9 +677,11 @@ function openDialog(name, title, height) {
 }
 
 /** Returns the field to correct and a message for the user if the settings cannot be used. */
-function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, ...pages }) {
+function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, hideTopbar, ...pages }) {
   const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
   if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
+  // Show where the bar went.
+  if (hideTopbar && !settings.hideTopbar) flashUntil = Date.now() + 2000;
   settings = {
     homepage: media,
     workHomepage: work,
@@ -670,7 +689,9 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, ...pages }) 
     iconsOnly: iconsOnly === true,
     resizeInMedia: resizeInMedia === true,
     perPage: readPerPage(perPage),
+    hideTopbar: hideTopbar === true,
   };
+  if (barHides()) updateReveal();
   relayout();
   saveNow();
   return null;
@@ -681,7 +702,7 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, ...pages }) 
 const commands = {
   add: () => addPane(),
   watch: () => setWatching(!watching),
-  settings: () => openDialog('settings', 'Settings', 560),
+  settings: () => openDialog('settings', 'Settings', 605),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
   help: () => openDialog('help', 'Keyboard shortcuts', 640),
@@ -852,6 +873,7 @@ function createWindow() {
   const start = reopen ? saved.panes : [{ url: homepage() }];
   start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
   largeId = (panes[saved.large] ?? panes[0]).id;
+  if (barHides()) flashUntil = Date.now() + 3000; // show where the controls are, then hide them
   relayout();
 }
 

@@ -47,6 +47,7 @@ let settings = {
   iconsOnly: false,
   resizeInMedia: false,
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
+  hideTopbar: false, // until the mouse is at the top edge; full screen always does
 };
 let sessionId = sessionOf(location.href);
 let used = Date.now(); // when this tab was last in front, to know which one to go back to
@@ -367,6 +368,7 @@ function runGroups(action, name, value) {
     if (found) {
       beforeGroup = panes.length ? { ...snapshot(), name: group } : null;
       undoUntil = Date.now() + 15000;
+      if (barHides()) flashTopbar(4000); // the Undo button is in it
       setTimeout(render, 15100);
       openPanes(found);
     } else {
@@ -435,6 +437,9 @@ async function setWatching(on) {
   if (on !== (state === 'fullscreen')) await chrome.windows.update(id, { state: on ? 'fullscreen' : windowState });
 }
 
+/** Whether the top bar only shows with the mouse at the top edge. Without panes there is nothing else to use. */
+const barHides = () => watching || (settings.hideTopbar && panes.length > 0);
+
 const canResize = () => mode === 'work' || settings.resizeInMedia;
 
 /** Moves a divider, or without a position puts its panes back to their usual size. */
@@ -463,7 +468,8 @@ function render() {
   updateWatching();
   document.body.classList.toggle('watching', watching);
   document.documentElement.classList.toggle('work', mode === 'work');
-  const top = watching ? 0 : TOPBAR_HEIGHT;
+  document.body.classList.toggle('bar-hides', barHides());
+  const top = barHides() ? 0 : TOPBAR_HEIGHT;
   const headerHeight = watching ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
   const inView = panes.filter(isInView);
@@ -498,6 +504,7 @@ function render() {
     const px = (box) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, `${v}px`]));
     // In full screen the header lies over the page, and below the top bar where both appear.
     Object.assign(pane.header.style, px({ left: x, top: watching && y === 0 ? TOPBAR_HEIGHT : y, width }));
+    pane.header.classList.toggle('first', y === 0 && !watching); // moves down while the top bar shows
     Object.assign(pane.edge.style, px({ left: x, top: y, width }));
     pane.edge.hidden = !watching || y <= 0; // the top bar's own edge covers the first row
     Object.assign(pane.frame.style, px({ left: x, top: y + headerHeight, width, height: Math.max(0, height - headerHeight) }));
@@ -620,7 +627,7 @@ const isSyncing = () => syncScroll && mode === 'work';
 function tell(target, pane) {
   if (!target) return;
   const paused = pauseHidden && mode === 'media' && !isShown(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, syncScroll: isSyncing() }, '*');
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides(), syncScroll: isSyncing() }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -701,6 +708,7 @@ byId('openSettings').onclick = async () => {
   settingsForm.iconsOnly.checked = settings.iconsOnly;
   settingsForm.resizeInMedia.checked = settings.resizeInMedia;
   settingsForm.perPage.value = settings.perPage;
+  settingsForm.hideTopbar.checked = settings.hideTopbar;
   byId('error').textContent = '';
   byId('settingsDialog').showModal();
 };
@@ -724,6 +732,7 @@ settingsForm.onsubmit = async (e) => {
     return;
   }
   if (unwanted.length) await chrome.permissions.remove({ permissions: unwanted });
+  const wasHiding = settings.hideTopbar;
   settings = {
     homepage: media,
     workHomepage: work,
@@ -731,7 +740,9 @@ settingsForm.onsubmit = async (e) => {
     iconsOnly: settingsForm.iconsOnly.checked,
     resizeInMedia: settingsForm.resizeInMedia.checked,
     perPage: Number(settingsForm.perPage.value),
+    hideTopbar: settingsForm.hideTopbar.checked,
   };
+  if (settings.hideTopbar && !wasHiding) flashTopbar(2000); // show where the bar went
   saveShared();
   render();
   byId('settingsDialog').close();
@@ -812,7 +823,14 @@ fullscreen.addEventListener('change', () => {
 });
 // Panes swallow the mouse, so a thin strip along the top edge brings the controls back, and one
 // along the top of each pane its address bar.
-document.querySelector('.hot-edge').onmousemove = (e) => {
+const hotEdge = document.querySelector('.hot-edge');
+let edgeTimer = null;
+hotEdge.onmousemove = (e) => {
+  if (!watching) {
+    // In a window the mouse often only passes the edge on its way from the browser's own bars.
+    edgeTimer ??= setTimeout(() => topbar.classList.add('revealed'), 150);
+    return;
+  }
   topbar.classList.add('revealed');
   const below = panes.find(({ frame }) => {
     const box = frame.getBoundingClientRect();
@@ -825,7 +843,13 @@ const pager = document.querySelector('.pager');
 pager.onmousemove = () => pager.classList.add('revealed');
 pager.onmouseleave = () => pager.classList.remove('revealed');
 let flashUntil = 0;
+const cancelEdge = () => {
+  clearTimeout(edgeTimer);
+  edgeTimer = null;
+};
+hotEdge.onmouseleave = (e) => { if (!topbar.contains(e.relatedTarget)) cancelEdge(); };
 const hideTopbar = () => {
+  cancelEdge();
   if (Date.now() >= flashUntil) topbar.classList.remove('revealed');
   revealHeader(null);
   pager.classList.remove('revealed');
@@ -835,13 +859,13 @@ function revealHeader(pane) {
 }
 /** The bars stay while the mouse goes from one to the other. */
 function leaveBars(e) {
-  if (!e.relatedTarget?.closest?.('.topbar, .header.revealed')) hideTopbar();
+  if (!e.relatedTarget?.closest?.('.topbar, .header.revealed, .header.first')) hideTopbar();
 }
 /** In watch mode, shows the controls briefly so it is clear which pane is active. */
 function flashTopbar(time = 1500) {
   flashUntil = Date.now() + time;
   topbar.classList.add('revealed');
-  setTimeout(() => document.querySelector('.topbar:hover, .header.revealed:hover') || hideTopbar(), time + 50);
+  setTimeout(() => document.querySelector('.topbar:hover, .header.revealed:hover, .header.first:hover') || hideTopbar(), time + 50);
 }
 topbar.onmouseleave = leaveBars;
 
@@ -889,6 +913,7 @@ function addPage({ url, watch }, muted) {
 }
 if (pending) addPage(pending, !pending.watch && start.length > 0);
 render();
+if (barHides()) flashTopbar(3000); // show where the controls are, then hide them
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message.type === 'add' && message.tabId === tabId) reply(addPage(message, !message.watch));

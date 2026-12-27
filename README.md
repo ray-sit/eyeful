@@ -115,8 +115,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
   In Media mode, **Pause hidden** also applies to the panes on other pages.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
-- The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons, and
-  whether you can resize panes in Media mode.
+- The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons or
+  hides until the mouse is at the top edge, and whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 

@@ -234,6 +234,7 @@ function paneShim(signInHosts) {
   let fillTimer = null;
   let watching = false; // this pane has been asked to fill
   let gridWatching = false; // true in nested frames too
+  let barHides = false; // the grid wants to know when the mouse is over a page, to hide its bars
 
   function setWatching(on) {
     if (!isPane || watching === on) return;
@@ -357,6 +358,7 @@ function paneShim(signInHosts) {
     e.stopImmediatePropagation();
     if (e.data.scrollTo !== undefined) return void scrolling?.to(e.data.scrollTo);
     scrolling?.set(e.data.syncScroll);
+    barHides = e.data.barHides;
     paneMuted = e.data.muted;
     applyMute();
     setPaused(e.data.paused);
@@ -393,7 +395,7 @@ function paneShim(signInHosts) {
   // The grid cannot see the mouse over a pane, and needs to know when to hide its top bar.
   let lastPointer = 0;
   window.addEventListener('mousemove', () => {
-    if (!gridWatching || Date.now() - lastPointer < 200) return;
+    if (!barHides || Date.now() - lastPointer < 200) return;
     lastPointer = Date.now();
     send({ type: 'pointer' });
   }, { capture: true, passive: true });
