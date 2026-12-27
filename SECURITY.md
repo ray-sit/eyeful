@@ -35,6 +35,12 @@ These are how Eyeful works, so they don't need a report:
 
 - The extension removes `X-Frame-Options` and `Content-Security-Policy` from pages inside its own tab. Without that, most
   sites refuse to load there. Use a normal tab for banking and similar.
+- The extension's helper script runs inside the pages in its panes, so a page, or something embedded in it, can imitate
+  Eyeful's shortcuts and messages. It can, for example, mute or close a pane, or open another website in one. It cannot read
+  other panes, your settings or your browsing history this way.
+- The optional setting **Help sites see that I am signed in** lets a page in a pane read its own site's cookies, as it could in
+  a normal tab. Cookies that a site hides from scripts stay hidden. A page that gets the cookies of a different site is a
+  vulnerability, so please report that.
 - The app is not code signed, so Windows may warn about it. Each release includes SHA-256 checksums.
 
 For a problem in Chromium or Electron themselves, please report it to [Chromium](https://www.chromium.org/Home/chromium-security/reporting-security-bugs/)

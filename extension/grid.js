@@ -109,25 +109,28 @@ const checkAllowed = async () => {
 chrome.permissions.onAdded.addListener(checkAllowed);
 chrome.permissions.onRemoved.addListener(checkAllowed);
 
-/** Shows the page in a pane, but nothing embedded in it, the login cookies it would see in its own tab. */
-async function giveCookies(frameId, cookies) {
+/**
+ * Shows the page in a pane, but nothing embedded in it, the login cookies it would see in its own tab. It names the
+ * document and not the frame: by the time the cookies are read, the frame can show another site.
+ */
+async function giveCookies(documentId, cookies) {
   await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [frameId] }, world: 'MAIN', injectImmediately: true, func: cookieShim, args: [await cookies],
-  }).catch(() => {}); // the frame can be gone already
+    target: { tabId, documentIds: [documentId] }, world: 'MAIN', injectImmediately: true, func: cookieShim, args: [await cookies],
+  }).catch(() => {}); // the page can be gone already
 }
 
 function shareCookies() {
-  const early = new Map(); // frame id -> { host, cookies }, read before the page starts so its first script can see them
+  const early = new Map(); // frame id -> { origin, cookies }, read before the page starts so its first script can see them
   const isPane = (e) => e.tabId === tabId && e.parentFrameId === 0 && isWebUrl(e.url);
   chrome.webNavigation.onBeforeNavigate.addListener((e) => {
-    if (allowed.includes('cookies') && isPane(e)) early.set(e.frameId, { host: new URL(e.url).host, cookies: readableCookies(e.url) });
+    if (allowed.includes('cookies') && isPane(e)) early.set(e.frameId, { origin: new URL(e.url).origin, cookies: readableCookies(e.url) });
   });
   chrome.webNavigation.onCommitted.addListener(async (e) => {
     if (!allowed.includes('cookies') || !isPane(e)) return;
-    const { host, cookies } = early.get(e.frameId) ?? {};
+    const { origin, cookies } = early.get(e.frameId) ?? {};
     early.delete(e.frameId);
-    if (host === new URL(e.url).host) await giveCookies(e.frameId, cookies);
-    await giveCookies(e.frameId, readableCookies(e.url)); // the page's own reply may have changed them
+    if (origin === new URL(e.url).origin) await giveCookies(e.documentId, cookies);
+    await giveCookies(e.documentId, readableCookies(e.url)); // the page's own reply may have changed them
   });
 }
 
