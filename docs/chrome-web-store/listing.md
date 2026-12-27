@@ -13,30 +13,36 @@ short description come from `extension/manifest.json`.
 **Description**
 
 ```text
-Watch several streams, videos or web pages at the same time, side by side in one tab.
+Watch several streams, videos or web pages at once, side by side in a single tab.
 
-Eyeful splits a browser tab into panes and opens a different page in each one. Follow a few live streams, keep the match on beside a video, or watch several channels at once.
+Eyeful splits one browser tab into panes and opens a different page in each. Keep the match on beside a video, follow a few live streams together, or put two documents next to each other and scroll them as one.
 
-WHY USE EYEFUL?
+WHY YOU'LL LIKE IT
 • No more arranging windows: panes fit themselves to the screen, edge to edge
-• Full screen for everything at once: every bar disappears, so only your videos are left
-• No clashing sound: choose which panes you hear, or let the sound follow the one you are watching
-• No signing in again: it uses the logins you already have in your browser
-• Pick up where you left off: your panes reopen next time
+• Full screen for everything at once: the bars disappear and only your pages are left
+• No clashing sound: Eyeful plays one pane at a time, unless you choose to hear more
+• No signing in again on most sites: it uses the logins already in your browser
+• Your panes are still there next time
 
-WHAT IT DOES
-• Shows up to 16 pages at once, in a grid, columns or rows
-• Focus view: one large pane, with the rest on any side of it
-• Single view: one pane at a time, with quick switching
-• Keeps a video's own full screen button inside its pane, so it doesn't cover the others
-• Work mode: resize the panes, scroll them together and keep hidden pages running, for comparing pages or keeping an eye on several
+FOR WATCHING
+• Auto: up to 16 pages in a neat grid
+• Focus: one large pane, with the small ones on any side
+• Single: one pane at a time. Hold Alt to see the others, and flick through them like TV channels
+• A video's own full screen button fills its pane, so it doesn't cover the others
+
+FOR WORK
+• Scroll pages together to compare them
+• Resize the panes, or build your own grid by dragging them
+• Zoom each page separately, and take a screenshot of one pane or all of them
+
+HANDY EVERY DAY
+• Save a set of panes as a group, and open it again in one click
+• Right-click any link or page to open it in Eyeful
 • Open several Eyeful tabs, each with its own panes
-• Saves sets of panes as groups, to open again in one click
-• Opens any link or page in a new pane: right-click it and choose "Open link in Eyeful" or "Open this page in Eyeful"
-• Has keyboard shortcuts for all the main controls
+• Keyboard shortcuts for all the main controls: press F1 to see them
 
 PRIVACY
-Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Reading your browsing history for address suggestions, or cookies to help sites see that you are signed in, is off unless you turn it on, and stays in your browser.
+Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Three extras are off until you ask for them: address suggestions from your browsing history, using cookies to help sites see that you are signed in, and screenshots. What they use stays on your computer too.
 
 PLEASE NOTE
 Most sites refuse to load inside another page. To show them, Eyeful removes the two response headers that say so (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Those headers are among a site's defences, so use a normal tab for banking and other sensitive sites.
@@ -45,7 +51,7 @@ Some sites detect that they are inside another page and may not work.
 
 Eyeful is free for noncommercial use, and its source code is public: https://github.com/ray-sit/eyeful
 
-Eyeful is not affiliated with the sites you watch in it. The screenshots show Sintel and Big Buck Bunny, © Blender Foundation, CC BY 3.0.
+Eyeful is not affiliated with the sites you watch in it. The pictures show Big Buck Bunny, Sintel, Tears of Steel and Caminandes: Gran Dillama, © Blender Foundation, CC BY 3.0.
 ```
 
 | Field | Value |
@@ -53,8 +59,9 @@ Eyeful is not affiliated with the sites you watch in it. The screenshots show Si
 | Category | Entertainment, or the closest one offered |
 | Language | English |
 | Store icon | `extension/icons/128.png` |
-| Screenshots | `1-grid.png`, `2-focus.png`, `3-full-screen.png`, `4-shortcuts.png`, in this folder |
+| Screenshots | `1-grid.png`, `2-focus.png`, `3-full-screen.png`, `4-single.png`, `5-work-mode.png`, in this folder and in this order |
 | Small promo tile | `promo-440x280.png`, in this folder |
+| Marquee promo tile | `promo-1400x560.png`, in this folder |
 | Homepage URL | https://github.com/ray-sit/eyeful |
 | Support URL | https://github.com/ray-sit/eyeful/issues |
 
@@ -63,7 +70,7 @@ Eyeful is not affiliated with the sites you watch in it. The screenshots show Si
 **Single purpose**
 
 ```text
-Show several web pages side by side in one tab, so that the user can watch more than one stream or video at once.
+Show several web pages side by side in one tab, so that the user can watch or compare them at the same time.
 ```
 
 **Permission justifications**
