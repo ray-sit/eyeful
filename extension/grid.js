@@ -285,8 +285,18 @@ function select(pane) {
   pane.frame.focus();
 }
 
-function selectNext(step) {
-  if (panes.length) select(panes[(panes.indexOf(active) + step + panes.length) % panes.length]);
+function selectNext(step, from = active) {
+  if (panes.length) select(panes[(panes.indexOf(from) + step + panes.length) % panes.length]);
+}
+
+/**
+ * Alt and an arrow bring the next pane into view in the Single and Focus views. Left and Right only do so if the other
+ * panes are in a row; otherwise they go back and forward on the page.
+ */
+function stepOf(code) {
+  if (panes.length < 2 || !(onlyActive || layout === 'focus')) return 0;
+  const isRow = side === 'top' || side === 'bottom';
+  return { ArrowUp: -1, ArrowDown: 1, ...(isRow && { ArrowLeft: -1, ArrowRight: 1 }) }[code] ?? 0;
 }
 
 function block(pane, url) {
@@ -896,7 +906,7 @@ const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== fa
 function tell(target, pane) {
   if (!target) return;
   const paused = settings.pauseHidden && mode === 'media' && !isShown(pane) && !peeked.includes(pane) && isMuted(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane), altPeeks: canPeek() }, '*');
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane), altPeeks: canPeek(), altSteps: stepOf('ArrowDown') !== 0 }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -994,7 +1004,7 @@ function shortcut(code, shift) {
   if (code === 'F1') return byId('helpDialog').showModal();
   if (code === 'F5' || code === 'KeyR') return active && commands.reload(active);
   if (shift && code.startsWith('Arrow')) return moveToSide({ Left: 'left', Right: 'right', Up: 'top', Down: 'bottom' }[code.slice(5)]);
-  if (code === 'ArrowUp' || code === 'ArrowDown') return selectNext(code === 'ArrowUp' ? -1 : 1);
+  if (stepOf(code)) return selectNext(stepOf(code), onlyActive ? active : large);
   const onPage = { KeyM: 'mute', KeyW: 'close', ArrowLeft: 'back', ArrowRight: 'forward', Home: 'home' }[code];
   if (onPage) return active && commands[onPage](active);
   if (code === 'KeyN') return addNew();
@@ -1176,8 +1186,8 @@ layoutMenu.addEventListener('focusout', (e) => {
 window.addEventListener('resize', closeLayoutMenu);
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
   || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
-  // Without Shift only in the Single view: elsewhere Alt+Down opens a list on a page.
-  || (e.altKey && !e.ctrlKey && (e.shiftKey || canPeek()) && /^Arrow(Up|Down)$/.test(e.code))
+  // Without Shift only where it goes to another pane: elsewhere Alt+Down opens a list on a page.
+  || (e.altKey && !e.ctrlKey && (e.shiftKey || stepOf(e.code)) && /^Arrow(Up|Down)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 const altState = (e) => (e.key !== 'Alt' ? (e.altKey ? 'other' : 'up') : e.ctrlKey || e.shiftKey || e.metaKey ? null : 'down');

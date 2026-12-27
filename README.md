@@ -113,7 +113,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
 | Alt+1 to 9 | Go to that pane | ✓ | ✓ |
 | Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
-| Alt+Up, Alt+Down | Previous or next pane in the Single view | ✓ | ✓ |
+| Alt+Up, Alt+Down | Show the previous or next pane in Single, or make it the large one in Focus. If the small panes are at the top or bottom, Alt+Left and Alt+Right do this too | ✓ | ✓ |
 | Alt+Shift+Arrow | Swap this pane with the one beside it | ✓ | ✓ |
 | Alt+Page Up or Page Down | Turn the page of the Focus panel | ✓ | ✓ |
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |

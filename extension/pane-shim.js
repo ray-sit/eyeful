@@ -235,6 +235,7 @@ function paneShim(signInHosts) {
   let watching = false; // this pane has been asked to fill
   let gridWatching = false; // true in nested frames too
   let altPeeks = false; // holding Alt shows the other panes
+  let altSteps = false; // Alt+Up and Alt+Down go to another pane
   let barHides = false; // the grid wants to know when the mouse is over a page, to hide its bars
 
   function setWatching(on) {
@@ -361,6 +362,7 @@ function paneShim(signInHosts) {
     scrolling?.set(e.data.syncScroll);
     barHides = e.data.barHides;
     altPeeks = e.data.altPeeks;
+    altSteps = e.data.altSteps;
     paneMuted = e.data.muted;
     applyMute();
     setPaused(e.data.paused);
@@ -373,7 +375,7 @@ function paneShim(signInHosts) {
 
   const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
     || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
-    || (e.altKey && !e.ctrlKey && (e.shiftKey || altPeeks) && /^Arrow(Up|Down)$/.test(e.code))
+    || (e.altKey && !e.ctrlKey && (e.shiftKey || altSteps) && /^Arrow(Up|Down)$/.test(e.code))
     // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
     || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
   let altSince = 0; // Alt is down on its own

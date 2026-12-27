@@ -10,7 +10,8 @@
   are amber for the panes you can hear, in place of a speaker beside each number.
 - Single: hold Alt or rest the mouse at the left edge to see live pictures of the other panes, and click one to switch to it. The
   pane in view is marked in the same list. With more than four panes, it shows only their names.
-  Alt+Up and Alt+Down go through them.
+  Alt+Up and Alt+Down go through them, and in Focus make another pane the large one. With the small panes at the top or
+  bottom, Alt+Left and Alt+Right do so too.
 - When you switch panes in Single or in full screen, the pane's number and name show for a moment, like a channel on a TV.
 - Going from Focus to Single keeps the large pane in view, not the pane you last clicked or added.
 - In Focus and Single you can also turn on the sound of other panes, with their speaker or by right-clicking their number.

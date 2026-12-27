@@ -531,10 +531,20 @@ function select(pane) {
   pane.view.webContents.focus();
 }
 
-function selectNext(step) {
+function selectNext(step, from = activeId) {
   if (!panes.length) return;
-  const index = panes.findIndex((p) => p.id === activeId);
+  const index = panes.findIndex((p) => p.id === from);
   select(panes[(index + step + panes.length) % panes.length]);
+}
+
+/**
+ * Alt and an arrow bring the next pane into view in the Single and Focus views. Left and Right only do so if the other
+ * panes are in a row; otherwise they go back and forward on the page.
+ */
+function stepOf(arrow) {
+  if (panes.length < 2 || !(onlyActive || layout === 'focus')) return 0;
+  const isRow = side === 'top' || side === 'bottom';
+  return { top: -1, bottom: 1, ...(isRow && { left: -1, right: 1 }) }[arrow] ?? 0;
 }
 
 function setOnlyActive(on) {
@@ -1192,6 +1202,7 @@ const commands = {
   openGroup: (_pane, name) => runGroups('open', name),
   help: () => openDialog('help', 'Help', 670),
   next: () => selectNext(1),
+  step: (_pane, step) => selectNext(step, onlyActive ? activeId : largeId),
   previous: () => selectNext(-1),
   onlyActive: () => setOnlyActive(!onlyActive),
   single: () => setOnlyActive(true),
@@ -1349,8 +1360,7 @@ function shortcutFor(input, pane) {
   if (key === 'f5') return ['reload', activeId];
   const side = { arrowleft: 'left', arrowright: 'right', arrowup: 'top', arrowdown: 'bottom' }[key];
   if (side && input.alt && input.shift && !input.control) return ['moveToSide', null, side];
-  // Only in the Single view: elsewhere Alt+Down opens a list on a page.
-  if (input.alt && !input.control && canPeek() && ['arrowup', 'arrowdown'].includes(key)) return [key === 'arrowup' ? 'previous' : 'next'];
+  if (side && input.alt && !input.control && stepOf(side)) return ['step', null, stepOf(side)];
   if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
   if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];
   if (input.alt && !input.control && key === 'home') return ['home', activeId];
