@@ -13,9 +13,9 @@
     <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
     <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
     <button data-layout="rows" title="Rows: stacked"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg><span class="label">Rows</span></button>
-    <button data-layout="custom" title="Custom: your own arrangement. Drag the number of a pane onto another pane: to an edge to put it there, or to the middle to swap them."><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="9" height="8" rx="1"/><rect x="0" y="10" width="9" height="4" rx="1"/><rect x="11" y="0" width="5" height="4" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg><span class="label">Custom</span></button>
     <button data-layout="focus" title="Focus: one pane large, the others beside it"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg><span class="label">Focus</span></button>
     <button id="single" title="Single: one pane at a time, the others hidden (F9)"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg><span class="label">Single</span></button>
+    <button data-layout="custom" title="Custom: your own grid. Drag the number of a pane to an edge of another pane to put it there, or to the middle to swap them."><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="9" height="8" rx="1"/><rect x="0" y="10" width="9" height="4" rx="1"/><rect x="11" y="0" width="5" height="4" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg><span class="label">Custom</span></button>
   </div>
   <div class="group panes" role="group" aria-label="Panes">
     <button id="previous" class="icon" title="Previous pane (Alt+,)" aria-label="Previous pane">&#xE76B;</button>
@@ -65,7 +65,7 @@
   <li><b>Hear only one:</b> click the headphones at the top of its pane. An amber number in the top bar means that pane has sound.</li>
   <li><b>Hear more than one:</b> click the speaker of each pane you want to hear, or right-click its number in the top bar.</li>
   <li><b>Make one large:</b> choose Focus, then click the number of the pane you want large. Single shows just one.</li>
-  <li><b>Arrange them your way:</b> drag the number at the top left of a pane onto another pane. Drop it at an edge to put it there, or in the middle to swap the two. Then drag the bars between panes to resize them.</li>
+  <li><b>Arrange them your way:</b> drag the number at the top left of a pane onto another pane to swap them. For your own grid, choose <b>Custom</b> first: there you can also drop a pane at an edge of another one, and drag the bars between panes to resize them.</li>
   <li><b>Keep a set for another day:</b> save it under Groups, and open it there again.</li>
   <li><b>Hide everything but the videos:</b> choose Full screen. Esc brings the bars back.</li>
 </ul>
@@ -112,7 +112,7 @@
 <datalist id="history"></datalist>
 <template id="header">
   <div class="header">
-    <span class="number" title="Drag this onto another pane: to an edge to put the pane there, or to the middle to swap them"></span>
+    <span class="number" title="Drag this onto another pane to swap them. In the Custom layout you can also drop it at an edge, to put it on that side."></span>
     <button class="icon" data-run="back" aria-label="Back" title="Back (Alt+Left)">&#xE72B;</button>
     <button class="icon" data-run="forward" aria-label="Forward" title="Forward (Alt+Right)">&#xE72A;</button>
     <button class="icon" data-run="reload" aria-label="Reload" title="Reload (F5)">&#xE72C;</button>

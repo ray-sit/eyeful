@@ -115,14 +115,18 @@ function resizeTree(tree, key, sizes) {
   })(tree, 0);
 }
 
+/** The sides of a pane where you can drop another one. Elsewhere on it, the two swap places. */
+const DROP_SIDES = { custom: ['left', 'right', 'top', 'bottom'], columns: ['left', 'right'], rows: ['top', 'bottom'] };
+
 /** Where a pane goes if you drop it here: in the middle of another one, or at one of its sides. */
-function dropAt(cells, x, y) {
+function dropAt(layout, cells, x, y) {
   const index = cells.findIndex((c) => c && x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height);
   if (index < 0) return null;
   const cell = cells[index];
   const [across, down] = [(x - cell.x) / cell.width, (y - cell.y) / cell.height];
-  const [distance, place] = [[across, 'left'], [1 - across, 'right'], [down, 'top'], [1 - down, 'bottom']].toSorted((a, b) => a[0] - b[0])[0];
-  if (distance > 0.25) return { index, place: 'middle', box: { ...cell } };
+  const distances = { left: across, right: 1 - across, top: down, bottom: 1 - down };
+  const [place] = (DROP_SIDES[layout] ?? []).toSorted((a, b) => distances[a] - distances[b]);
+  if (!place || distances[place] > 0.25) return { index, place: 'middle', box: { ...cell } };
   const box = { ...cell };
   const [at, length] = axisOf(place) === 'x' ? ['x', 'width'] : ['y', 'height'];
   box[length] = Math.round(cell[length] / 2);
@@ -131,20 +135,17 @@ function dropAt(cells, x, y) {
 }
 
 /**
- * Moves the pane `from` to a place at the pane `to`. Returns the layout and tree to use, and the old numbers of
- * the panes in their new order. Columns and Rows stay as they are if the pane only moves along the line.
+ * Moves the pane `from` to a place at the pane `to`. Returns the tree to use, and the old numbers of the panes in
+ * their new order. Only the Custom layout changes shape; in the others the panes just change order.
  */
-function movePane({ layout, tree, cells, from, to, place }) {
-  const numbers = cells.map((_, i) => i);
-  if (place === 'middle') return { layout, tree, order: numbers.with(from, to).with(to, from) };
+function movePane({ layout, tree, count, from, to, place }) {
+  const numbers = Array.from({ length: count }, (_, i) => i);
+  if (place === 'middle') return { tree, order: numbers.with(from, to).with(to, from) };
   const move = (order, start, end) => order.toSpliced(start, 1).toSpliced(end, 0, order[start]);
-  if (layout === (axisOf(place) === 'x' ? 'columns' : 'rows')) {
-    return { layout, tree, order: move(numbers, from, (to > from ? to - 1 : to) + (isBefore(place) ? 0 : 1)) };
-  }
-  const now = layout === 'custom' ? { tree, order: numbers } : treeOf(cells);
-  const [start, target] = [now.order.indexOf(from), now.order.indexOf(to)];
-  const inserted = insertPane(removePane(now.tree, start), target > start ? target - 1 : target, place);
-  return { layout: 'custom', tree: inserted.tree, order: move(now.order, start, inserted.index) };
+  const target = to > from ? to - 1 : to; // once the pane is taken out
+  if (layout !== 'custom') return { tree, order: move(numbers, from, target + (isBefore(place) ? 0 : 1)) };
+  const inserted = insertPane(removePane(tree, from), target, place);
+  return { tree: inserted.tree, order: move(numbers, from, inserted.index) };
 }
 
 /** The number of the pane next to this one, at one side. Returns -1 if there is none. */

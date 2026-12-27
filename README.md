@@ -55,12 +55,13 @@ Drag the panel by its green button to move it, and click that button to shrink i
 
 Drag the number at the top left of a pane onto another pane. A highlight shows where it will go.
 
-- **At an edge:** the pane goes on that side of the other one, and the layout becomes **Custom**. In Columns and Rows, moving a
-  pane along the line only changes the order.
-- **In the middle:** the two panes swap places. This works in every layout except Single.
+- **Auto and Focus:** the two panes swap places.
+- **Columns and Rows:** the same, or drop it near the end of a pane to put it between that pane and the next.
+- **Custom:** drop it at an edge to put it on that side of the other pane, or in the middle to swap them. Only this layout
+  changes the shape of the grid.
 
-For example, to put one tall pane beside two others, drop the first at the left edge, then drop the third at the bottom of the
-second. In **Custom**, a new pane takes half of the largest one, and you can always resize panes. Groups remember the arrangement.
+For example, to put one tall pane beside two others, choose **Custom**, drop the first at the left edge, then drop the third at
+the bottom of the second. In Custom, a new pane takes half of the largest one, and you can always resize panes. Groups remember the arrangement.
 
 ## Several Eyeful tabs
 

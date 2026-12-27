@@ -19,7 +19,7 @@ const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const PAGER = 28; // the page buttons of the Focus panel
-const LAYOUTS = ['auto', 'columns', 'rows', 'custom', 'focus'];
+const LAYOUTS = ['auto', 'columns', 'rows', 'focus', 'custom'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
 // default would cover only that first site.
 const PANE_FEATURES = [
@@ -562,9 +562,8 @@ function currentCells() {
 
 function move(from, to, place) {
   const [pane, other] = [panes[from], panes[to]];
-  const moved = movePane({ layout, tree, cells: currentCells(), from, to, place });
-  if (moved.layout !== layout && layout !== 'focus') previousLayout = layout;
-  ({ layout, tree } = moved);
+  const moved = movePane({ layout, tree, count: panes.length, from, to, place });
+  tree = moved.tree;
   panes = moved.order.map((i) => panes[i]);
   if (layout === 'focus' && [pane, other].includes(large)) large = large === pane ? other : pane;
   active = pane;
@@ -578,7 +577,7 @@ function wireMove(pane) {
   wireDrag(pane.header.querySelector('.number'), {
     move(x, y) {
       const from = panes.indexOf(pane);
-      target = onlyActive ? null : dropAt(panes.map((p) => (isShown(p) ? p.cell : null)), x, y);
+      target = onlyActive ? null : dropAt(layout, panes.map((p) => (isShown(p) ? p.cell : null)), x, y);
       if (target?.index === from) target = null;
       dropMark.hidden = !target;
       if (!target) return;

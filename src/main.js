@@ -26,7 +26,7 @@ const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const PAGER = 28; // the page buttons of the Focus panel
-const LAYOUTS = ['auto', 'columns', 'rows', 'custom', 'focus'];
+const LAYOUTS = ['auto', 'columns', 'rows', 'focus', 'custom'];
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
   'clipboard-sanitized-write',
@@ -643,9 +643,8 @@ function currentCells() {
 
 function move(from, to, place) {
   const [id, other] = [panes[from].id, panes[to].id];
-  const moved = movePane({ layout, tree, cells: currentCells(), from, to, place });
-  if (moved.layout !== layout && layout !== 'focus') previousLayout = layout;
-  ({ layout, tree } = moved);
+  const moved = movePane({ layout, tree, count: panes.length, from, to, place });
+  tree = moved.tree;
   reorder(moved.order);
   if (layout === 'focus' && [id, other].includes(largeId)) largeId = largeId === id ? other : id;
   activeId = id;
@@ -658,7 +657,7 @@ function dragTo(pane, { x, y }) {
     dragging = { id: pane.id, target: null };
     win.contentView.addChildView(dropView); // on top
   }
-  const target = onlyActive ? null : dropAt(shownCells(), Number(x), Number(y));
+  const target = onlyActive ? null : dropAt(layout, shownCells(), Number(x), Number(y));
   dragging.target = target && panes[target.index] !== pane ? target : null;
   if (dragging.target) dropView.setBounds(dragging.target.box);
   dropView.setVisible(Boolean(dragging.target));

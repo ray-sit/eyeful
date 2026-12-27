@@ -18,37 +18,46 @@ test('starts out looking the same as the layout before it', () => {
 });
 
 test('three panes can become one tall pane beside two others', () => {
-  const cells = auto(3); // two above one wide pane
-  expect(cells[2].width).toBe(1200);
-  const { layout, tree, order } = movePane({ layout: 'auto', tree: null, cells, from: 2, to: 0, place: 'left' });
-  expect([layout, order]).toEqual(['custom', [2, 0, 1]]);
+  const start = treeOf(auto(3)).tree; // two above one wide pane
+  expect(custom(start).cells[2].width).toBe(1200);
+  const { tree, order } = movePane({ layout: 'custom', tree: start, count: 3, from: 2, to: 0, place: 'left' });
+  expect(order).toEqual([2, 0, 1]);
   // Dropped at the left edge of the whole row: three columns. Then the last one goes below the second.
-  const next = movePane({ layout, tree, cells: custom(tree).cells, from: 2, to: 1, place: 'bottom' });
+  const next = movePane({ layout: 'custom', tree, count: 3, from: 2, to: 1, place: 'bottom' });
   expect(next.tree).toMatchObject({ axis: 'x', items: [P, { axis: 'y', items: [P, P] }] });
   expect(custom(next.tree).cells[0].height).toBe(900);
 });
 
-test('dropping in the middle swaps two panes, and lines keep their layout', () => {
-  const cells = arrange('columns', 4, area).cells;
-  expect(movePane({ layout: 'columns', cells, from: 0, to: 3, place: 'middle' }).order).toEqual([3, 1, 2, 0]);
-  expect(movePane({ layout: 'columns', cells, from: 0, to: 2, place: 'right' })).toMatchObject({ layout: 'columns', order: [1, 2, 0, 3] });
-  expect(movePane({ layout: 'columns', cells, from: 3, to: 1, place: 'left' }).order).toEqual([0, 3, 1, 2]);
-  expect(movePane({ layout: 'columns', cells, from: 3, to: 1, place: 'top' }).layout).toBe('custom');
+test('outside Custom, moving a pane only changes the order', () => {
+  const tree = treeOf(auto(4)).tree; // kept for when you go back to Custom
+  const move = (from, to, place) => movePane({ layout: 'columns', tree, count: 4, from, to, place });
+  expect(move(0, 3, 'middle')).toEqual({ tree, order: [3, 1, 2, 0] });
+  expect(move(0, 2, 'right')).toEqual({ tree, order: [1, 2, 0, 3] });
+  expect(move(3, 1, 'left')).toEqual({ tree, order: [0, 3, 1, 2] });
+});
+
+test('each layout only offers the sides that make sense in it', () => {
+  const cells = [area];
+  const places = (layout) => [[5, 500], [1195, 500], [600, 45], [600, 935], [600, 500]].map(([x, y]) => dropAt(layout, cells, x, y).place);
+  expect(places('custom')).toEqual(['left', 'right', 'top', 'bottom', 'middle']);
+  expect(places('columns')).toEqual(['left', 'right', 'middle', 'middle', 'middle']);
+  expect(places('rows')).toEqual(['middle', 'middle', 'top', 'bottom', 'middle']);
+  for (const layout of ['auto', 'focus']) expect(places(layout)).toEqual(Array(5).fill('middle'));
 });
 
 test('every move keeps all panes and fills the area', () => {
   for (let count = 2; count <= 9; count++) {
-    let state = { layout: 'auto', tree: null };
+    let { tree } = treeOf(auto(count));
     for (let i = 0; i < 40; i++) {
-      const cells = state.tree ? custom(state.tree).cells : auto(count);
       const [from, to] = [i % count, (i * 5 + 1) % count];
       if (from === to) continue;
-      state = movePane({ ...state, cells, from, to, place: ['left', 'bottom', 'right', 'top'][i % 4] });
-      expect(state.order.toSorted((a, b) => a - b)).toEqual(cells.map((_, n) => n));
-      const { cells: after } = custom(state.tree);
+      const moved = movePane({ layout: 'custom', tree, count, from, to, place: ['left', 'bottom', 'right', 'top'][i % 4] });
+      expect(moved.order.toSorted((a, b) => a - b)).toEqual(Array.from({ length: count }, (_, n) => n));
+      tree = moved.tree;
+      const { cells: after } = custom(tree);
       expect(after).toHaveLength(count);
       expect(after.reduce((sum, c) => sum + c.width * c.height, 0)).toBe(1200 * 900);
-      expect(readTree(JSON.parse(JSON.stringify(state.tree)))).toEqual(state.tree);
+      expect(readTree(JSON.parse(JSON.stringify(tree)))).toEqual(tree);
     }
   }
 });
@@ -72,10 +81,10 @@ test('a divider changes only its own box', () => {
 
 test('finds where a pane is dropped, and the pane beside another', () => {
   const cells = auto(4); // 2 x 2
-  expect(dropAt(cells, 300, 260)).toMatchObject({ index: 0, place: 'middle' });
-  expect(dropAt(cells, 590, 260)).toMatchObject({ index: 0, place: 'right', box: { x: 300, width: 300 } });
-  expect(dropAt(cells, 900, 930)).toMatchObject({ index: 3, place: 'bottom', box: { y: 715, height: 225 } });
-  expect(dropAt(cells, 300, 10)).toBeNull();
+  expect(dropAt('custom', cells, 300, 260)).toMatchObject({ index: 0, place: 'middle' });
+  expect(dropAt('custom', cells, 590, 260)).toMatchObject({ index: 0, place: 'right', box: { x: 300, width: 300 } });
+  expect(dropAt('custom', cells, 900, 930)).toMatchObject({ index: 3, place: 'bottom', box: { y: 715, height: 225 } });
+  expect(dropAt('custom', cells, 300, 10)).toBeNull();
   expect(['left', 'right', 'top', 'bottom'].map((side) => neighbour(cells, 0, side))).toEqual([-1, 1, -1, 2]);
 });
 
