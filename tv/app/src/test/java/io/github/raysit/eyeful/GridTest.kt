@@ -73,7 +73,7 @@ class GridTest {
   }
 
   @Test fun aSavedGridComesBack() {
-    val g = grid(3).select(2).use(Layout.FOCUS).toggleMute(3)
+    val g = grid(3).select(2).use(Layout.FOCUS).toggleMute(3).togglePhone(1)
     val back = Grid.read(g.save())
     assertEquals(g.panes, back.panes)
     assertEquals(listOf(g.layout, g.activeId, g.largeId), listOf(back.layout, back.activeId, back.largeId))
@@ -87,6 +87,9 @@ class GridTest {
     assertEquals(Layout.ROWS, g.command(JSONObject("""{"do":"layout","value":"rows"}"""))!!.layout)
     assertEquals(g, g.command(JSONObject("""{"do":"layout","value":"nonsense"}""")))
     assertEquals(null, g.command(JSONObject("""{"do":"tap"}""")))
+    val undone = g.close(1).command(JSONObject("""{"do":"add","url":"https://example.com/back","phone":true,"to":1}"""))!!
+    assertEquals("https://example.com/back", undone.panes[1].url)
+    assertTrue(undone.panes[1].phone)
     assertFalse(g.panes.isEmpty())
   }
 }

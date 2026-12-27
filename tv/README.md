@@ -11,6 +11,12 @@ them from a phone or a computer on the same network, in a web page that the TV s
 Whoever has connected can control the TV until the app's data is cleared. The connection is not encrypted, so do not type
 passwords on a network that you share with others.
 
+## The remote page
+
+Choose a pane, then use the buttons for it. **Use page** (on a phone) is a touchpad for the page itself. On a computer you
+click, scroll and type in the picture of the TV: the first click on a pane chooses it, and the next ones go to the page.
+Sites open in their desktop version; **More** has a switch to the phone version for each pane.
+
 ## TV remote
 
 | Button | What it does |
@@ -23,7 +29,10 @@ passwords on a network that you share with others.
 ## Pages that misbehave
 
 Pop-up windows never open. If a page wants to go to another site, the TV stays where it is, and the phone or computer asks
-you first. Going on from a search is always allowed. There is no ad blocker yet.
+you first. A page that can't be reached says so, and has a **Try again** button. Going on from a search is always allowed. There is no ad blocker yet.
+
+Some sites want you to sign in first. YouTube does this on some networks, for example with a VPN, and Google does not accept
+sign-ins from inside apps like this one.
 
 ## Build
 

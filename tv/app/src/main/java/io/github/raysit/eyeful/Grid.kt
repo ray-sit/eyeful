@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 
-data class Pane(val id: Int, val url: String, val title: String = "", val muted: Boolean = true)
+data class Pane(val id: Int, val url: String, val title: String = "", val muted: Boolean = true, val phone: Boolean = false)
 
 /** What is on the TV. It never changes: every command returns a new one. */
 data class Grid(
@@ -20,9 +20,9 @@ data class Grid(
   fun cells(width: Int, height: Int) =
     arrange(layout, panes.size, width, height, panes.indexOf(active), panes.indexOfFirst { it.id == largeId })
 
-  fun add(url: String): Grid {
+  fun add(url: String, phone: Boolean = false): Grid {
     if (!isWebUrl(url) || panes.size >= MAX_PANES) return this
-    val pane = Pane(nextId, url, muted = panes.any { !it.muted })
+    val pane = Pane(nextId, url, muted = panes.any { !it.muted }, phone = phone)
     return copy(panes = panes + pane, activeId = pane.id, largeId = pane(largeId)?.id ?: pane.id, nextId = nextId + 1)
   }
 
@@ -36,6 +36,7 @@ data class Grid(
 
   fun change(id: Int, how: (Pane) -> Pane) = copy(panes = panes.map { if (it.id == id) how(it) else it })
   fun open(id: Int, url: String) = if (isWebUrl(url)) change(id) { it.copy(url = url, title = "") } else this
+  fun togglePhone(id: Int) = change(id) { it.copy(phone = !it.phone) }
   fun toggleMute(id: Int) = change(id) { it.copy(muted = !it.muted) }
   fun hearOnly(id: Int) = if (pane(id) == null) this else copy(panes = panes.map { it.copy(muted = it.id != id) })
 
@@ -81,12 +82,13 @@ data class Grid(
   fun command(c: JSONObject): Grid? {
     val id = c.optInt("id")
     return when (c.optString("do")) {
-      "add" -> add(c.optString("url"))
+      "add" -> add(c.optString("url"), c.optBoolean("phone")).let { if (it !== this && c.has("to")) it.move(it.activeId, c.optInt("to")) else it }
       "open" -> open(id, c.optString("url"))
       "close" -> close(id)
       "watch" -> watch(id)
       "select" -> select(id)
       "mute" -> toggleMute(id)
+      "phone" -> togglePhone(id)
       "hearOnly" -> hearOnly(id)
       "move" -> move(id, c.optInt("to"))
       "layout" -> Layout.entries.find { it.name.equals(c.optString("value"), true) }?.let(::use) ?: this
@@ -98,7 +100,7 @@ data class Grid(
     .put("layout", layout.name)
     .put("active", panes.indexOf(active))
     .put("large", panes.indexOfFirst { it.id == largeId })
-    .put("panes", JSONArray(panes.map { JSONObject().put("url", it.url).put("title", it.title).put("muted", it.muted) }))
+    .put("panes", JSONArray(panes.map { JSONObject().put("url", it.url).put("title", it.title).put("muted", it.muted).put("phone", it.phone) }))
     .toString()
 
   companion object {
@@ -109,7 +111,7 @@ data class Grid(
       val saved = JSONObject(text ?: "{}")
       val list = saved.optJSONArray("panes") ?: JSONArray()
       val panes = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.filter { isWebUrl(it.optString("url")) }.take(MAX_PANES)
-        .mapIndexed { i, p -> Pane(i + 1, p.optString("url"), p.optString("title"), p.optBoolean("muted", true)) }
+        .mapIndexed { i, p -> Pane(i + 1, p.optString("url"), p.optString("title"), p.optBoolean("muted", true), p.optBoolean("phone")) }
       val at = { name: String -> (panes.getOrNull(saved.optInt(name)) ?: panes.firstOrNull())?.id ?: 0 }
       Grid(
         panes, Layout.entries.find { it.name == saved.optString("layout") } ?: Layout.AUTO,

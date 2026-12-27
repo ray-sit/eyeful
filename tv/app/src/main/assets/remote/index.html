@@ -2,73 +2,127 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d2027">
+<meta name="theme-color" content="#15171c">
 <title>Eyeful remote</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <body>
+<svg hidden>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.500zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-fill" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9.500h16"/></symbol>
+  <symbol id="i-touch" viewBox="0 0 24 24"><path d="M6 3l12 9.5-5.5.8L9.5 19z"/></symbol>
+  <symbol id="i-large" viewBox="0 0 24 24"><path d="M3 5h12v14H3zM18.5 5H21v5.500h-2.500zM18.5 13.500H21V19h-2.500z"/></symbol>
+  <symbol id="i-only" viewBox="0 0 24 24"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M19 3.500V8h-4.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
 <header>
+  <img src="icon.svg" alt="" width="30" height="30">
   <h1>Eyeful</h1>
   <p id="status" role="status">Connecting…</p>
 </header>
-<form id="pair" hidden>
-  <label for="code">Enter the number that is on the TV</label>
-  <p>If it is not there, press Back on the TV remote until it appears.</p>
+
+<form id="pair" class="card" hidden>
+  <label for="code">Enter the number on the TV</label>
+  <p>If you don't see one, press Back on the TV remote until it appears.</p>
   <div class="field">
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456">
     <button class="primary">Connect</button>
   </div>
 </form>
+
 <main hidden>
   <div id="screen">
+    <div id="tabs" role="group" aria-label="Panes"></div>
     <div id="tv" role="group" aria-label="Panes on the TV"></div>
-    <div id="mirror" tabindex="0" role="application" aria-label="Picture of the TV. Click, scroll and type here to use the pages on it." hidden><img alt=""></div>
-    <div class="row"><button id="live" aria-pressed="false">Live picture</button></div>
-    <p id="live-hint" class="hint" hidden>Click, scroll and type in the picture to use the pages on the TV.</p>
+    <div id="mirror" tabindex="0" role="application" aria-label="Picture of the TV. Click, scroll and type here to use the pages on it." hidden>
+      <img alt=""><div id="here"></div>
+    </div>
+    <p id="live-hint" class="hint" hidden>Click a pane to choose it, then click, scroll or type in it. Copy-protected video is black here. Don't type passwords on Wi-Fi you share with others.</p>
+    <button class="quiet wide-only" data-live></button>
   </div>
+
   <div id="controls">
-  <div id="layouts" class="row" role="group" aria-label="Layout">
-    <button data-layout="auto">Auto</button><button data-layout="focus">Focus</button><button data-layout="single">Single</button><button data-layout="columns">Columns</button><button data-layout="rows">Rows</button>
-  </div>
-  <form id="add" class="field">
-    <input aria-label="Address or search" placeholder="Add an address or a search" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button class="primary">Add</button>
-  </form>
-  <section id="pane" hidden aria-labelledby="name">
-    <h2 id="name"></h2>
-    <p id="video"></p>
-    <div id="ask" role="alert" hidden>
-      <p>This page wants to open <b id="ask-site"></b> here.</p>
-      <div class="row"><button data-do="refuse" class="primary">Stay here</button><button data-do="allow">Open it</button></div>
-    </div>
-    <div class="buttons">
-      <button data-do="mute"></button>
-      <button data-do="hearOnly">Hear only this</button>
-      <button data-do="play">Play or pause</button>
-      <button data-do="fill">Fill with video</button>
-      <button data-do="back">Back</button>
-      <button data-do="reload">Reload</button>
-      <button data-move="-1">Move earlier</button>
-      <button data-move="1">Move later</button>
-      <button id="touch" aria-expanded="false" aria-controls="touchpad">Touchpad</button>
-      <button data-do="close" class="danger">Close</button>
-    </div>
-    <div id="touchpad" hidden>
-      <div id="pad" aria-label="Touchpad for this pane">Slide to move the pointer, tap to click.<br>Slide with two fingers to scroll.</div>
-      <form id="type" class="field">
-        <input aria-label="Text to type on the TV" placeholder="Text for the TV" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="primary">Type</button>
-      </form>
-      <div class="row"><button data-press="Backspace">Erase</button><button data-press="Enter">Enter</button></div>
-      <p class="hint">Anything you type goes over your Wi-Fi without encryption, so do not type passwords on a network you share with others.</p>
-    </div>
-    <form id="open" class="field">
-      <input aria-label="Address of this pane" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button>Go</button>
+    <form id="add" class="field">
+      <input aria-label="Address or search" placeholder="Address or search" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="primary">Add</button>
     </form>
-  </section>
+    <p id="full" class="hint" hidden>Nine panes is the most. Close one to add another.</p>
+    <div id="layouts" class="group" role="group" aria-label="Layout">
+      <button data-layout="auto"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg>Auto</button>
+      <button data-layout="focus"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg>Focus</button>
+      <button data-layout="single"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg>Single</button>
+      <button id="other-layouts" data-open="layouts-sheet" aria-haspopup="dialog" aria-label="More layouts"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </div>
+    <section id="pane" class="card" hidden aria-labelledby="name">
+      <div class="title">
+        <b id="number"></b><h2 id="name"></h2><span id="video"></span>
+        <button id="close" class="bare"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="messages">
+      <div id="ask" class="message" role="alert" hidden>
+        <p>This page wants to open <b id="ask-site"></b>.</p>
+        <div class="pair"><button data-do="refuse" class="primary">Stay here</button><button data-do="allow">Open it</button></div>
+      </div>
+      <div id="problem" class="message" role="alert" hidden>
+        <p></p>
+        <button data-do="reload" class="primary">Try again</button>
+      </div>
+      </div>
+      <div class="buttons">
+        <button data-do="play"></button>
+        <button data-do="mute"></button>
+        <button data-do="fill"></button>
+        <button id="use" class="phone-only"><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg>Use page</button>
+        <button data-do="back" class="wide-only"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Page back</button>
+        <button data-do="watch"><svg class="icon" aria-hidden="true"><use href="#i-large"/></svg>Make large</button>
+        <button data-do="hearOnly"><svg class="icon" aria-hidden="true"><use href="#i-only"/></svg>Mute others</button>
+        <button data-open="more-sheet" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+      </div>
+    </section>
   </div>
 </main>
+
+<div id="touchpad" hidden>
+  <div class="title">
+    <button id="done" class="primary">Done</button><h2></h2>
+    <button data-do="back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Page back</button>
+  </div>
+  <div id="pad" aria-label="Touchpad for this pane">Slide to move the pointer. Tap to click.<br>Slide with two fingers to scroll.</div>
+  <form id="type" class="field">
+    <input aria-label="Text to type on the TV" placeholder="Text for the TV" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="primary">Type</button>
+  </form>
+  <div class="pair"><button data-press="Backspace">Erase</button><button data-press="Enter">Enter</button></div>
+  <p class="hint">Don't type passwords on Wi-Fi you share with others.</p>
+</div>
+
+<dialog id="layouts-sheet" aria-label="More layouts">
+  <button data-layout="columns"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg>Columns</button>
+  <button data-layout="rows"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="3.3" rx="1"/><rect x="0" y="5.3" width="16" height="3.3" rx="1"/><rect x="0" y="10.6" width="16" height="3.4" rx="1"/></svg>Rows</button>
+  <button data-dismiss class="bare">Cancel</button>
+</dialog>
+<dialog id="more-sheet" aria-labelledby="more-name">
+  <h2 id="more-name"></h2>
+  <form id="open" class="field">
+    <input aria-label="Address of this pane" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button>Open</button>
+  </form>
+  <button data-do="back" class="phone-only">Page back</button>
+  <button data-do="reload">Reload</button>
+  <button data-do="phone"></button>
+  <button data-move="-1">Swap with previous pane</button>
+  <button data-move="1">Swap with next pane</button>
+  <button class="phone-only" data-live></button>
+  <button data-dismiss class="bare">Cancel</button>
+</dialog>
+<div id="undo" role="status" hidden><span></span><button>Undo</button></div>
 <script type="module" src="remote.js"></script>
 </body>
 </html>

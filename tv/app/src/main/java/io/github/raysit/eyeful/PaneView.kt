@@ -4,8 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
+import android.net.http.SslError
 import android.os.Message
 import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -13,11 +17,18 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.webkit.ScriptHandler
+import androidx.webkit.UserAgentMetadata
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONException
@@ -28,17 +39,27 @@ import org.json.JSONObject
 class PaneView(context: Context, private val listener: Listener) : FrameLayout(context) {
   interface Listener {
     fun onPage(view: PaneView, url: String, title: String)
-    fun onAsk()
+    fun onNews()
     fun onCrash()
   }
 
   private val web = WebView(context)
+  private val message = TextView(context).apply {
+    gravity = Gravity.CENTER
+    setBackgroundColor(0xFF15171C.toInt())
+    setTextColor(Color.WHITE)
+    visibility = View.GONE
+  }
+  private var isPhone: Boolean? = null
+  private var wideScript: ScriptHandler? = null
   private var fullscreen: View? = null
   private var leaveFullscreen: WebChromeClient.CustomViewCallback? = null
   private var opened = "" // what was last asked for
   private var muted = false
   private var isAsked = false // the user asked for the page that is loading, so it may send us on
   var asks: String? = null // another site that the page wants to open here
+    private set
+  var problem: String? = null // why there is no page
     private set
   var isFilled = false
     private set
@@ -72,6 +93,14 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
       override fun onPageFinished(view: WebView, url: String) {
         isAsked = false
         applyAll()
+      }
+      override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+        if (request.isForMainFrame) fail("${request.url.host} can't be reached")
+      }
+      override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+        val host = Uri.parse(error.url).host
+        if (host == Uri.parse(opened).host) fail("The connection to $host isn't secure, so it was not opened")
       }
       override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = report()
       override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -107,13 +136,42 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
       }
     }
     addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    addView(message, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+  }
+
+  private fun fail(why: String) {
+    problem = why
+    message.text = "$why.\nPress OK to try again."
+    message.setTextSize(TypedValue.COMPLEX_UNIT_PX, (width / 24f).coerceIn(18f, 40f))
+    message.visibility = View.VISIBLE
+    listener.onNews()
+  }
+
+  /** The message covers the page, so only what the user does from here on takes it away. */
+  private fun forgetProblem() {
+    problem = null
+    message.visibility = View.GONE
+    isAsked = true
+  }
+
+  /** The desktop version of sites, or the one for phones. */
+  private fun useVersion(phone: Boolean) {
+    isPhone = phone
+    val standard = WebSettings.getDefaultUserAgent(context)
+    val version = Regex("Chrome/(\\d+)").find(standard)?.groupValues?.get(1) ?: "120"
+    web.settings.userAgentString = if (phone) null else "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Safari/537.36"
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+      WebSettingsCompat.setUserAgentMetadata(web.settings, UserAgentMetadata.Builder().apply { if (!phone) setMobile(false).setPlatform("Linux").setModel("") }.build())
+    }
+    wideScript?.remove()
+    wideScript = if (!phone && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(web, WIDE, setOf("*")) else null
   }
 
   private fun report() {
     val url = web.url ?: return
     if (!isWebUrl(url)) return
     opened = url
-    listener.onPage(this, url, web.title ?: "")
+    listener.onPage(this, url, if (problem == null) web.title ?: "" else "")
   }
 
   /** A page may go on within its own site. For another one it needs your permission, because adverts do this too. */
@@ -121,7 +179,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     if (!isWebUrl(url)) return false // no other apps
     if (isAsked || isSameSite(url, opened) || isSearch(opened)) return true
     asks = url
-    listener.onAsk()
+    listener.onNews()
     return false
   }
 
@@ -132,7 +190,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   }
 
   private fun load(url: String) {
-    isAsked = true
+    forgetProblem()
     opened = url
     isFilled = false
     asks = null
@@ -140,8 +198,10 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   }
 
   /** Opens the page, unless it is already here. */
-  fun show(url: String) {
-    if (url != opened) load(url)
+  fun show(url: String, phone: Boolean) {
+    val isOther = phone != isPhone
+    if (isOther) useVersion(phone)
+    if (isOther || url != opened) load(url)
   }
 
   fun mute(on: Boolean) {
@@ -152,10 +212,13 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
 
   fun back() = when {
     fullscreen != null -> leaveFullscreen?.onCustomViewHidden() ?: Unit
-    web.canGoBack() -> { isAsked = true; web.goBack() }
+    web.canGoBack() -> { forgetProblem(); web.goBack() }
     else -> Unit
   }
-  fun reload() = web.reload()
+  fun reload() {
+    forgetProblem()
+    web.loadUrl(opened)
+  }
   fun playPause() = web.evaluateJavascript("(() => { const v = $LARGEST; if (v) v.paused ? v.play() : v.pause(); })()", null)
 
   /** Shows only the largest video of the page, as large as the pane. */
@@ -263,6 +326,20 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   }
 
   private companion object {
+    /** Desktop sites need this much room, and are then made smaller to fit the pane. */
+    const val WIDE = """(() => {
+      if (window !== window.top) return;
+      const wanted = 'width=1200';
+      const fix = () => { for (const m of document.querySelectorAll('meta[name=viewport]')) if (m.content !== wanted) m.content = wanted; };
+      const early = new MutationObserver(fix);
+      early.observe(document, { childList: true, subtree: true });
+      addEventListener('DOMContentLoaded', () => {
+        early.disconnect();
+        if (!document.querySelector('meta[name=viewport]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'viewport' }));
+        fix();
+        new MutationObserver(fix).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
+      });
+    })()"""
     const val LARGEST = "[...document.querySelectorAll('video')].sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight)[0]"
   }
 }

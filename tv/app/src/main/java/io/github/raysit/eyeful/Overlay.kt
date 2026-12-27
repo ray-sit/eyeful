@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -22,6 +23,7 @@ class Overlay(context: Context) : View(context) {
   private val unit get() = height / 1080f // everything below is for a TV of 1920 x 1080
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
+  private val logo = context.getDrawable(R.drawable.icon)!!
   private var outline: Cell? = null
   private var label: Label? = null
   private var pointer: Pair<Float, Float>? = null
@@ -104,17 +106,41 @@ class Overlay(context: Context) : View(context) {
     text.typeface = Typeface.DEFAULT
     val title = TextUtils.ellipsize(label.title, text, minOf(room, 560 * unit), TextUtils.TruncateAt.END).toString()
     val number = label.number.toString()
-    val box = RectF(cell.x + pad, cell.y + pad, cell.x + pad + 76 * unit + text.measureText(title) + (if (title.isEmpty()) 0f else pad), cell.y + pad + 68 * unit)
+    val box = RectF(cell.x + pad, cell.y + pad, cell.x + pad + 116 * unit + text.measureText(title) + (if (title.isEmpty()) 0f else pad), cell.y + pad + 68 * unit)
     fill.color = 0xE61D2027.toInt()
     canvas.drawRoundRect(box, 10 * unit, 10 * unit, fill)
     write(canvas, number, box.left + 22 * unit, box.top + 50 * unit, 44f, if (label.hasSound) AMBER else BLUE, true)
-    write(canvas, title, box.left + 70 * unit, box.top + 44 * unit, 28f, Color.WHITE)
+    drawSpeaker(canvas, box.left + 62 * unit, box.top + 34 * unit, label.hasSound)
+    write(canvas, title, box.left + 110 * unit, box.top + 44 * unit, 28f, Color.WHITE)
+  }
+
+  /** The same as in the remote: with waves, or crossed out. */
+  private fun drawSpeaker(canvas: Canvas, x: Float, y: Float, hasSound: Boolean) {
+    fill.style = Paint.Style.STROKE
+    fill.strokeWidth = 3 * unit
+    fill.strokeCap = Paint.Cap.ROUND
+    fill.strokeJoin = Paint.Join.ROUND
+    fill.color = if (hasSound) AMBER else SOFT
+    val path = Path()
+    listOf(0f to -4f, 5f to -4f, 12f to -11f, 12f to 11f, 5f to 4f, 0f to 4f).forEachIndexed { i, (dx, dy) ->
+      if (i == 0) path.moveTo(x + dx * unit, y + dy * unit) else path.lineTo(x + dx * unit, y + dy * unit)
+    }
+    path.close()
+    if (hasSound) for (r in listOf(7f, 14f)) path.addArc(RectF(x + (13 - r) * unit, y - r * unit, x + (13 + r) * unit, y + r * unit), -45f, 90f)
+    else {
+      path.moveTo(x + 18 * unit, y - 5 * unit); path.lineTo(x + 28 * unit, y + 5 * unit)
+      path.moveTo(x + 28 * unit, y - 5 * unit); path.lineTo(x + 18 * unit, y + 5 * unit)
+    }
+    canvas.drawPath(path, fill)
+    fill.style = Paint.Style.FILL
   }
 
   private fun drawCode(canvas: Canvas, code: Bitmap) {
     canvas.drawColor(0xFF15171C.toInt())
     val left = 180 * unit
-    write(canvas, "Eyeful", left, 330 * unit, 92f, Color.WHITE, true)
+    logo.setBounds(left.toInt(), (238 * unit).toInt(), (left + 112 * unit).toInt(), (350 * unit).toInt())
+    logo.draw(canvas)
+    write(canvas, "Eyeful", left + 140 * unit, 326 * unit, 88f, Color.WHITE, true)
     var y = 440 * unit
     fun line(words: String, color: Int = SOFT) { write(canvas, words, left, y, 36f, color, room = width - left - 760 * unit); y += 58 * unit }
     if (address == null) {
@@ -128,11 +154,12 @@ class Overlay(context: Context) : View(context) {
     y += 40 * unit
     for (part in note.lines().filter { it.isNotEmpty() }) line(part, AMBER)
     val size = 520 * unit
-    val at = RectF(width - 180 * unit - size, 220 * unit, width - 180 * unit, 220 * unit + size)
+    val at = RectF(width - 180 * unit - size, 180 * unit, width - 180 * unit, 180 * unit + size)
     canvas.drawBitmap(code, Rect(0, 0, code.width, code.height), at, null) // sharp, not smoothed
     write(canvas, "Or on a computer, open", at.left, at.bottom + 54 * unit, 28f, SOFT)
     write(canvas, address!!, at.left, at.bottom + 100 * unit, 36f, Color.WHITE, true)
-    write(canvas, "and enter  ${number.take(3)} ${number.drop(3)}", at.left, at.bottom + 150 * unit, 36f, AMBER, true)
+    write(canvas, "and enter this number", at.left, at.bottom + 146 * unit, 28f, SOFT)
+    write(canvas, "${number.take(3)} ${number.drop(3)}", at.left, at.bottom + 214 * unit, 64f, AMBER, true)
   }
 
   private companion object {

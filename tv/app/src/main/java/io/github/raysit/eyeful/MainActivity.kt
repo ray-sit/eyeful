@@ -52,6 +52,7 @@ class MainActivity : Activity(), PaneView.Listener {
 
   /** The address can change while the code is on the screen, for example when the TV has just been turned on. */
   private val network = object : ConnectivityManager.NetworkCallback() {
+    override fun onAvailable(network: Network) { main.post { views.values.filter { it.problem != null }.forEach { it.reload() } } }
     override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
     override fun onLost(network: Network) = refresh()
     private fun refresh() { main.post { if (overlay.showsCode && server != null) showCode() } }
@@ -124,7 +125,7 @@ class MainActivity : Activity(), PaneView.Listener {
         view.layoutParams = FrameLayout.LayoutParams(cell.width, cell.height).apply { leftMargin = cell.x; topMargin = cell.y }
       }
       view.mute(pane.muted)
-      view.show(pane.url)
+      view.show(pane.url, pane.phone)
     }
     publish()
   }
@@ -142,7 +143,7 @@ class MainActivity : Activity(), PaneView.Listener {
     if (pane.url != url || pane.title != title) change(grid.change(id) { it.copy(url = url, title = title.take(200)) })
   }
 
-  override fun onAsk() = publish()
+  override fun onNews() = publish()
 
   /** The pages share one process, so if the TV runs out of memory they all stop. */
   override fun onCrash() {
@@ -175,6 +176,7 @@ class MainActivity : Activity(), PaneView.Listener {
       overlay.showsCode -> if (grid.panes.isNotEmpty()) hideCode()
       event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> views[grid.activeId]?.playPause()
       arrow != null -> step(arrow.first, arrow.second)
+      views[grid.activeId]?.problem != null -> { views[grid.activeId]?.reload(); publish() }
       else -> change(grid.ok())
     }
     return true
@@ -261,6 +263,7 @@ class MainActivity : Activity(), PaneView.Listener {
       .put("panes", JSONArray(grid.panes.mapIndexed { i, pane ->
         val view = views[pane.id]
         JSONObject().put("id", pane.id).put("url", pane.url).put("title", pane.title).put("muted", pane.muted)
+          .put("phone", pane.phone).put("problem", view?.problem ?: JSONObject.NULL)
           .put("filled", view?.isFilled ?: false).put("asks", view?.asks ?: JSONObject.NULL).put("video", view?.video ?: JSONObject.NULL)
           .put("cell", cells[i]?.let { JSONArray(listOf(it.x * 1000 / width, it.y * 1000 / height, it.width * 1000 / width, it.height * 1000 / height)) } ?: JSONObject.NULL)
       }))
@@ -292,7 +295,7 @@ class MainActivity : Activity(), PaneView.Listener {
       "allow" -> { view.answer(true); publish() }
       "refuse" -> { view.answer(false); publish() }
       "back" -> view.back()
-      "reload" -> view.reload()
+      "reload" -> { view.reload(); publish() }
       "play" -> view.playPause()
       "fill" -> { view.fill(!view.isFilled); publish() }
       "point" -> {
