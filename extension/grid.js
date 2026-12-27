@@ -753,7 +753,7 @@ function render() {
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
     gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
-    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, tree,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, stretch: settings.stretchLast, tree,
   });
   panel = arranged.panel;
   offPage = new Set(inView.filter((_, i) => !arranged.cells[i]));

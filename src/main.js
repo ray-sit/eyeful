@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
+  stretchLast: false, // the last row of Auto, if it has fewer panes
   pauseHidden: true, // only in the Media mode
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
   hideTopbar: false, // until the mouse is at the top edge; full screen always does
@@ -125,6 +126,7 @@ function loadState() {
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
         resizeInMedia: saved.settings?.resizeInMedia === true,
+        stretchLast: saved.settings?.stretchLast === true,
         pauseHidden: (saved.settings?.pauseHidden ?? saved.pauseHidden) !== false, // it was not a setting before
         perPage: readPerPage(saved.settings?.perPage),
         hideTopbar: saved.settings?.hideTopbar === true,
@@ -296,7 +298,7 @@ function relayout() {
   const gap = canResize() ? WIDE_GAP : GAP;
   const arranged = arrange(layout, inView.length, area, {
     gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
-    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, tree,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching, stretch: settings.stretchLast, tree,
   });
   panel = arranged.panel && { ...arranged.panel, hidden: watching && !pagerRevealed };
   offPage = new Set(inView.filter((_, i) => !arranged.cells[i]).map((p) => p.id));
@@ -1168,7 +1170,7 @@ function openDialog(name, title, height) {
 }
 
 /** Returns the field to correct and a message for the user if the settings cannot be used. */
-function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage, hideTopbar, hideHeaders, rememberVisits, ...pages }) {
+function saveSettings({ startup, iconsOnly, resizeInMedia, stretchLast, pauseHidden, perPage, hideTopbar, hideHeaders, rememberVisits, ...pages }) {
   const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
   if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
   // Show where the bar went.
@@ -1179,6 +1181,7 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage,
     startup: startup === 'new' ? 'new' : 'last',
     iconsOnly: iconsOnly === true,
     resizeInMedia: resizeInMedia === true,
+    stretchLast: stretchLast === true,
     pauseHidden: pauseHidden === true,
     perPage: readPerPage(perPage),
     hideTopbar: hideTopbar === true,

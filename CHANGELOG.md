@@ -4,6 +4,7 @@
 
 - Drag the number of a pane onto another pane to change their order. Alt+Shift+Arrow swaps panes too.
 - Auto gives every pane the same size: with 3 panes, the last one is centred below the other two and no longer twice as wide.
+  To fill the space instead, turn on **Stretch the last row in Auto** in the settings.
 - A calmer top bar: Auto, Focus and Single, with Columns, Rows and Custom under **More**.
 - Make your own grid in the new **Custom** layout: drop a pane at any edge of another one, and drag the bars to resize them.
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar

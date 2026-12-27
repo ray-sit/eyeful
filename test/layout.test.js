@@ -43,6 +43,12 @@ test('auto gives every pane the same size, with a short last row in the middle',
   }
 });
 
+test('auto can stretch a short last row', () => {
+  const box = { x: 0, y: 0, width: 1920, height: 1080 };
+  expect(computeLayout('auto', 3, box, { stretch: true })[2]).toEqual({ x: 0, y: 540, width: 1920, height: 540 });
+  for (let n = 1; n <= 16; n++) expect(covered(computeLayout('auto', n, area, { stretch: true }))).toBe(area.width * area.height);
+});
+
 test('focus makes the first pane the largest', () => {
   const [main, ...rest] = computeLayout('focus', 5, area);
   for (const c of rest) expect(c.width * c.height).toBeLessThan(main.width * main.height);

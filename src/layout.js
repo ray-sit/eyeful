@@ -36,9 +36,9 @@ function edges(sizes, start, size, count, usual = Array(count).fill(1)) {
  * If the panel has more panes than fit, it shows a page of them and the cells of the others are null. `panel`
  * then says which page it is, how many panes a page has (`per`) and where its buttons go, which are `pager`
  * thick and take room from the panes unless `overlay`. `start` asks for the page with that pane, and
- * `perPage` sets the panes on a page; 0 is as many as fit.
+ * `perPage` sets the panes on a page; 0 is as many as fit. `stretch` lets a short last row fill the width.
  */
-function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false, tree = null } = {}) {
+function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false, stretch = false, tree = null } = {}) {
   const cells = [];
   const dividers = [];
   let panel = null;
@@ -55,13 +55,13 @@ function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, sid
     ));
   }
 
-  /** Splits a box into rows of `cols` cells. A short last row has cells of the same size, in the middle. */
+  /** Splits a box into rows of `cols` cells. A short last row has cells of the same size, in the middle, or `stretch`ed. */
   function grid(box, panes, cols, key) {
     const rows = Math.ceil(panes / cols);
     split(box, 'y', rows, `${key}:${rows}x${cols}`).forEach((row, i) => {
       const parts = Math.min(cols, panes - i * cols);
       const width = Math.round((parts * (row.width + gap)) / cols - gap);
-      const line = parts < cols ? { ...row, x: row.x + Math.round((row.width - width) / 2), width } : row;
+      const line = parts < cols && !stretch ? { ...row, x: row.x + Math.round((row.width - width) / 2), width } : row;
       cells.push(...split(line, 'x', parts, `${key}:${rows}x${cols}:${i}`));
     });
   }

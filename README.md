@@ -138,6 +138,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 
 - In Media mode, in the **Focus** and **Single** views you hear the pane you are watching. To hear another one as well, click its
   speaker or right-click its number in the top bar. It then keeps playing even when hidden. Your own mute settings return in the other views.
+- **Auto** gives every pane the same size. With 3 panes, for example, that leaves room beside the last one: to fill it, turn
+  on **Stretch the last row in Auto** in the settings.
 - In Media mode, panes you cannot see are paused. Turn off **Pause videos you cannot see** in the settings to keep them playing.
 - An amber number in the top bar means you can hear that pane. After you close a pane, **Undo** shows for a few seconds.
 - **Groups** saves the open panes with their layout and muted panes. Opening a group replaces your panes; **Undo** brings
