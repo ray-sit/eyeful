@@ -8,6 +8,8 @@ Shows up to 16 web pages side by side in one tab, using your normal browser logi
 - Sites normally refuse to load inside another page. `grid.js` removes the two response headers that
   say so (`X-Frame-Options` and `Content-Security-Policy`), only for frames in the grid tab.
   `background.js` drops that rule when the tab closes or goes elsewhere.
+- Each Eyeful tab is a session. Its id is in the tab's address, so the browser restores the right one; `sessions.js` keeps
+  the last 50 closed ones.
 - `pane-shim.js` runs in the panes to handle mute, pausing and pop-ups, and to keep "full screen" inside the pane.
 - `layout.js`, `address.js`, `popups.js`, `groups.js`, `groups-form.js` and `dividers.js` are copies of the desktop app's files; a test keeps them in step.
 

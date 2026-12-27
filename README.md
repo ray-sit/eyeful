@@ -37,6 +37,13 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
 | Panes hidden by Single | Paused | Keep running |
 
+## Several Eyeful tabs
+
+In the extension, each Eyeful tab has its own panes, layout and mode, and your browser restores it like any other tab. So one
+can play streams in Media mode while another holds pages in Work mode, in the same window or a different one. To open
+another, right-click the Eyeful icon and choose **New Eyeful tab**, or open a group in a new tab from the **Groups** window.
+The settings and groups are shared. The app has one window.
+
 ## Install
 
 Download the latest version from the [releases page](../../releases/latest).
@@ -78,6 +85,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
+| Right-click the Eyeful icon | **New Eyeful tab** | | ✓ |
 | Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful** | | ✓ |
 | Ctrl+1 to 9 | Go to that pane | ✓ | |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |

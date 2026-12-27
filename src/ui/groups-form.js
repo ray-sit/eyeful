@@ -1,9 +1,9 @@
 /* exported wireGroups */
 /**
  * Runs the Groups window. `run(action, name, value)` does the work and resolves to
- * { groups, canUndo, error }; `close` closes the window.
+ * { groups, canUndo, error }; `close` closes the window. `newPlace` names what else a group can open in.
  */
-function wireGroups(form, run, close) {
+function wireGroups(form, run, close, newPlace) {
   const list = form.querySelector('.group-list');
   const error = form.querySelector('[role=alert]');
 
@@ -65,7 +65,13 @@ function wireGroups(form, run, close) {
       edit.onclick = () => rename(row, group);
       const remove = iconButton('\uE74D', `Delete ${group.name}`);
       confirmFirst(remove, 'Delete?', () => act('delete', group.name));
-      row.append(open, update, edit, remove);
+      row.append(open);
+      if (newPlace) {
+        const elsewhere = iconButton('\uE8A7', `Open ${group.name} in a new ${newPlace}`);
+        elsewhere.onclick = () => finish('openNew', group.name);
+        row.append(elsewhere);
+      }
+      row.append(update, edit, remove);
       return row;
     }));
     form.querySelector('.none').hidden = groups.length > 0;

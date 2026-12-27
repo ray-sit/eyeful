@@ -30,6 +30,7 @@ WHAT IT DOES
 • Single view: one pane at a time, with quick switching
 • Keeps a video's own full screen button inside its pane, so it doesn't cover the others
 • Work mode: resize the panes and keep hidden pages running, for comparing pages or keeping an eye on several
+• Open several Eyeful tabs, each with its own panes
 • Saves sets of panes as groups, to open again in one click
 • Opens any link or page in a new pane: right-click it and choose "Open link in Eyeful" or "Open this page in Eyeful"
 • Has keyboard shortcuts for all the main controls
@@ -70,7 +71,7 @@ Show several web pages side by side in one tab, so that the user can watch more 
 contextMenus
 
 ```text
-Adds "Open link in Eyeful" to the right-click menu of links, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane.
+Adds "Open link in Eyeful" to the right-click menu of links, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane. It also adds "New Eyeful tab" to the icon's menu.
 ```
 
 declarativeNetRequestWithHostAccess

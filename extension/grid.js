@@ -5,6 +5,7 @@ import { SIGN_IN_HOSTS, popupAction } from './popups.js';
 import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
+import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
@@ -37,6 +38,9 @@ let settings = {
   iconsOnly: false,
   resizeInMedia: false,
 };
+let sessionId = sessionOf(location.href);
+let used = Date.now(); // when this tab was last in front, to know which one to go back to
+let group = null; // the name of the group that is open
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
 let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
@@ -45,9 +49,11 @@ let undoUntil = 0; // when the Undo button goes away; the Groups window still of
 
 /** Lets sites load inside this tab's panes. Scoped to this tab; other tabs keep their protection. */
 async function allowFraming(tabId) {
-  const stale = await chrome.declarativeNetRequest.getSessionRules();
+  // In this order, so a tab that opens in between is not mistaken for a closed one.
+  const rules = await chrome.declarativeNetRequest.getSessionRules();
+  const open = new Set((await gridTabs()).map((tab) => tab.id));
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: stale.map((rule) => rule.id),
+    removeRuleIds: rules.map((rule) => rule.id).filter((id) => id === tabId || !open.has(id)),
     addRules: [{
       id: tabId,
       condition: { tabIds: [tabId], resourceTypes: ['sub_frame'] },
@@ -93,7 +99,9 @@ const snapshot = () => ({
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
 
-const save = () => chrome.storage.local.set({ settings, pauseHidden, groups, ...snapshot() });
+const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), pauseHidden, group, used } });
+/** The settings and groups belong to all Eyeful tabs. */
+const saveShared = () => chrome.storage.local.set({ settings, groups });
 
 // ---------- panes ----------
 
@@ -289,6 +297,7 @@ function openPanes(set) {
   onlyActive = false;
   viewMuted = false;
   soundBefore = null;
+  group = set.name ?? null;
   mode = set.mode;
   sizes = set.sizes;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
@@ -302,15 +311,18 @@ function openPanes(set) {
 function runGroups(action, name, value) {
   let error;
   if (action === 'open') {
-    const group = groups.find((g) => g.name === name);
-    if (group) {
-      beforeGroup = panes.length ? snapshot() : null;
+    const found = groups.find((g) => g.name === name);
+    if (found) {
+      beforeGroup = panes.length ? { ...snapshot(), name: group } : null;
       undoUntil = Date.now() + 15000;
       setTimeout(render, 15100);
-      openPanes(group);
+      openPanes(found);
     } else {
       error = 'That group no longer exists.';
     }
+  } else if (action === 'openNew') {
+    const { name: opened, ...state } = groups.find((g) => g.name === name);
+    newSession({ state: { ...state, group: opened } });
   } else if (action === 'undo') {
     if (beforeGroup) openPanes(beforeGroup);
     beforeGroup = null;
@@ -318,13 +330,19 @@ function runGroups(action, name, value) {
   } else if (action !== 'list') {
     const result = changeGroups(groups, action, name, action === 'rename' ? value : snapshot());
     error = result.error;
-    groups = result.groups ?? groups;
-    save();
+    if (!error) {
+      const index = groups.findIndex((g) => g.name === name);
+      groups = result.groups;
+      if (action === 'save') group = groups.at(-1).name;
+      if (action === 'rename' && group === name) group = groups[index].name;
+      saveShared();
+      render();
+    }
   }
   return { groups, canUndo: beforeGroup !== null, error };
 }
 
-const refreshGroups = wireGroups(byId('groupsForm'), runGroups, () => byId('groupsDialog').close());
+const refreshGroups = wireGroups(byId('groupsForm'), runGroups, () => byId('groupsDialog').close(), 'Eyeful tab');
 byId('groups').onclick = () => {
   refreshGroups();
   byId('groupsDialog').showModal();
@@ -426,6 +444,9 @@ function render() {
   byId('watch').querySelector('.label').textContent = watching ? 'Exit full screen' : 'Full screen';
   byId('watch').title = watching ? 'Exit full screen (F11 or Esc)' : 'Fill the screen with the panes (F11)';
   byId('empty').hidden = panes.length > 0;
+  // The browser shows this on the tab, so several can be told apart.
+  const name = groups.some((g) => g.name === group) ? group : { media: 'Media', work: 'Work' }[mode];
+  document.title = `Eyeful: ${name}`;
   drawLabels(); // last, when everything has its final width
   save();
 }
@@ -564,13 +585,6 @@ window.addEventListener('message', (e) => {
   render();
 });
 
-chrome.runtime.onMessage.addListener(({ type, url, watch }, _sender, reply) => {
-  if (type !== 'add' || !isWebUrl(url)) return;
-  const pane = addPane(url, !watch, false);
-  if (pane && watch) select(pane);
-  reply(Boolean(pane));
-});
-
 // ---------- settings ----------
 
 const settingsForm = byId('settings');
@@ -611,6 +625,7 @@ settingsForm.onsubmit = async (e) => {
     iconsOnly: settingsForm.iconsOnly.checked,
     resizeInMedia: settingsForm.resizeInMedia.checked,
   };
+  saveShared();
   render();
   byId('settingsDialog').close();
 };
@@ -695,24 +710,54 @@ const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
 blockNewTabs(tabId);
 await allowFraming(tabId);
-const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden', 'groups', 'mode', 'sizes']);
-const { pending } = await chrome.storage.session.get('pending');
-await chrome.storage.session.remove('pending');
-if (LAYOUTS.includes(saved.layout)) layout = saved.layout;
-if (saved.mode === 'work') mode = 'work';
-sizes = readSizes(saved.sizes);
-settings = { ...settings, ...saved.settings };
-pauseHidden = saved.pauseHidden ?? true;
-groups = readGroups(saved.groups); // before any pane is added, because that saves
-// Refreshing the tab is not a new session, so it always keeps the panes.
-const refreshed = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-const reopen = settings.startup === 'last' || refreshed;
-const start = reopen ? (saved.panes ?? []).filter((p) => isWebUrl(p.url)) : [];
+
+const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
+const stored = await chrome.storage.local.get(['settings', 'groups', ...OLD_KEYS, keyOf(sessionId)]);
+settings = { ...settings, ...stored.settings };
+groups = readGroups(stored.groups);
+let saved = stored[keyOf(sessionId)];
+if (!saved && stored.panes) {
+  saved = stored;
+  await chrome.storage.local.remove(OLD_KEYS);
+}
+// A duplicated tab starts as a copy, then goes its own way.
+const duplicate = (await gridTabs()).some((tab) => tab.id !== tabId && sessionOf(tab.url) === sessionId);
+if (!sessionId || duplicate) {
+  sessionId = crypto.randomUUID();
+  history.replaceState(null, '', addressOf(sessionId));
+}
+const pendingKey = pendingKeyOf(sessionId);
+const { [pendingKey]: pending } = await chrome.storage.session.get(pendingKey);
+await chrome.storage.session.remove(pendingKey);
+
+if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;
+if (saved?.mode === 'work') mode = 'work';
+sizes = readSizes(saved?.sizes);
+pauseHidden = saved?.pauseHidden ?? true;
+group = saved?.group ?? null;
+const start = (saved?.panes ?? []).filter((p) => isWebUrl(p.url));
 if (!start.length && !pending) start.push({ url: settings.homepage, muted: false });
 for (const p of start) addPane(p.url, Boolean(p.muted), false);
-large = panes[saved.large] ?? panes[0] ?? null;
-if (pending) {
-  const pane = addPane(pending.url, !pending.watch && start.length > 0);
-  if (pane && pending.watch) select(pane);
+large = panes[saved?.large] ?? panes[0] ?? null;
+function addPage({ url, watch }, muted) {
+  const pane = isWebUrl(url) ? addPane(url, muted, false) : null;
+  if (pane && watch) select(pane);
+  return Boolean(pane);
 }
+if (pending) addPage(pending, !pending.watch && start.length > 0);
 render();
+
+chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  if (message.type === 'add' && message.tabId === tabId) reply(addPage(message, !message.watch));
+});
+// Another Eyeful tab changed something they share.
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (!changes.settings && !changes.groups) return;
+  if (changes.settings) settings = { ...settings, ...changes.settings.newValue };
+  if (changes.groups) groups = readGroups(changes.groups.newValue);
+  render();
+});
+window.addEventListener('focus', () => {
+  used = Date.now();
+  save();
+});
