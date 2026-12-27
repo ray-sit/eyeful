@@ -378,6 +378,7 @@ function showLive(on) {
   byId('tv').hidden = on;
   document.body.classList.toggle('live', on);
   for (const button of document.querySelectorAll('[data-live]')) button.textContent = on ? 'Hide the TV picture' : 'Show the TV picture';
+  mirror.classList.toggle('waiting', on); // until the first picture is here
   if (on) watchLive();
 }
 
@@ -393,6 +394,7 @@ async function watchLive() {
         const old = picture.src;
         picture.src = next;
         await picture.decode();
+        mirror.classList.remove('waiting');
         URL.revokeObjectURL(old);
       } catch {
         await new Promise((resolve) => { setTimeout(resolve, 1500); });

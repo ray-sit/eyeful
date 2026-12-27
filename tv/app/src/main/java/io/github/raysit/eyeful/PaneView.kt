@@ -149,12 +149,13 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     addView(message, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
 
-  /** A page keeps its zoom when the pane gets smaller, and its right side would be cut off. */
-  private val fit = Runnable { web.zoomBy(0.02f) } // as far out as the page goes: its full width
+  /** A page keeps its zoom when the pane gets smaller, and its right side would be cut off. So zoom out as far as it goes: its full width. */
+  private fun fit() { if (web.canZoomOut()) web.zoomBy(0.02f) }
+  private val fitSoon = Runnable(::fit)
 
   override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
     super.onSizeChanged(w, h, oldW, oldH)
-    for (wait in longArrayOf(300, 1500)) postDelayed(fit, wait) // the page needs a moment to take its new size
+    postDelayed(fitSoon, 300) // the page needs a moment to take its new size, and measure() sees to a slower one
   }
 
   private fun fail(why: String) {
@@ -269,18 +270,21 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   }
 
   /** Looks how the video plays, and calls back if that is news. */
-  fun measure(changed: () -> Unit) = web.evaluateJavascript(
-    """(() => { const v = $LARGEST; if (!v) return null; const q = v.getVideoPlaybackQuality();
-      return { height: v.videoHeight, frames: q.totalVideoFrames, dropped: q.droppedVideoFrames, paused: v.paused, waiting: !v.paused && v.readyState < 3 }; })()""",
-  ) { text ->
-    val now = try { JSONObject(text) } catch (_: JSONException) { null }
-    if (now.toString() != video.toString()) {
-      // Of the frames since last time, how many were too late.
-      val frames = (now?.optInt("frames") ?: 0) - (video?.optInt("frames") ?: 0)
-      val dropped = (now?.optInt("dropped") ?: 0) - (video?.optInt("dropped") ?: 0)
-      now?.put("late", if (frames > 0 && dropped >= 0) 100 * dropped / frames else 0)
-      video = now
-      changed()
+  fun measure(changed: () -> Unit) {
+    fit()
+    web.evaluateJavascript(
+      """(() => { const v = $LARGEST; if (!v) return null; const q = v.getVideoPlaybackQuality();
+        return { height: v.videoHeight, frames: q.totalVideoFrames, dropped: q.droppedVideoFrames, paused: v.paused, waiting: !v.paused && v.readyState < 3 }; })()""",
+    ) { text ->
+      val now = try { JSONObject(text) } catch (_: JSONException) { null }
+      if (now.toString() != video.toString()) {
+        // Of the frames since last time, how many were too late.
+        val frames = (now?.optInt("frames") ?: 0) - (video?.optInt("frames") ?: 0)
+        val dropped = (now?.optInt("dropped") ?: 0) - (video?.optInt("dropped") ?: 0)
+        now?.put("late", if (frames > 0 && dropped >= 0) 100 * dropped / frames else 0)
+        video = now
+        changed()
+      }
     }
   }
 
@@ -339,7 +343,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   fun pause() = web.onPause()
   fun resume() = web.onResume()
   fun destroy() {
-    removeCallbacks(fit)
+    removeCallbacks(fitSoon)
     removeAllViews()
     web.destroy()
   }
