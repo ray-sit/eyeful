@@ -135,22 +135,23 @@ const PEEK_GAP = 10;
 
 /**
  * The small pictures of the other panes in the Single view, in a strip at one side. They have the shape of the page
- * and are as large as fits, up to a limit. Each tile has its label at the top.
+ * and are as large as fits, up to a limit; rather a bit smaller than in a second line. Each has its label at the top.
+ * With more panes than that there are only names, without pictures.
  */
+const MAX_PICTURES = 4;
 function peekTiles(count, area, side) {
   const isUpright = side === 'right' || side === 'left';
   const [length, depth] = isUpright ? [area.height, area.width] : [area.width, area.height];
-  let width = Math.round(Math.min(320, area.width * 0.3));
-  let tile;
-  let per;
-  let thick;
-  for (;; width -= 8) {
-    tile = { width, height: Math.round((width * area.height) / area.width) + PEEK_LABEL };
+  const hasPictures = count <= MAX_PICTURES;
+  const sizes = [];
+  for (let width = Math.round(Math.min(320, area.width * 0.3)); !sizes.length || width >= 96; width -= 8) {
+    const tile = { width, height: hasPictures ? Math.round((width * area.height) / area.width) + PEEK_LABEL : 34 };
     const [along, across] = isUpright ? [tile.height, tile.width] : [tile.width, tile.height];
-    per = Math.max(1, Math.floor((length - PEEK_GAP) / (along + PEEK_GAP)));
-    thick = Math.ceil(count / per) * (across + PEEK_GAP) + PEEK_GAP;
-    if (thick <= depth * 0.45 || width <= 96) break;
+    const per = Math.max(1, Math.floor((length - PEEK_GAP) / (along + PEEK_GAP)));
+    sizes.push({ tile, per, thick: Math.ceil(count / per) * (across + PEEK_GAP) + PEEK_GAP });
   }
+  const fitting = sizes.filter(({ thick }) => thick <= depth * 0.45);
+  const { tile, per, thick } = fitting.find((size) => size.per >= count && size.tile.width >= 180) ?? fitting[0] ?? sizes.at(-1);
   const box = isUpright
     ? { ...area, x: side === 'right' ? area.x + area.width - thick : area.x, width: thick }
     : { ...area, y: side === 'bottom' ? area.y + area.height - thick : area.y, height: thick };
@@ -161,7 +162,7 @@ function peekTiles(count, area, side) {
     const across = PEEK_GAP + Math.floor(i / per) * ((isUpright ? tile.width : tile.height) + PEEK_GAP);
     return { ...tile, x: box.x + (isUpright ? across : along), y: box.y + (isUpright ? along : across) };
   });
-  return { box, tiles };
+  return { box, tiles, hasPictures };
 }
 
 const MARGIN = 10; // around the floating tools
@@ -192,4 +193,4 @@ const readZoom = (saved) => (ZOOMS.includes(saved) ? saved : 1);
 /** The next size of a page, up (1) or down (-1), or back to normal (0). */
 const stepZoom = (zoom, step) => (step ? ZOOMS[ZOOMS.indexOf(zoom) + Math.sign(step)] ?? zoom : 1);
 
-module.exports = { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom };
+module.exports = { MAX_PICTURES, PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom };

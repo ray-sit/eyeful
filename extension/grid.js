@@ -1,4 +1,4 @@
-import { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
+import { MAX_PICTURES, PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
 import { isWebUrl, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
@@ -44,6 +44,7 @@ let syncScroll = false; // only in the Work mode
 let hasPeeked = false; // the same for the other panes at the side of the Single view
 let peeking = false; // they show
 let peeked = []; // which ones
+let altHeld = false; // Alt on its own shows them too
 let hasArranged = false; // the user has moved a pane in the Custom layout, so needs no hint
 let tools = readTools(); // where the floating tools are, and whether they are shrunk
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
@@ -278,7 +279,7 @@ function setMode(value) {
 function select(pane) {
   active = pane;
   large = pane;
-  peeking = false;
+  peeking = altHeld; // then you can go on choosing
   render();
   showBadge(pane);
   pane.frame.focus();
@@ -363,12 +364,14 @@ const commands = {
     if (active === pane) active = panes[Math.min(index, panes.length - 1)] ?? null;
     if (large === pane) large = panes[0] ?? null;
     if (!panes.length) onlyActive = false;
+    const hadFocus = document.activeElement === pane.frame;
     pane.frame.remove();
     pane.header.remove();
     pane.edge.remove();
     if (!muted) keepSound();
     if (barHides()) flashTopbar(4000); // the Undo button is in it
     render();
+    if (hadFocus) active?.frame.focus();
   },
 };
 
@@ -754,7 +757,7 @@ function render() {
   drawDividers(canResize() && !watching ? arranged.dividers : []);
 
   peeking &&= canPeek() && area.width > 0 && area.height > headerHeight;
-  peeked = peeking ? panes.filter((pane) => pane !== active) : [];
+  peeked = peeking && panes.length <= MAX_PICTURES ? panes.filter((pane) => pane !== active) : [];
   panes.forEach((pane, i) => {
     pane.header.hidden = !isShown(pane);
     pane.edge.hidden = true;
@@ -893,7 +896,7 @@ const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== fa
 function tell(target, pane) {
   if (!target) return;
   const paused = settings.pauseHidden && mode === 'media' && !isShown(pane) && !peeked.includes(pane) && isMuted(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane) }, '*');
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane), altPeeks: canPeek() }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -909,6 +912,7 @@ window.addEventListener('message', (e) => {
   if (!pane) return;
   const { type, url } = e.data;
   if (type === 'key') return void shortcut(e.data.code, e.data.shift);
+  if (type === 'alt') return void followAlt(e.data.is);
   if (type === 'contextmenu') return void (contextMenuAt = Date.now());
   if (type === 'blocked') return block(pane, url);
   if (type === 'open' && isWebUrl(url)) return addPane(url, true, false), render();
@@ -1005,7 +1009,7 @@ function shortcut(code, shift) {
 /** What the top bar says about something you cannot see, until you have done it once. */
 function hintNow() {
   if (panes.length < 2) return '';
-  if (onlyActive) return hasPeeked ? '' : `Move the mouse to the ${peekSide()} edge to see the other panes`;
+  if (onlyActive) return hasPeeked ? '' : `Hold Alt, or move the mouse to the ${peekSide()} edge, to see all panes`;
   return layout === 'custom' && !hasArranged ? 'Drag a pane’s number to an edge of another pane' : '';
 }
 
@@ -1036,17 +1040,18 @@ function placePeek() {
   strip.hidden = back.hidden = !peeking;
   if (!peeking) return;
   const { page } = active;
-  const { box, tiles } = peekTiles(peeked.length, page, peekSide());
+  const { box, tiles, hasPictures } = peekTiles(panes.length, page, peekSide());
   for (const el of [strip, back]) Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
-  peeked.forEach((pane, i) => {
+  peeked.forEach((pane) => {
+    const tile = tiles[panes.indexOf(pane)];
     const zoom = mode === 'work' ? pane.zoom : 1;
     Object.assign(pane.frame.style, {
-      left: `${tiles[i].x}px`, top: `${tiles[i].y + PEEK_LABEL}px`, width: `${page.width / zoom}px`, height: `${page.height / zoom}px`,
-      transform: `scale(${(tiles[i].width / page.width) * zoom})`,
+      left: `${tile.x}px`, top: `${tile.y + PEEK_LABEL}px`, width: `${page.width / zoom}px`, height: `${page.height / zoom}px`,
+      transform: `scale(${(tile.width / page.width) * zoom})`,
     });
   });
-  const cards = peeked.map((pane, i) => ({
-    id: pane, number: panes.indexOf(pane) + 1, title: pane.title || pane.url, isAudible: !isMuted(pane), ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
+  const cards = panes.map((pane, i) => ({
+    id: pane, number: i + 1, title: pane.title || pane.url, isAudible: !isMuted(pane), isCurrent: pane === active, hasPicture: hasPictures, ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
   }));
   drawPeek(strip, cards, select);
 }
@@ -1064,6 +1069,7 @@ function stopPeekTimer() {
   peekTimer = null;
 }
 function leavePeek() {
+  if (altHeld) return;
   stopPeekTimer();
   byId('peekShield').hidden = true;
   if (peeking) setPeeking(false);
@@ -1079,6 +1085,29 @@ byId('peekEdge').onmousemove = (e) => {
 };
 byId('peekShield').onmousemove = leavePeek;
 document.documentElement.addEventListener('mouseleave', leavePeek);
+
+/** Holding Alt for a moment shows them too. Another key soon after it makes it a shortcut, which should not. */
+let altTimer = null;
+let altWatch = null;
+function followAlt(is) {
+  if (is === 'other' && altHeld) return;
+  clearTimeout(altTimer);
+  altTimer = null;
+  if (is === 'down') {
+    if (altHeld || !canPeek() || document.querySelector('dialog[open]')) return;
+    altTimer = setTimeout(() => {
+      if (!canPeek() || !document.hasFocus()) return;
+      altHeld = true;
+      altWatch = setInterval(() => document.hasFocus() || followAlt('up'), 200); // Alt+Tab: it comes up elsewhere
+      stopPeekTimer();
+      setPeeking(true);
+    }, 300);
+  } else if (altHeld) {
+    altHeld = false;
+    clearInterval(altWatch);
+    setPeeking(false);
+  }
+}
 
 function setOnlyActive(on) {
   if (on && !soundPane()) viewMuted = false;
@@ -1149,7 +1178,14 @@ const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
   || (e.altKey && !e.ctrlKey && e.shiftKey && /^Arrow(Up|Down)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
+const altState = (e) => (e.key !== 'Alt' ? (e.altKey ? 'other' : 'up') : e.ctrlKey || e.shiftKey || e.metaKey ? null : 'down');
+window.addEventListener('keyup', (e) => {
+  if (e.key !== 'Alt') return;
+  if (altHeld) e.preventDefault(); // or the browser goes to its menu
+  followAlt('up');
+});
 window.addEventListener('keydown', (e) => {
+  if (!e.repeat && altState(e)) followAlt(altState(e));
   const dialog = document.querySelector('dialog[open]');
   if (e.key === 'Escape' && watching && e.target.localName !== 'input' && !dialog) setWatching(false);
   if (dialog || !isShortcut(e)) return;

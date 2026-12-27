@@ -91,6 +91,7 @@ let sitesTimer = null;
 let peeking = false; // the other panes show at the side of the Single view
 let peek = null; // then { box, cards }
 let peekWait = 0; // how often in a row the mouse was at that edge; below 0 until it has left
+let altSince = 0; // when Alt went down on its own, until it comes up; held for a moment it shows them too
 let hasPeeked = false; // so the user needs no hint for it
 let badgeTimer = null;
 let menuOpen = false;
@@ -340,18 +341,18 @@ const canPeek = () => onlyActive && panes.length > 1;
 function placePeek() {
   const area = findPane(activeId)?.page;
   peeking &&= canPeek() && area.width > 0 && area.height > 0; // a minimized window has no size
-  const others = peeking ? panes.filter((p) => p.id !== activeId) : [];
-  const isNew = others.some((p) => !p.peeked);
+  const { box, tiles, hasPictures } = peeking ? peekTiles(panes.length, area, peekSide()) : {};
+  const others = hasPictures ? panes.filter((p) => p.id !== activeId) : [];
+  const isNew = peek?.current !== activeId || others.some((p) => !p.peeked);
   for (const p of panes) p.peeked = others.includes(p);
   if (!peeking) {
     peek = null;
     return peekView.setVisible(false);
   }
-  const { box, tiles } = peekTiles(others.length, area, peekSide());
   peekView.setBounds(box);
   if (isNew) win.contentView.addChildView(peekView); // above the page, and the pictures above this
-  others.forEach((p, i) => {
-    const { x, y, width, height } = tiles[i];
+  others.forEach((p) => {
+    const { x, y, width, height } = tiles[panes.indexOf(p)];
     p.peekZoom = Math.max(0.25, width / area.width); // so it looks the same as when it is large
     p.view.setBounds({ x, y: y + PEEK_LABEL, width, height: height - PEEK_LABEL });
     if (isNew) win.contentView.addChildView(p.view);
@@ -363,8 +364,9 @@ function placePeek() {
   peekView.setVisible(true);
   peek = {
     box,
-    cards: others.map((p, i) => ({
-      id: p.id, number: panes.indexOf(p) + 1, title: p.title || p.url, isAudible: !isMuted(p), ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
+    current: activeId,
+    cards: panes.map((p, i) => ({
+      id: p.id, number: i + 1, title: p.title || p.url, isAudible: !isMuted(p), isCurrent: p.id === activeId, hasPicture: hasPictures, ...tiles[i], x: tiles[i].x - box.x, y: tiles[i].y - box.y,
     })),
   };
 }
@@ -405,7 +407,7 @@ const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== fa
 /** What the top bar says about something you cannot see, until you have done it once. */
 function hintNow() {
   if (panes.length < 2) return '';
-  if (onlyActive) return hasPeeked ? '' : `Move the mouse to the ${peekSide()} edge to see the other panes`;
+  if (onlyActive) return hasPeeked ? '' : `Hold Alt, or move the mouse to the ${peekSide()} edge, to see all panes`;
   return layout === 'custom' && !hasArranged ? 'Drag a pane’s number to an edge of another pane' : '';
 }
 
@@ -523,7 +525,7 @@ function select(pane) {
   activeId = pane.id;
   largeId = pane.id;
   if (peeking) peekWait = -1; // not again until the mouse has left the edge
-  peeking = false;
+  peeking = isAltHeld(); // then you can go on choosing
   relayout();
   showBadge(pane);
   pane.view.webContents.focus();
@@ -1085,6 +1087,9 @@ function isAtPager(x, y) {
   return panel.axis === 'y' ? y >= panel.y + panel.height - 3 : x >= panel.x + panel.width - 3;
 }
 
+/** Whether Alt is held long enough to ask for the other panes, and is not the start of another shortcut. */
+const isAltHeld = () => altSince > 0 && Date.now() - altSince >= 300 && canPeek() && !dialog && !menuOpen && !editing;
+
 /** Whether the mouse asks for the other panes in the Single view: it rests at the edge, or is on their pictures. */
 function wantsPeek(x, y) {
   const area = findPane(activeId)?.page;
@@ -1117,7 +1122,7 @@ function updateReveal() {
   wasUnder = under;
   const pane = editing || dragging ? revealedId : settled ? under : null;
   const pager = watching && hovering && !pane && isAtPager(x - b.x, y - b.y);
-  const others = hovering && wantsPeek(x - b.x, y - b.y);
+  const others = isAltHeld() || (hovering && wantsPeek(x - b.x, y - b.y));
   if (reveal !== topbarRevealed || pane !== revealedId || pager !== pagerRevealed || others !== peeking) {
     peeking = others;
     hasPeeked ||= others;
@@ -1356,8 +1361,25 @@ function shortcutFor(input, pane) {
   return name ? [name, activeId] : null;
 }
 
+/** Keeps track of Alt on its own. Another key soon after it makes it a shortcut, which should not show the panes. */
+function followAlt({ type, key, alt, control, shift, meta }) {
+  if (key !== 'Alt') {
+    if (type === 'keyDown' && (!alt || !isAltHeld())) altSince = 0;
+  } else if (type === 'keyDown') {
+    if (!altSince && !control && !shift && !meta) altSince = Date.now();
+  } else {
+    const wasHeld = isAltHeld();
+    altSince = 0;
+    if (!wasHeld || !peeking) return;
+    peekWait = -1;
+    peeking = false;
+    relayout();
+  }
+}
+
 function handleShortcuts(wc, pane) {
   wc.on('before-input-event', (event, input) => {
+    if (!input.isAutoRepeat) followAlt(input);
     if (input.type !== 'keyDown') return;
     const shortcut = shortcutFor(input, pane);
     if (!shortcut) return;
@@ -1434,6 +1456,7 @@ function createWindow() {
   win.contentView.addChildView(topbarView);
   win.maximize();
 
+  win.on('blur', () => { altSince = 0; }); // Alt+Tab: it comes up elsewhere
   win.on('resize', () => {
     hideSuggestions();
     closeLayoutMenu();

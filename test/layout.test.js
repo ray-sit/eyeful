@@ -190,4 +190,8 @@ test('the small pictures of the other panes fit in a strip at the side', () => {
   const { box, tiles } = peekTiles(2, { x: 0, y: 74, width: 1440, height: 740 }, 'right');
   expect(box).toEqual({ x: 1100, y: 74, width: 340, height: 740 });
   expect(tiles[0].width).toBe(320);
+  const four = peekTiles(4, { x: 0, y: 74, width: 1440, height: 740 }, 'left').tiles;
+  expect(new Set(four.map((t) => t.x)).size).toBe(1); // smaller, but still in one line
+  const five = peekTiles(5, { x: 0, y: 74, width: 1440, height: 740 }, 'left');
+  expect([five.hasPictures, five.tiles[0].height, five.box.width]).toEqual([false, 34, 340]);
 });
