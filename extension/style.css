@@ -46,10 +46,19 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 @container (max-width: 360px) {
   [data-run=back], [data-run=forward] { display: none; }
 }
+@container (max-width: 240px) {
+  [data-run=home] { display: none; }
+}
+@container (max-width: 205px) {
+  [data-run=reload] { display: none; }
+}
 .header.failed input { color: #ff9a8f; }
-/* Lies under the panes of the panel, so only its scroll bar shows beside them. */
-.panel-scroll { position: absolute; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #5b6374 #15171c; }
-.panel-scroll.across { overflow: auto hidden; }
+/* The page buttons at the end of the panel in the Focus view. */
+.pager { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; background: #1d2027; }
+.pager.across { flex-direction: column; }
+.pager span { min-width: 28px; color: #b9bfca; font-size: 12px; text-align: center; }
+.settings label[for=perPage] { display: block; margin: 18px 0 6px; }
+.settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: #121419; color: inherit; font: inherit; }
 #panel[data-side=left] svg { transform: scaleX(-1); }
 #panel[data-side=bottom] svg { transform: rotate(90deg); }
 #panel[data-side=top] svg { transform: rotate(-90deg); }
@@ -109,4 +118,8 @@ body:not(.watching) .hot-edge { display: none; }
 .pane-edge { position: absolute; height: 8px; z-index: 1; }
 .watching .header { z-index: 2; box-shadow: 0 2px 8px #000a; }
 .watching .header:not(.revealed):not(:has(input:focus)) { display: none; }
+/* In full screen only the last few pixels at the edge of the screen wait for the mouse. */
+.watching .pager:not(.revealed) { opacity: 0; }
+.watching .pager:not(.revealed, .across) { height: 3px !important; margin-top: 25px; }
+.watching .pager.across:not(.revealed) { width: 3px !important; margin-left: 25px; }
 .watching .topbar:not(.revealed):not(:has(:focus-visible)) { visibility: hidden; }

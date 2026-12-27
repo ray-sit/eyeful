@@ -2,7 +2,7 @@
 
 const VIDEO_RATIO = 16 / 9;
 const PANEL_SIDES = ['right', 'bottom', 'left', 'top']; // where the focus layout can put the other panes
-const SMALLEST = 0.75; // of the size that suits a video, before the panel scrolls instead
+const SMALLEST = 0.75; // of the size that suits a video, before the panel gets pages instead
 
 /** Column count that gives a 16:9 video the largest picture in each cell. */
 function bestColumns(count, area, headerHeight) {
@@ -32,10 +32,12 @@ function edges(sizes, start, size, count, usual = Array(count).fill(1)) {
 /**
  * mode: 'auto' | 'columns' | 'rows' | 'focus' (first pane large, the rest in a panel on one side).
  * Returns the cells, and the dividers between them. `sizes` holds what moveDivider returned, by divider key.
- * If the panel has more panes than fit, `panel` describes how it scrolls: its place, how long its content
- * is and how far it is scrolled. `scroll` asks for a position, and `bar` keeps room for a scroll bar.
+ * If the panel has more panes than fit, it shows a page of them and the cells of the others are null. `panel`
+ * then says which page it is, how many panes a page has (`per`) and where its buttons go, which are `pager`
+ * thick and take room from the panes unless `overlay`. `start` asks for the page with that pane, and
+ * `perPage` sets the panes on a page; 0 is as many as fit.
  */
-function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', scroll = 0, bar = 0 } = {}) {
+function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, side = 'right', start = 0, perPage = 0, pager = 0, overlay = false } = {}) {
   const cells = [];
   const dividers = [];
   let panel = null;
@@ -60,20 +62,27 @@ function arrange(mode, count, area, { gap = 0, headerHeight = 0, sizes = {}, sid
     });
   }
 
-  /** One line of panes, which scrolls if they would get too small. */
+  /** One line of panes, in pages if they would get too small. */
   function line(box, axis, panes, key) {
-    const [at, length, across] = axis === 'x' ? ['x', 'width', 'height'] : ['y', 'height', 'width'];
+    const [at, length] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
     const best = (width, height) => (axis === 'x' ? (height - headerHeight) * VIDEO_RATIO : width / VIDEO_RATIO + headerHeight);
-    if (panes === 1 || panes * best(box.width, box.height) * SMALLEST <= box[length]) {
+    const room = ({ width, height, [length]: size }) => (
+      perPage || Math.max(1, Math.floor(size / (best(width, height) * SMALLEST)) || 1)
+    );
+    if (panes <= room(box)) {
       cells.push(...split(box, axis, panes, key));
       return;
     }
-    const inner = { ...box, [across]: box[across] - bar };
-    const size = Math.round(best(inner.width, inner.height));
-    const content = panes * size - gap;
-    const offset = Math.round(Math.max(0, Math.min(scroll, content - box[length])));
-    panel = { ...box, axis, content, offset };
-    for (let i = 0; i < panes; i++) cells.push({ ...inner, [at]: box[at] + i * size - offset, [length]: size - gap });
+    const inner = { ...box, [length]: box[length] - (overlay ? 0 : pager) };
+    const per = room(inner);
+    const pages = Math.ceil(panes / per);
+    const page = Math.max(0, Math.min(Math.floor(start / per), pages - 1));
+    const before = dividers.length;
+    // A last page with fewer panes keeps their size, so nothing jumps between pages.
+    const places = split(inner, axis, per, `${key}:${per}`);
+    dividers.splice(before + Math.min(per, panes - page * per) - 1);
+    for (let i = 0; i < panes; i++) cells.push(places[i - page * per] ?? null);
+    panel = { ...box, [at]: box[at] + box[length] - pager, [length]: pager, axis, page, pages, per };
   }
 
   const key = `${mode}:${count}`;

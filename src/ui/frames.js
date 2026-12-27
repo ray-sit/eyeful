@@ -3,7 +3,7 @@ const template = document.getElementById('header');
 const headers = new Map(); // pane id -> header element
 
 const drawDividers = wireDividers(({ key, index }, position) => browser.run('resize', null, { key, index, position }));
-const drawPanel = wirePanel((offset) => browser.run('scrollPanel', null, offset));
+const drawPanel = wirePanel((step) => browser.run('turnPanel', null, step));
 
 function createHeader(id) {
   const el = template.content.firstElementChild.cloneNode(true);
@@ -36,7 +36,7 @@ function createHeader(id) {
 }
 
 function update(el, pane, index, state) {
-  const { x, width } = pane.cell;
+  const { x, width } = pane.cell ?? { x: 0, width: 0 }; // it has not been shown yet
   Object.assign(el.style, { left: `${x}px`, top: `${pane.headerY}px`, width: `${width}px` });
   el.classList.toggle('active', pane.id === state.activeId);
   el.classList.toggle('failed', Boolean(pane.error));
@@ -92,7 +92,7 @@ browser.onState((state) => {
     update(el, pane, i, state);
   });
   drawDividers(state.dividers);
-  drawPanel(state.panel);
+  drawPanel(state.panel?.hidden ? null : state.panel);
   document.getElementById('empty').hidden = state.panes.length > 0;
 });
 

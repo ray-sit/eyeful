@@ -1,11 +1,12 @@
 const form = document.getElementById('settings');
 
-browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia }) => {
+browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, perPage }) => {
   form.homepage.value = homepage;
   form.workHomepage.value = workHomepage;
   form.startup.value = startup;
   form.iconsOnly.checked = iconsOnly;
   form.resizeInMedia.checked = resizeInMedia;
+  form.perPage.value = perPage;
   form.homepage.select();
 });
 
@@ -17,6 +18,7 @@ form.onsubmit = async (e) => {
     startup: form.startup.value,
     iconsOnly: form.iconsOnly.checked,
     resizeInMedia: form.resizeInMedia.checked,
+    perPage: Number(form.perPage.value),
   });
   if (error) {
     document.getElementById('error').textContent = error.message;

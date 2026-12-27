@@ -54,6 +54,12 @@
   <p class="hint">Try this if a site looks signed out in a pane, then reload the pane. Each site gets only its own cookies.</p>
   <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
   <p class="hint">In Work mode you always can: drag the bars between panes.</p>
+  <label for="perPage">Panes on each page of the Focus panel</label>
+  <select id="perPage">
+    <option value="0">As many as fit comfortably</option>
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
+    <option value="15">All of them, without pages</option>
+  </select>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
   <p class="hint">This also happens when the text does not fit.</p>
   <p id="error" role="alert"></p>
@@ -97,6 +103,7 @@
   <tr><th colspan="2" scope="rowgroup" class="heading">Panes</th></tr>
   <tr><th scope="row">Alt+1 to 9</th><td>Go to that pane</td></tr>
   <tr><th scope="row">Alt+, and Alt+.</th><td>Previous or next pane</td></tr>
+  <tr><th scope="row">Alt+Page Up or Page Down</th><td>Turn the page of the Focus panel</td></tr>
   <tr><th scope="row">F5 or Ctrl+R</th><td>Reload this pane</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
   <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, from any tab</td></tr>

@@ -81,18 +81,51 @@ test('the focus panel can be on any side, and fills it while the panes fit', () 
   }
 });
 
-test('a crowded focus panel scrolls instead of shrinking its panes', () => {
+test('a crowded focus panel gets pages instead of shrinking its panes', () => {
   for (const side of PANEL_SIDES) {
     const [at, length] = ['right', 'left'].includes(side) ? ['y', 'height'] : ['x', 'width'];
-    const options = { gap: 6, headerHeight: 34, side, bar: 12 };
+    const options = { gap: 6, headerHeight: 34, side, pager: 28 };
     const first = arrange('focus', 16, area, options);
+    const { per, pages } = first.panel;
+    expect(first.panel.page).toBe(0);
+    expect(pages).toBe(Math.ceil(15 / per));
     expect(first.cells).toHaveLength(16);
-    expect(first.panel.offset).toBe(0);
-    expect(first.cells[1][at]).toBe(area[at]);
-    const { width, height } = first.cells[1];
-    expect(width / (height - 34)).toBeCloseTo(16 / 9, 0);
-    const last = arrange('focus', 16, area, { ...options, scroll: 1e6 });
-    expect(last.cells[15][at] + last.cells[15][length]).toBe(area[at] + area[length]);
-    expect(last.cells[0]).toEqual(first.cells[0]); // the large pane stays where it is
+    expect(first.cells.filter(Boolean)).toHaveLength(per + 1);
+    expect(first.cells[per][at] + first.cells[per][length]).toBe(first.panel[at]); // the buttons come after the panes
+    expect(first.panel[at] + first.panel[length]).toBe(area[at] + area[length]);
+
+    // Every pane is on exactly one page, always in the same places, and the large one stays where it is.
+    const seen = [];
+    for (let page = 0; page < pages; page++) {
+      const { cells, dividers } = arrange('focus', 16, area, { ...options, start: page * per });
+      expect(cells[0]).toEqual(first.cells[0]);
+      const shown = cells.flatMap((cell, i) => (cell && i ? [i] : []));
+      shown.forEach((i, place) => expect(cells[i]).toEqual(first.cells[place + 1]));
+      expect(dividers).toHaveLength(shown.length); // one beside the large pane, the others between the panes
+      seen.push(...shown);
+    }
+    expect(seen).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(arrange('focus', 16, area, { ...options, start: 99 }).panel.page).toBe(pages - 1); // after closing panes
   }
+});
+
+test('the panes on each page of the focus panel can be chosen', () => {
+  const pagesWith = (perPage, count = 7) => arrange('focus', count, area, { perPage, pager: 28 }).panel?.pages;
+  expect(pagesWith(1)).toBe(6);
+  expect(pagesWith(4)).toBe(2);
+  expect(pagesWith(6)).toBe(undefined); // they all fit on one
+  expect(pagesWith(15, 16)).toBe(undefined);
+});
+
+test('in full screen the page buttons lie over the panes', () => {
+  const { cells, panel } = arrange('focus', 16, area, { pager: 28, overlay: true });
+  const last = cells.findLast(Boolean);
+  expect(last.y + last.height).toBe(area.y + area.height);
+  expect(panel.y + panel.height).toBe(area.y + area.height);
+});
+
+test('a window without any room still gives every pane a page', () => {
+  const { cells, panel } = arrange('focus', 5, { x: 0, y: 0, width: 0, height: 0 }, { headerHeight: 34, pager: 28 });
+  expect(cells).toHaveLength(5);
+  expect(panel?.per ?? 1).toBeGreaterThan(0);
 });

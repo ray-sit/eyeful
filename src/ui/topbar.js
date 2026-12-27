@@ -73,7 +73,7 @@ browser.onState((state) => {
   byId('panel').querySelector('.label').textContent = `Panel: ${state.side}`;
   byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[state.side]}. Click to move them.`;
   byId('syncScroll').hidden = state.mode !== 'work';
-  byId('pauseHidden').hidden = !state.onlyActive || state.mode === 'work';
+  byId('pauseHidden').hidden = !(state.onlyActive || state.panel) || state.mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === state.mode);
     button.setAttribute('aria-pressed', button.dataset.mode === state.mode);

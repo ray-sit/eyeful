@@ -368,7 +368,7 @@ function paneShim(signInHosts) {
   }, true);
 
   const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
-    || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code))
+    || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM|PageUp|PageDown)$/.test(e.code))
     // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
     || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
   window.addEventListener('keydown', (e) => {

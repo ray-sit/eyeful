@@ -14,7 +14,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
-const SCROLLBAR = 12;
+const PAGER = 28; // the page buttons of the Focus panel
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
 // default would cover only that first site.
@@ -37,13 +37,16 @@ let mode = 'media'; // or 'work': panes can be resized, sound does not follow, a
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
 let side = 'right'; // where the focus layout puts the other panes
-let panelScroll = 0; // how far those panes are scrolled, if they do not all fit
+let panel = null; // which page of those panes shows, if they do not all fit
+let panelStart = 0; // the first of them on that page
+let offPage = new Set(); // the panes on its other pages
 let settings = {
   homepage: 'https://www.youtube.com/',
   workHomepage: 'https://www.google.com/',
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
+  perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
 };
 let sessionId = sessionOf(location.href);
 let used = Date.now(); // when this tab was last in front, to know which one to go back to
@@ -348,7 +351,7 @@ function openPanes(set) {
   mode = set.mode;
   sizes = set.sizes;
   side = set.side;
-  panelScroll = 0;
+  panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   for (const p of set.panes) addPane(p.url, Boolean(p.muted), false);
@@ -400,7 +403,8 @@ byId('undoGroup').onclick = () => runGroups('undo');
 
 // ---------- drawing ----------
 
-const isShown = (pane) => !onlyActive || pane === active;
+const isInView = (pane) => !onlyActive || pane === active;
+const isShown = (pane) => isInView(pane) && !offPage.has(pane);
 
 let watching = false;
 let holdUntil = 0;
@@ -441,10 +445,12 @@ const drawDividers = wireDividers((divider, position) => {
   render();
 });
 
-const drawPanel = wirePanel((offset) => {
-  panelScroll = offset;
+function turnPanel(step) {
+  if (!panel) return;
+  panelStart = Math.max(0, Math.min(panel.pages - 1, panel.page + step)) * panel.per;
   render();
-});
+}
+const drawPanel = wirePanel(turnPanel);
 
 /** Buttons lose their text if the user prefers that, or if it does not fit. */
 function drawLabels() {
@@ -459,17 +465,25 @@ function render() {
   const top = watching ? 0 : TOPBAR_HEIGHT;
   const headerHeight = watching ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
-  const shown = panes.filter(isShown);
+  const inView = panes.filter(isInView);
   // The large pane takes the first cell; the others keep their order. Only this list is sorted:
   // moving an iframe in the document would reload it.
-  if (layout === 'focus' && shown.includes(large)) shown.sort((a, b) => (b === large) - (a === large));
+  if (layout === 'focus' && inView.includes(large)) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
-  const { cells, dividers, panel } = arrange(layout, shown.length, area, {
-    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side, scroll: panelScroll, bar: watching ? 0 : SCROLLBAR,
+  const arranged = arrange(layout, inView.length, area, {
+    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching,
   });
-  panelScroll = panel?.offset ?? 0;
-  drawPanel(watching ? null : panel);
-  drawDividers(canResize() && !watching ? dividers : []);
+  panel = arranged.panel;
+  offPage = new Set(inView.filter((_, i) => !arranged.cells[i]));
+  const cells = arranged.cells.filter(Boolean);
+  const shown = inView.filter((pane) => !offPage.has(pane));
+  if (offPage.has(active)) { // shortcuts should not act on a pane you cannot see
+    if (document.activeElement === active.frame) large.frame.focus();
+    active = large;
+  }
+  drawPanel(panel);
+  drawDividers(canResize() && !watching ? arranged.dividers : []);
 
   panes.forEach((pane, i) => {
     pane.header.hidden = !isShown(pane);
@@ -586,7 +600,7 @@ function drawChips() {
   byId('panel').querySelector('.label').textContent = `Panel: ${side}`;
   byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
   byId('syncScroll').hidden = mode !== 'work';
-  byId('pauseHidden').hidden = !onlyActive || mode === 'work';
+  byId('pauseHidden').hidden = !(onlyActive || panel) || mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.classList.toggle('on', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -685,6 +699,7 @@ byId('openSettings').onclick = async () => {
   settingsForm.startup.value = settings.startup;
   settingsForm.iconsOnly.checked = settings.iconsOnly;
   settingsForm.resizeInMedia.checked = settings.resizeInMedia;
+  settingsForm.perPage.value = settings.perPage;
   byId('error').textContent = '';
   byId('settingsDialog').showModal();
 };
@@ -714,6 +729,7 @@ settingsForm.onsubmit = async (e) => {
     startup: settingsForm.startup.value,
     iconsOnly: settingsForm.iconsOnly.checked,
     resizeInMedia: settingsForm.resizeInMedia.checked,
+    perPage: Number(settingsForm.perPage.value),
   };
   saveShared();
   render();
@@ -730,6 +746,8 @@ function shortcut(code, shift) {
   if (code === 'KeyM') return active && commands.mute(active);
   if (code === 'Comma') return selectNext(-1);
   if (code === 'Period') return selectNext(1);
+  if (code === 'PageUp') return turnPanel(-1);
+  if (code === 'PageDown') return turnPanel(1);
   const pane = panes[Number(code.at(-1)) - 1];
   if (pane) (shift ? commands.solo : select)(pane);
 }
@@ -746,7 +764,7 @@ byId('next').onclick = () => selectNext(1);
 byId('single').onclick = () => setOnlyActive(true);
 byId('panel').onclick = () => {
   side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
-  panelScroll = 0;
+  panelStart = 0;
   render();
 };
 byId('syncScroll').onclick = () => {
@@ -771,7 +789,7 @@ for (const button of document.querySelectorAll('[data-layout]')) {
   };
 }
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
-  || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM)$/.test(e.code))
+  || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|KeyM|PageUp|PageDown)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 window.addEventListener('keydown', (e) => {
@@ -801,10 +819,15 @@ document.querySelector('.hot-edge').onmousemove = (e) => {
   });
   if (below) revealHeader(below);
 };
+// The page buttons of the Focus panel wait at the edge of the screen in the same way.
+const pager = document.querySelector('.pager');
+pager.onmousemove = () => pager.classList.add('revealed');
+pager.onmouseleave = () => pager.classList.remove('revealed');
 let flashUntil = 0;
 const hideTopbar = () => {
   if (Date.now() >= flashUntil) topbar.classList.remove('revealed');
   revealHeader(null);
+  pager.classList.remove('revealed');
 };
 function revealHeader(pane) {
   for (const p of panes) p.header.classList.toggle('revealed', p === pane);

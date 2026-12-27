@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
+  perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
 };
 const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
 const ICON = path.join(__dirname, 'icon.ico');
@@ -20,7 +21,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
-const SCROLLBAR = 12;
+const PAGER = 28; // the page buttons of the Focus panel
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
@@ -40,8 +41,10 @@ let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
 let dividers = [];
 let side = 'right'; // where the focus layout puts the other panes
-let panel = null; // how those panes scroll, if they do not all fit
-let panelScroll = 0;
+let panel = null; // which page of those panes shows, if they do not all fit
+let panelStart = 0; // the first of them on that page
+let offPage = new Set(); // ids of the panes on its other pages
+let pagerRevealed = false; // in full screen
 let previousLayout = 'auto'; // what Enlarge goes back to
 let largeId = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
@@ -65,6 +68,8 @@ let saveTimer = null;
 
 const statePath = () => path.join(app.getPath('userData'), 'state.json');
 
+const readPerPage = (value) => (Number.isInteger(value) && value > 0 && value < MAX_PANES ? value : 0);
+
 function loadState() {
   try {
     const saved = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
@@ -82,6 +87,7 @@ function loadState() {
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
         resizeInMedia: saved.settings?.resizeInMedia === true,
+        perPage: readPerPage(saved.settings?.perPage),
       },
       groups: readGroups(saved.groups),
       panes: (Array.isArray(saved.panes) ? saved.panes : [])
@@ -128,17 +134,24 @@ function relayout() {
   const top = watching ? 0 : TOPBAR_HEIGHT;
   const headerHeight = watching ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
-  const shown = panes.filter(isShown);
-  const large = shown.find((p) => p.id === largeId);
+  const inView = panes.filter(isInView);
+  const large = inView.find((p) => p.id === largeId);
   // The large pane takes the first cell; the others keep their order.
-  if (layout === 'focus' && large) shown.sort((a, b) => (b === large) - (a === large));
+  if (layout === 'focus' && large) inView.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
-  const arranged = arrange(layout, shown.length, area, {
-    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side, scroll: panelScroll, bar: watching ? 0 : SCROLLBAR,
+  const arranged = arrange(layout, inView.length, area, {
+    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side,
+    start: panelStart, perPage: settings.perPage, pager: PAGER, overlay: watching,
   });
-  panel = watching ? null : arranged.panel;
-  panelScroll = arranged.panel?.offset ?? 0;
-  const { cells } = arranged;
+  panel = arranged.panel && { ...arranged.panel, hidden: watching && !pagerRevealed };
+  offPage = new Set(inView.filter((_, i) => !arranged.cells[i]).map((p) => p.id));
+  const cells = arranged.cells.filter(Boolean);
+  const shown = inView.filter((p) => !offPage.has(p.id));
+  if (offPage.has(activeId)) { // shortcuts should not act on a pane you cannot see
+    const hadFocus = findPane(activeId).view.webContents.isFocused();
+    activeId = large.id;
+    if (hadFocus) large.view.webContents.focus();
+  }
   dividers = canResize() && !watching ? arranged.dividers : [];
 
   framesView.setBounds({ x: 0, y: 0, width, height });
@@ -149,7 +162,12 @@ function relayout() {
     const revealed = watching && pane.id === revealedId;
     pane.headerY = cells[i].y + (revealed && cells[i].y === 0 ? TOPBAR_HEIGHT : 0); // below the top bar, which shows too
     const y = pane.headerY + (revealed ? HEADER_HEIGHT : headerHeight);
-    pane.view.setBounds({ ...cells[i], y, height: Math.max(0, cells[i].y + cells[i].height - y) });
+    const bounds = { ...cells[i], y, height: Math.max(0, cells[i].y + cells[i].height - y) };
+    if (watching && pagerRevealed && panel && i > 0) { // make room for the page buttons
+      if (panel.axis === 'y') bounds.height = Math.max(0, Math.min(bounds.height, panel.y - y));
+      else bounds.width = Math.max(0, Math.min(bounds.width, panel.x - bounds.x));
+    }
+    pane.view.setBounds(bounds);
   });
   panes.forEach(updateVisibility);
   publish();
@@ -203,7 +221,8 @@ function publish() {
 
 // ---------- showing and hiding panes ----------
 
-const isShown = (pane) => !onlyActive || pane.id === activeId;
+const isInView = (pane) => !onlyActive || pane.id === activeId;
+const isShown = (pane) => isInView(pane) && !offPage.has(pane.id);
 
 const pausesHidden = () => pauseHidden && mode === 'media';
 
@@ -482,7 +501,7 @@ function openPanes(set) {
   mode = set.mode;
   sizes = set.sizes;
   side = set.side;
-  panelScroll = 0;
+  panelStart = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
@@ -561,6 +580,7 @@ function setWatching(on) {
   watching = on;
   topbarRevealed = false;
   revealedId = null;
+  pagerRevealed = false;
   editing = false;
   flashUntil = on ? Date.now() + 2000 : 0; // show where the controls are, then hide them
   win.setFullScreen(on);
@@ -586,6 +606,13 @@ function headerAt(x, y) {
   return panes.find((p) => p.shown && over(p, p.cell.y === 0 ? 2 : 8))?.id ?? null;
 }
 
+/** The page buttons of the Focus panel are at the edge of the screen. */
+function isAtPager(x, y) {
+  if (!panel || x < panel.x || y < panel.y || x >= panel.x + panel.width || y >= panel.y + panel.height) return false;
+  if (pagerRevealed) return true;
+  return panel.axis === 'y' ? y >= panel.y + panel.height - 3 : x >= panel.x + panel.width - 3;
+}
+
 /** Panes swallow mouse events, so poll the cursor to show the controls at the top edge. */
 function updateReveal() {
   const { x, y } = screen.getCursorScreenPoint();
@@ -600,8 +627,10 @@ function updateReveal() {
     topbarRevealed = reveal;
     topbarView.setVisible(reveal);
   }
-  if (pane !== revealedId) {
+  const pager = hovering && !pane && isAtPager(x - b.x, y - b.y);
+  if (pane !== revealedId || pager !== pagerRevealed) {
     revealedId = pane;
+    pagerRevealed = pager;
     relayout();
   }
 }
@@ -628,7 +657,7 @@ function openDialog(name, title, height) {
 }
 
 /** Returns the field to correct and a message for the user if the settings cannot be used. */
-function saveSettings({ startup, iconsOnly, resizeInMedia, ...pages }) {
+function saveSettings({ startup, iconsOnly, resizeInMedia, perPage, ...pages }) {
   const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
   if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
   settings = {
@@ -637,6 +666,7 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, ...pages }) {
     startup: startup === 'new' ? 'new' : 'last',
     iconsOnly: iconsOnly === true,
     resizeInMedia: resizeInMedia === true,
+    perPage: readPerPage(perPage),
   };
   relayout();
   saveNow();
@@ -648,10 +678,10 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, ...pages }) {
 const commands = {
   add: () => addPane(),
   watch: () => setWatching(!watching),
-  settings: () => openDialog('settings', 'Settings', 460),
+  settings: () => openDialog('settings', 'Settings', 560),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
-  help: () => openDialog('help', 'Keyboard shortcuts', 590),
+  help: () => openDialog('help', 'Keyboard shortcuts', 640),
   next: () => selectNext(1),
   previous: () => selectNext(-1),
   onlyActive: () => setOnlyActive(!onlyActive),
@@ -668,11 +698,12 @@ const commands = {
   resize: (_pane, value) => resize(value),
   panel: () => {
     side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
-    panelScroll = 0;
+    panelStart = 0;
     relayout();
   },
-  scrollPanel: (_pane, value) => {
-    panelScroll = Number(value) || 0;
+  turnPanel: (_pane, step) => {
+    if (!panel) return;
+    panelStart = Math.max(0, Math.min(panel.pages - 1, panel.page + Math.sign(step))) * panel.per;
     relayout();
   },
   muteAll: () => {
@@ -745,6 +776,8 @@ function shortcutFor(input, pane) {
     const name = { Comma: 'previous', Period: 'next', KeyM: 'mute' }[input.code];
     if (name) return [name, activeId];
   }
+  if (input.alt && !input.control && key === 'pageup') return ['turnPanel', null, -1];
+  if (input.alt && !input.control && key === 'pagedown') return ['turnPanel', null, 1];
   if (key === 'f5') return ['reload', activeId];
   if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
   if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];

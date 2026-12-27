@@ -1,41 +1,45 @@
 /**
- * Draws the scroll bar of the panel in the Focus view when it has more panes than fit. `scrolled(offset)`
- * is called as the user moves it. Returns a function that redraws it, or hides it without a panel.
+ * Draws the page buttons at the end of the panel in the Focus view when it has more panes than fit.
+ * `turn(step)` is called to go to another page. Returns a function that redraws them, or hides them
+ * without a panel.
  */
-function wirePanel(scrolled) {
-  const bar = document.createElement('div');
-  const content = document.createElement('div');
-  bar.className = 'panel-scroll';
-  bar.setAttribute('aria-label', 'Scroll the other panes');
-  bar.hidden = true;
-  bar.append(content);
-  document.body.append(bar);
-  let panel = null;
+function wirePanel(turn) {
+  const pager = document.createElement('div');
+  const count = document.createElement('span');
+  pager.className = 'pager';
+  pager.hidden = true;
+  const [back, on] = [['Previous', 'Up', -1], ['Next', 'Down', 1]].map(([name, key, step]) => {
+    const button = document.createElement('button');
+    button.className = 'icon';
+    button.title = `${name} page of panes (Alt+Page ${key})`;
+    button.setAttribute('aria-label', `${name} page of panes`);
+    button.onclick = () => turn(step);
+    return button;
+  });
+  pager.append(back, count, on);
+  document.body.append(pager);
 
-  const position = () => Math.round(panel.axis === 'x' ? bar.scrollLeft : bar.scrollTop);
-  bar.onscroll = () => {
-    if (panel && position() !== panel.offset) scrolled(position());
-  };
-  // The pages keep the mouse wheel for themselves, but it also works over the panes' own bars.
-  document.addEventListener('wheel', (e) => {
-    const box = e.target.closest?.('.header, .panel-scroll.across')?.getBoundingClientRect();
-    if (!panel || !box) return;
-    const inside = panel.axis === 'x'
-      ? box.top >= panel.y && box.top < panel.y + panel.height
-      : box.left >= panel.x && box.left < panel.x + panel.width;
-    if (inside) bar.scrollBy({ [panel.axis === 'x' ? 'left' : 'top']: e.deltaY || e.deltaX, behavior: 'instant' });
+  let turnedAt = 0;
+  pager.addEventListener('wheel', (e) => {
+    if (!e.deltaY || Date.now() - turnedAt < 250) return; // one page for each flick of the wheel
+    turnedAt = Date.now();
+    turn(Math.sign(e.deltaY));
   }, { passive: true });
 
-  return (next) => {
-    panel = next;
-    bar.hidden = !panel;
+  return (panel) => {
+    pager.hidden = !panel;
     if (!panel) return;
-    const px = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, `${value}px`]));
-    const { x, y, width, height, axis } = panel;
-    bar.classList.toggle('across', axis === 'x');
-    Object.assign(bar.style, px({ left: x, top: y, width, height }));
-    Object.assign(content.style, px(axis === 'x' ? { width: panel.content, height: 1 } : { width: 1, height: panel.content }));
-    if (position() !== panel.offset) bar.scrollTo({ [axis === 'x' ? 'left' : 'top']: panel.offset, behavior: 'instant' });
+    const across = panel.axis === 'x';
+    for (const side of ['x', 'y', 'width', 'height']) {
+      pager.style[{ x: 'left', y: 'top' }[side] ?? side] = `${panel[side]}px`;
+    }
+    pager.classList.toggle('across', across);
+    back.textContent = across ? '\uE76B' : '\uE70E';
+    on.textContent = across ? '\uE76C' : '\uE70D';
+    back.disabled = panel.page === 0;
+    on.disabled = panel.page === panel.pages - 1;
+    count.textContent = `${panel.page + 1} / ${panel.pages}`;
+    count.setAttribute('aria-label', `Page ${panel.page + 1} of ${panel.pages}`);
   };
 }
 

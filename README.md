@@ -84,6 +84,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
 | Alt+1 to 9 | Go to that pane | ✓ | ✓ |
 | Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
+| Alt+Page Up or Page Down | Turn the page of the Focus panel | ✓ | ✓ |
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
@@ -108,7 +109,9 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - Extension: if a site looks signed out in a pane although you are signed in, turn on **Help sites see that I am signed in**
   in the settings and reload the pane.
 - In the **Focus** view, the **Panel** button moves the other panes to the right, bottom, left or top. If they would get too
-  small, the panel scrolls: use its scroll bar, or the mouse wheel over a pane's address bar.
+  small, the panel shows them in pages: use the arrows at its end, or Alt+Page Up and Alt+Page Down. In full screen, move
+  the mouse to that edge of the screen to show the arrows. The settings let you choose how many panes a page has.
+  In Media mode, **Pause hidden** also applies to the panes on other pages.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons, and

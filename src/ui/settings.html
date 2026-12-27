@@ -18,6 +18,12 @@
   </fieldset>
   <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
   <p class="hint">In Work mode you always can: drag the bars between panes.</p>
+  <label for="perPage">Panes on each page of the Focus panel</label>
+  <select id="perPage">
+    <option value="0">As many as fit comfortably</option>
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
+    <option value="15">All of them, without pages</option>
+  </select>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
   <p class="hint">This also happens when the text does not fit.</p>
   <p id="error" role="alert"></p>
