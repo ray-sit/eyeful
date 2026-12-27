@@ -1,6 +1,6 @@
 const form = document.getElementById('settings');
 
-browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, perPage, hideTopbar }) => {
+browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, perPage, hideTopbar, hideHeaders }) => {
   form.homepage.value = homepage;
   form.workHomepage.value = workHomepage;
   form.startup.value = startup;
@@ -8,6 +8,7 @@ browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resize
   form.resizeInMedia.checked = resizeInMedia;
   form.perPage.value = perPage;
   form.hideTopbar.checked = hideTopbar;
+  form.hideHeaders.checked = hideHeaders;
   form.homepage.select();
 });
 
@@ -21,6 +22,7 @@ form.onsubmit = async (e) => {
     resizeInMedia: form.resizeInMedia.checked,
     perPage: Number(form.perPage.value),
     hideTopbar: form.hideTopbar.checked,
+    hideHeaders: form.hideHeaders.checked,
   });
   if (error) {
     document.getElementById('error').textContent = error.message;

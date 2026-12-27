@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Full screen: move the mouse to the top of a pane to show its address bar.
-- A setting hides the top bar until the mouse is at the top edge, in a normal window too.
+- Two settings hide the top bar and the panes' address bars until the mouse is at the top edge, in a normal window too.
 - Focus view: the other panes can be on the right, bottom, left or top, and are shown in pages when there are too many to fit.
   A setting chooses how many each page has.
 - Work mode: a floating panel with tools. **Sync scrolling** moves every pane to the same place in its page as you scroll one

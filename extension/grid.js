@@ -50,6 +50,7 @@ let settings = {
   resizeInMedia: false,
   perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
   hideTopbar: false, // until the mouse is at the top edge; full screen always does
+  hideHeaders: false, // the same for the address bars of the panes
 };
 let sessionId = sessionOf(location.href);
 let used = Date.now(); // when this tab was last in front, to know which one to go back to
@@ -192,7 +193,8 @@ function addPane(url = homepage(), muted = mode === 'work', activate = true) {
     button.onclick = () => commands[button.dataset.run](pane);
   }
   wireAddress(pane);
-  edge.onmousemove = () => revealHeader(pane); // not mouseenter: Chrome misses the mouse leaving for a page
+  edge.onmouseleave = cancelEdge;
+  edge.onmousemove = () => restAtEdge(() => revealHeader(pane)); // not mouseenter: Chrome misses the mouse leaving for a page
   header.onmouseleave = leaveBars;
   panes.push(pane);
   if (activate || !active) active = pane;
@@ -446,6 +448,8 @@ async function setWatching(on) {
 
 /** Whether the top bar only shows with the mouse at the top edge. Without panes there is nothing else to use. */
 const barHides = () => watching || (settings.hideTopbar && panes.length > 0);
+/** Whether a pane's address bar only shows with the mouse at the top of the pane. */
+const headersHide = () => watching || settings.hideHeaders;
 
 const canResize = () => mode === 'work' || settings.resizeInMedia;
 
@@ -521,7 +525,7 @@ async function capture(which) {
   try {
     await new Promise((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 100)); }); // until that is on the screen
     const boxes = (which === 'all' ? panes.filter(isShown) : [active])
-      .flatMap(({ frame, header }) => (which === 'all' && !watching ? [frame, header] : [frame]))
+      .flatMap(({ frame, header }) => (which === 'all' && !headersHide() ? [frame, header] : [frame]))
       .map((el) => el.getBoundingClientRect());
     const [x, y] = [Math.min(...boxes.map((box) => box.left)), Math.min(...boxes.map((box) => box.top))];
     const crop = { x, y, width: Math.max(...boxes.map((box) => box.right)) - x, height: Math.max(...boxes.map((box) => box.bottom)) - y };
@@ -556,8 +560,9 @@ function render() {
   document.body.classList.toggle('watching', watching);
   document.documentElement.classList.toggle('work', mode === 'work');
   document.body.classList.toggle('bar-hides', barHides());
+  document.body.classList.toggle('headers-hide', headersHide());
   const top = barHides() ? 0 : TOPBAR_HEIGHT;
-  const headerHeight = watching ? 0 : HEADER_HEIGHT;
+  const headerHeight = headersHide() ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
   const inView = panes.filter(isInView);
   // The large pane takes the first cell; the others keep their order. Only this list is sorted:
@@ -589,11 +594,11 @@ function render() {
   shown.forEach((pane, i) => {
     const { x, y, width, height } = cells[i];
     const px = (box) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, `${v}px`]));
-    // In full screen the header lies over the page, and below the top bar where both appear.
-    Object.assign(pane.header.style, px({ left: x, top: watching && y === 0 ? TOPBAR_HEIGHT : y, width }));
-    pane.header.classList.toggle('first', y === 0 && !watching); // moves down while the top bar shows
+    // A header that hides lies over the page, and below the top bar where both appear.
+    Object.assign(pane.header.style, px({ left: x, top: headersHide() && y === 0 ? TOPBAR_HEIGHT : y, width }));
+    pane.header.classList.toggle('first', y === 0 && !headersHide()); // moves down while the top bar shows
     Object.assign(pane.edge.style, px({ left: x, top: y, width }));
-    pane.edge.hidden = !watching || y <= 0; // the top bar's own edge covers the first row
+    pane.edge.hidden = !headersHide() || y <= 0; // the top bar's own edge covers the first row
     // A smaller page gets a larger frame, which is then shrunk to fit. Only the Work mode has the buttons for it.
     const zoom = mode === 'work' ? pane.zoom : 1;
     const box = { left: x, top: y + headerHeight, width: width / zoom, height: Math.max(0, height - headerHeight) / zoom };
@@ -717,7 +722,7 @@ const isSyncing = () => syncScroll && mode === 'work';
 function tell(target, pane) {
   if (!target) return;
   const paused = pauseHidden && mode === 'media' && !isShown(pane);
-  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides(), syncScroll: isSyncing() }, '*');
+  target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing() }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
 
@@ -799,6 +804,7 @@ byId('openSettings').onclick = async () => {
   settingsForm.resizeInMedia.checked = settings.resizeInMedia;
   settingsForm.perPage.value = settings.perPage;
   settingsForm.hideTopbar.checked = settings.hideTopbar;
+  settingsForm.hideHeaders.checked = settings.hideHeaders;
   byId('error').textContent = '';
   byId('settingsDialog').showModal();
 };
@@ -831,6 +837,7 @@ settingsForm.onsubmit = async (e) => {
     resizeInMedia: settingsForm.resizeInMedia.checked,
     perPage: Number(settingsForm.perPage.value),
     hideTopbar: settingsForm.hideTopbar.checked,
+    hideHeaders: settingsForm.hideHeaders.checked,
   };
   if (settings.hideTopbar && !wasHiding) flashTopbar(2000); // show where the bar went
   saveShared();
@@ -911,28 +918,30 @@ fullscreen.addEventListener('change', () => {
 // along the top of each pane its address bar.
 const hotEdge = document.querySelector('.hot-edge');
 let edgeTimer = null;
+/** In a window the mouse often only passes an edge, so it has to rest there for a moment. */
+function restAtEdge(reveal) {
+  if (watching) reveal();
+  else edgeTimer ??= setTimeout(reveal, 150);
+}
 hotEdge.onmousemove = (e) => {
-  if (!watching) {
-    // In a window the mouse often only passes the edge on its way from the browser's own bars.
-    edgeTimer ??= setTimeout(() => topbar.classList.add('revealed'), 150);
-    return;
-  }
-  topbar.classList.add('revealed');
-  const below = panes.find(({ frame }) => {
+  const below = headersHide() && panes.find(({ frame }) => {
     const box = frame.getBoundingClientRect();
     return frame.style.visibility !== 'hidden' && box.top <= 0 && box.bottom > 0 && e.clientX >= box.left && e.clientX < box.right;
   });
-  if (below) revealHeader(below);
+  restAtEdge(() => {
+    topbar.classList.add('revealed');
+    if (below) revealHeader(below);
+  });
 };
 // The page buttons of the Focus panel wait at the edge of the screen in the same way.
 const pager = document.querySelector('.pager');
 pager.onmousemove = () => pager.classList.add('revealed');
 pager.onmouseleave = () => pager.classList.remove('revealed');
 let flashUntil = 0;
-const cancelEdge = () => {
+function cancelEdge() {
   clearTimeout(edgeTimer);
   edgeTimer = null;
-};
+}
 hotEdge.onmouseleave = (e) => { if (!topbar.contains(e.relatedTarget)) cancelEdge(); };
 const hideTopbar = () => {
   cancelEdge();
@@ -945,7 +954,8 @@ function revealHeader(pane) {
 }
 /** The bars stay while the mouse goes from one to the other. */
 function leaveBars(e) {
-  if (!e.relatedTarget?.closest?.('.topbar, .header.revealed, .header.first')) hideTopbar();
+  const bars = barHides() ? '.topbar, .header.revealed, .header.first' : '.header.revealed';
+  if (!e.relatedTarget?.closest?.(bars)) hideTopbar();
 }
 /** In watch mode, shows the controls briefly so it is clear which pane is active. */
 function flashTopbar(time = 1500) {

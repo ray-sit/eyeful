@@ -89,7 +89,7 @@ browser.onState((state) => {
   }
   state.panes.forEach((pane, i) => {
     const el = headers.get(pane.id) ?? createHeader(pane.id);
-    el.hidden = !pane.shown || (state.watching && pane.id !== state.revealedId);
+    el.hidden = !pane.shown || !pane.headerShown;
     update(el, pane, i, state);
   });
   drawDividers(state.dividers);

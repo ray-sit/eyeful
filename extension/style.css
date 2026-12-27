@@ -144,13 +144,13 @@ body:not(.watching) .hot-edge { height: 6px; }
 /* In a window the panes' own bars stay, and make room while the top bar shows. */
 .bar-hides .topbar:is(.revealed, :has(:focus-visible)) ~ .header.first { z-index: 2; margin-top: 40px; box-shadow: 0 2px 8px #000a; }
 .pane-edge { position: absolute; height: 8px; z-index: 1; }
-.watching .header { z-index: 2; box-shadow: 0 2px 8px #000a; }
-.watching .header:not(.revealed):not(:has(input:focus)) { display: none; }
+.headers-hide .header { z-index: 2; box-shadow: 0 2px 8px #000a; }
+.headers-hide .header:not(.revealed):not(:has(input:focus)) { display: none; }
 /* In full screen only the last few pixels at the edge of the screen wait for the mouse. */
 .watching .pager:not(.revealed) { opacity: 0; }
 .watching .pager:not(.revealed, .across) { height: 3px !important; margin-top: 25px; }
 .watching .pager.across:not(.revealed) { width: 3px !important; margin-left: 25px; }
 /* Keeps Eyeful's floating parts out of its screenshots. */
-.capturing :is(.tools, .hot-edge), .bar-hides.capturing .topbar, .watching.capturing :is(.header, .pager) { visibility: hidden !important; }
+.capturing :is(.tools, .hot-edge), .bar-hides.capturing .topbar, .headers-hide.capturing .header, .watching.capturing .pager { visibility: hidden !important; }
 .bar-hides.capturing .header.first { margin-top: 0 !important; }
 .bar-hides .topbar:not(.revealed):not(:has(:focus-visible)) { visibility: hidden; }

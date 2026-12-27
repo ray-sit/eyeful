@@ -87,8 +87,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | --- | --- | :-: | :-: |
 | F11 | Full screen on or off | ✓ | ✓ |
 | Esc | Leave full screen | ✓ | ✓ |
-| Mouse to the top edge | Show the controls in full screen | ✓ | ✓ |
-| Mouse to the top of a pane | Show its address bar in full screen | ✓ | ✓ |
+| Mouse to the top edge | Show the top bar when it is hidden, as in full screen | ✓ | ✓ |
+| Mouse to the top of a pane | Show its address bar when it is hidden, as in full screen | ✓ | ✓ |
 | F9 | Switch to the Single view, or back | ✓ | ✓ |
 | Alt+Shift+1 to 9 | Hear only that pane, or go back to the sound you had | ✓ | ✓ |
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
@@ -126,7 +126,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons or
-  hides until the mouse is at the top edge, and whether you can resize panes in Media mode.
+  hides until the mouse is at the top edge, whether address bars hide in the same way, and whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 
