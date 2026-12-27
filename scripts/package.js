@@ -1,7 +1,7 @@
 // Builds the Windows app into dist/. With --zip, also writes the files for a release into release/.
 import { packager } from '@electron/packager';
 import { $ } from 'bun';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
@@ -37,7 +37,8 @@ if (process.argv.includes('--zip')) {
   // Windows' own tar can write zip files; the one that comes with Git cannot.
   const tar = join(process.env.SystemRoot, 'System32', 'tar.exe');
   await $`${tar} -a -c -f release/${app} -C dist Eyeful-win32-x64`;
-  await $`${tar} -a -c -f release/${extension} -C extension . -C .. LICENSE`;
+  // Name each file: with '.' they are stored as ./manifest.json, which the Chrome Web Store does not find.
+  await $`${tar} -a -c -f release/${extension} -C extension ${readdirSync('extension')} -C .. LICENSE`;
   const sums = [app, extension].map((name) => (
     `${new Bun.CryptoHasher('sha256').update(readFileSync(join('release', name))).digest('hex')}  ${name}\n`
   ));
