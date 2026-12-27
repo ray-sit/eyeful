@@ -95,8 +95,8 @@ not an address is sent to Google as a search. The pages you open follow their ow
 
 Every change is linted, tested, scanned by [CodeQL](https://codeql.github.com) and checked for packages with known
 vulnerabilities, and the scans run again every week. Dependabot suggests package updates, including Electron's.
-These tools catch common mistakes; they are not a security audit. Please report a vulnerability privately through
-**Security > Report a vulnerability** on GitHub, not in a public issue.
+These tools catch common mistakes; they are not a security audit. To report a vulnerability, see the
+[security policy](SECURITY.md).
 
 ## Development
 
