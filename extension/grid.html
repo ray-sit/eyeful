@@ -36,40 +36,6 @@
 <div class="hot-edge"></div>
 <div id="empty" class="empty" hidden>No panes open. Use “Add pane” to start.</div>
 <dialog id="settingsDialog" aria-label="Settings">
-<form id="settings" class="settings">
-  <label for="homepage">Homepage in Media mode</label>
-  <input id="homepage" class="homepage" spellcheck="false" aria-describedby="error">
-  <label for="workHomepage">Homepage in Work mode</label>
-  <input id="workHomepage" class="homepage" spellcheck="false" aria-describedby="error">
-  <p class="hint">New panes open here.</p>
-  <fieldset>
-    <legend>When it opens</legend>
-    <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
-    <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
-  </fieldset>
-  <label class="option"><input type="checkbox" name="suggestHistory"> Suggest addresses from my browser history</label>
-  <p class="hint">Your browser will ask for permission. The suggestions stay on this computer.</p>
-  <label class="option"><input type="checkbox" name="shareCookies"> Help sites see that I am signed in</label>
-  <p class="hint">Try this if a site looks signed out in a pane, then reload the pane. Each site gets only its own cookies.</p>
-  <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
-  <p class="hint">In Work mode you always can: drag the bars between panes.</p>
-  <label for="perPage">Panes on each page of the Focus panel</label>
-  <select id="perPage">
-    <option value="0">As many as fit comfortably</option>
-    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
-    <option value="15">All of them, without pages</option>
-  </select>
-  <label class="option"><input type="checkbox" name="hideTopbar"> Hide the top bar until the mouse is at the top edge</label>
-  <label class="option"><input type="checkbox" name="hideHeaders"> Hide address bars until the mouse is at the top of a pane</label>
-  <p class="hint">Full screen always does both.</p>
-  <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
-  <p class="hint">This also happens when the text does not fit.</p>
-  <p id="error" role="alert"></p>
-  <div class="actions">
-    <button type="button" id="cancel">Cancel</button>
-    <button class="primary">Save</button>
-  </div>
-</form>
 </dialog>
 <dialog id="groupsDialog" aria-label="Groups">
 <form id="groupsForm" class="settings">
@@ -108,8 +74,8 @@
   <tr><th scope="row">Alt+Page Up or Page Down</th><td>Turn the page of the Focus panel</td></tr>
   <tr><th scope="row">F5 or Ctrl+R</th><td>Reload this pane</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
-  <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, from any tab</td></tr>
-  <tr><th scope="row">Right-click a page or tab</th><td>“Open this page in Eyeful”</td></tr>
+  <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, and choose which Eyeful tab</td></tr>
+  <tr><th scope="row">Right-click a page or tab</th><td>“Open this page in Eyeful”, and choose which one</td></tr>
   <tr><th scope="row">Right-click the Eyeful icon</th><td>“New Eyeful tab”, with its own panes</td></tr>
 </tbody>
 </table>

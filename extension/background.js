@@ -1,23 +1,19 @@
-import { addressOf, gridTabs, isGrid, newSession, pendingKeyOf, savedSessions, sessionOf } from './sessions.js';
+import { gridTabs, isGrid, newSession, pendingKeyOf, savedSessions, sessionOf } from './sessions.js';
+import { openSessions, restoreTabs, startAgain, trackTabs } from './open-tabs.js';
 
 /**
- * Goes to the Eyeful tab that was used last. If none is open, reopens the last one or starts a new one.
- * `watch` goes to the new pane with its sound on; otherwise it is added quietly in the background.
- * Resolves to false if there was no room for another pane.
+ * Goes to an Eyeful tab: the `target` session, 'new', or else the one used last. If none is open, reopens the
+ * tabs from last time or starts a new one. `watch` goes to the new pane with its sound on; otherwise it is added
+ * quietly in the background. Resolves to false if there was no room for another pane.
  */
-async function openGrid(url, watch = false) {
+async function openGrid(url, watch = false, target = null) {
   const pending = url && { url, watch };
   const sessions = await savedSessions();
   const rank = (tab) => (sessions.findIndex((s) => s.id === sessionOf(tab.url)) + 1) || Infinity;
-  const [tab] = (await gridTabs()).sort((a, b) => rank(a) - rank(b));
-  if (!tab) {
-    const { settings } = await chrome.storage.local.get('settings');
-    if (settings?.startup === 'new' || !sessions.length) {
-      await newSession({ pending });
-    } else {
-      if (pending) await chrome.storage.session.set({ [pendingKeyOf(sessions[0].id)]: pending });
-      await chrome.tabs.create({ url: addressOf(sessions[0].id) });
-    }
+  const tabs = (await gridTabs()).sort((a, b) => rank(a) - rank(b));
+  const tab = tabs.find((t) => sessionOf(t.url) === target) ?? tabs[0];
+  if (target === 'new' || !tab) {
+    await (target === 'new' ? newSession({ pending }) : startAgain(pending));
     return true;
   }
   const loaded = tab.status === 'complete' && !tab.discarded;
@@ -31,31 +27,73 @@ async function openGrid(url, watch = false) {
 
 chrome.action.onClicked.addListener(() => openGrid());
 
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.contextMenus.removeAll(); // an update can leave the old entry behind
-  chrome.contextMenus.create({
-    id: 'add',
-    title: 'Open link in Eyeful',
-    contexts: ['link'],
-    targetUrlPatterns: ['http://*/*', 'https://*/*'],
-  });
-  chrome.contextMenus.create({
-    id: 'page',
-    title: 'Open this page in Eyeful',
+// ---------- right-click menu ----------
+
+const WEB = ['http://*/*', 'https://*/*'];
+/** With an Eyeful tab open, each entry lets the user choose between the open ones and a new one. */
+async function drawMenu() {
+  const open = await openSessions();
+  const choices = [...open, { id: 'new', name: 'New Eyeful tab' }];
+  const drawn = JSON.stringify(choices);
+  if ((await chrome.storage.session.get('menu')).menu === drawn) return; // it may be on the screen, so leave it
+  await chrome.contextMenus.removeAll();
+  const add = (id, title, rest) => {
+    chrome.contextMenus.create({ id, title, ...rest });
+    if (!open.length) return;
+    for (const choice of choices) {
+      if (choice.id === 'new') chrome.contextMenus.create({ id: `${id}/line`, type: 'separator', parentId: id, ...rest });
+      chrome.contextMenus.create({ id: `${id}/${choice.id}`, title: choice.name.replaceAll('&', '&&'), parentId: id, ...rest });
+    }
+  };
+  add('add', 'Open link in Eyeful', { contexts: ['link'], targetUrlPatterns: WEB });
+  add('page', 'Open this page in Eyeful', {
     // Some players replace the page's menu, so it is on the tab and the icon too. Older browsers refuse 'tab'.
     contexts: ['page', 'video', 'action', ...(chrome.contextMenus.ContextType.TAB ? ['tab'] : [])],
-    documentUrlPatterns: ['http://*/*', 'https://*/*'],
+    documentUrlPatterns: WEB,
   });
   chrome.contextMenus.create({ id: 'new', title: 'New Eyeful tab', contexts: ['action'] });
-});
+  await chrome.storage.session.set({ menu: drawn });
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === 'new') return newSession();
-  if (info.menuItemId === 'add') return openGrid(info.linkUrl);
+  const [entry, target] = info.menuItemId.split('/');
+  if (entry === 'new') return newSession();
+  if (entry === 'add') return openGrid(info.linkUrl, false, target);
   const inGrid = isGrid(tab?.url); // there, the page is the pane that was clicked
   const url = inGrid ? info.frameUrl : tab?.url ?? info.pageUrl;
-  if (!/^https?:/.test(url ?? '')) return openGrid();
-  const added = await openGrid(url, true);
+  if (!/^https?:/.test(url ?? '')) return openGrid(null, false, target);
+  const added = await openGrid(url, true, target);
   if (added && tab && !inGrid) await chrome.tabs.update(tab.id, { muted: true }); // or you would hear it twice
+});
+
+// ---------- keeping track of the open tabs ----------
+
+let work = Promise.resolve();
+/** One at a time, because drawing the menu twice at once would create the same entries twice. */
+const queue = (task) => { work = work.then(task).catch((err) => console.error(err)); };
+let timer;
+const changed = () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    queue(trackTabs);
+    queue(drawMenu);
+  }, 300);
+};
+
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'update') queue(restoreTabs); // also after a reload
+  queue(() => chrome.storage.session.remove('menu')); // an update can leave the old menu behind
+  queue(drawMenu);
+});
+chrome.runtime.onStartup.addListener(changed);
+chrome.tabs.onUpdated.addListener((_id, info, tab) => { if (info.url || (info.status && isGrid(tab.url))) changed(); });
+for (const event of ['onMoved', 'onAttached']) chrome.tabs[event].addListener(changed);
+chrome.tabs.onRemoved.addListener((_id, { isWindowClosing }) => {
+  if (!isWindowClosing) queue(trackTabs); // closing the browser should not forget its tabs
+  queue(drawMenu);
+});
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (Object.keys(changes).some((key) => key === 'groups' || key.startsWith('session:'))) changed();
 });
 
 // The header rule belongs to the grid page, so drop it as soon as its tab closes or goes elsewhere.

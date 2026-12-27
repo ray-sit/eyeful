@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Eyeful settings</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="style.css">
+<body class="options">
+<p class="intro">These settings apply to all your Eyeful tabs.</p>
+<form id="settings" class="settings">
+  <label for="homepage">Homepage in Media mode</label>
+  <input id="homepage" class="homepage" spellcheck="false" aria-describedby="error">
+  <label for="workHomepage">Homepage in Work mode</label>
+  <input id="workHomepage" class="homepage" spellcheck="false" aria-describedby="error">
+  <p class="hint">New panes open here.</p>
+  <fieldset>
+    <legend>When it opens</legend>
+    <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
+    <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
+  </fieldset>
+  <label class="option"><input type="checkbox" name="suggestHistory"> Suggest addresses from my browser history</label>
+  <p class="hint">Your browser will ask for permission. The suggestions stay on this computer.</p>
+  <label class="option"><input type="checkbox" name="shareCookies"> Help sites see that I am signed in</label>
+  <p class="hint">Try this if a site looks signed out in a pane, then reload the pane. Each site gets only its own cookies.</p>
+  <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
+  <p class="hint">In Work mode you always can: drag the bars between panes.</p>
+  <label for="perPage">Panes on each page of the Focus panel</label>
+  <select id="perPage">
+    <option value="0">As many as fit comfortably</option>
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
+    <option value="15">All of them, without pages</option>
+  </select>
+  <label class="option"><input type="checkbox" name="hideTopbar"> Hide the top bar until the mouse is at the top edge</label>
+  <label class="option"><input type="checkbox" name="hideHeaders"> Hide address bars until the mouse is at the top of a pane</label>
+  <p class="hint">Full screen always does both.</p>
+  <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
+  <p class="hint">This also happens when the text does not fit.</p>
+  <p id="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="cancel">Cancel</button>
+    <button class="primary">Save</button>
+  </div>
+</form>
+<p id="saved" role="status"></p>
+<script type="module" src="options.js"></script>
+</body>
+</html>

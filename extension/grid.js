@@ -1,5 +1,5 @@
 import { PANEL_SIDES, arrange, floatAt, moveDivider, placeOf, readSizes, readTools, readZoom, stepZoom } from './layout.js';
-import { isWebUrl, toAddress, toUrl } from './address.js';
+import { isWebUrl, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
 import { changeGroups, readGroups } from './groups.js';
@@ -7,6 +7,7 @@ import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
 import { wirePanel } from './panel.js';
 import { wireTools } from './tools.js';
+import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-form.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
@@ -42,16 +43,7 @@ let side = 'right'; // where the focus layout puts the other panes
 let panel = null; // which page of those panes shows, if they do not all fit
 let panelStart = 0; // the first of them on that page
 let offPage = new Set(); // the panes on its other pages
-let settings = {
-  homepage: 'https://www.youtube.com/',
-  workHomepage: 'https://www.google.com/',
-  startup: 'last', // or 'new'
-  iconsOnly: false,
-  resizeInMedia: false,
-  perPage: 0, // panes on each page of the Focus panel; 0 is as many as fit
-  hideTopbar: false, // until the mouse is at the top edge; full screen always does
-  hideHeaders: false, // the same for the address bars of the panes
-};
+let settings = DEFAULT_SETTINGS;
 let sessionId = sessionOf(location.href);
 let used = Date.now(); // when this tab was last in front, to know which one to go back to
 let group = null; // the name of the group that is open
@@ -785,65 +777,31 @@ window.addEventListener('message', (e) => {
 
 // ---------- settings ----------
 
-const settingsForm = byId('settings');
-
-// Having the permission is the setting itself, so nothing else is stored.
-const OPTIONAL = { suggestHistory: 'history', shareCookies: 'cookies' };
-async function drawOptional() {
-  for (const [field, name] of Object.entries(OPTIONAL)) {
-    settingsForm[field].checked = await chrome.permissions.contains({ permissions: [name] });
-  }
-}
-
+let fillSettings = null;
 byId('openSettings').onclick = async () => {
-  await drawOptional();
-  settingsForm.homepage.value = settings.homepage;
-  settingsForm.workHomepage.value = settings.workHomepage;
-  settingsForm.startup.value = settings.startup;
-  settingsForm.iconsOnly.checked = settings.iconsOnly;
-  settingsForm.resizeInMedia.checked = settings.resizeInMedia;
-  settingsForm.perPage.value = settings.perPage;
-  settingsForm.hideTopbar.checked = settings.hideTopbar;
-  settingsForm.hideHeaders.checked = settings.hideHeaders;
-  byId('error').textContent = '';
-  byId('settingsDialog').showModal();
+  const dialog = byId('settingsDialog');
+  if (!fillSettings) {
+    const form = await loadSettingsForm();
+    if (dialog.contains(byId('settings'))) return; // clicked twice
+    dialog.append(form);
+    byId('cancel').onclick = () => dialog.close();
+    fillSettings = wireSettings(form, (chosen) => {
+      applySettings(chosen);
+      saveShared();
+      dialog.close();
+    });
+  }
+  await fillSettings(settings);
+  if (!dialog.open) dialog.showModal();
 };
 byId('help').onclick = () => byId('helpDialog').showModal();
-byId('cancel').onclick = () => byId('settingsDialog').close();
-settingsForm.onsubmit = async (e) => {
-  e.preventDefault();
-  const fields = [settingsForm.homepage, settingsForm.workHomepage];
-  const [media, work] = fields.map((field) => toAddress(field.value));
-  if (!media || !work) {
-    byId('error').textContent = 'Enter a web address, such as youtube.com.';
-    fields[media ? 1 : 0].focus();
-    return;
-  }
-  // First, because the browser only shows its question in direct response to a click.
-  const names = (on) => Object.keys(OPTIONAL).filter((field) => settingsForm[field].checked === on).map((field) => OPTIONAL[field]);
-  const [wanted, unwanted] = [names(true), names(false)];
-  if (wanted.length && !await chrome.permissions.request({ permissions: wanted })) {
-    await drawOptional();
-    byId('error').textContent = 'Your browser did not give Eyeful that permission.';
-    return;
-  }
-  if (unwanted.length) await chrome.permissions.remove({ permissions: unwanted });
+
+function applySettings(chosen) {
   const wasHiding = settings.hideTopbar;
-  settings = {
-    homepage: media,
-    workHomepage: work,
-    startup: settingsForm.startup.value,
-    iconsOnly: settingsForm.iconsOnly.checked,
-    resizeInMedia: settingsForm.resizeInMedia.checked,
-    perPage: Number(settingsForm.perPage.value),
-    hideTopbar: settingsForm.hideTopbar.checked,
-    hideHeaders: settingsForm.hideHeaders.checked,
-  };
+  settings = chosen;
   if (settings.hideTopbar && !wasHiding) flashTopbar(2000); // show where the bar went
-  saveShared();
   render();
-  byId('settingsDialog').close();
-};
+}
 
 // ---------- startup ----------
 
@@ -1018,9 +976,9 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
 // Another Eyeful tab changed something they share.
 chrome.storage.local.onChanged.addListener((changes) => {
   if (!changes.settings && !changes.groups) return;
-  if (changes.settings) settings = { ...settings, ...changes.settings.newValue };
   if (changes.groups) groups = readGroups(changes.groups.newValue);
-  render();
+  if (changes.settings) applySettings({ ...settings, ...changes.settings.newValue });
+  else render();
 });
 window.addEventListener('focus', () => {
   used = Date.now();

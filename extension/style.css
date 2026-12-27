@@ -137,6 +137,9 @@ dialog::backdrop { background: #000a; }
 .shortcuts + .actions { margin-top: 12px; }
 .shortcuts td { padding: 5px 0; color: #b9bfca; }
 [hidden] { display: none !important; }
+.options { height: auto; max-width: 500px; overflow: auto; }
+.options .intro { margin: 18px 20px 0; color: #b9bfca; font-size: 14px; }
+.options #saved { min-height: 20px; margin: 0 20px 16px; text-align: right; }
 iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; }
 .hot-edge { position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; }
 body:not(.bar-hides) .hot-edge { display: none; }

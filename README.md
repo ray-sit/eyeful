@@ -54,7 +54,9 @@ Drag the panel by its green button to move it, and click that button to shrink i
 In the extension, each Eyeful tab has its own panes, layout and mode, and your browser restores it like any other tab. So one
 can play streams in Media mode while another holds pages in Work mode, in the same window or a different one. To open
 another, right-click the Eyeful icon and choose **New Eyeful tab**, or open a group in a new tab from the **Groups** window.
-The settings and groups are shared. The app has one window.
+The settings and groups are shared. You can also change the settings in your browser's extension page: **Details**, then
+**Extension options**. If the extension updates or you reload it, your Eyeful tabs close for a moment and come back.
+The app has one window.
 
 ## Install
 
@@ -98,9 +100,9 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
-| Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
+| Right-click a link in any tab | **Open link in Eyeful**, then choose which Eyeful tab, or a new one | | ✓ |
 | Right-click the Eyeful icon | **New Eyeful tab** | | ✓ |
-| Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful** | | ✓ |
+| Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful**, with the same choice | | ✓ |
 | Ctrl+1 to 9 | Go to that pane | ✓ | |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |
 | Ctrl+M | Mute or unmute this pane | ✓ | |
