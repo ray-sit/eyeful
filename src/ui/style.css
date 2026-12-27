@@ -47,6 +47,12 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
   [data-run=back], [data-run=forward] { display: none; }
 }
 .header.failed input { color: #ff9a8f; }
+/* Lies under the panes of the panel, so only its scroll bar shows beside them. */
+.panel-scroll { position: absolute; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #5b6374 #15171c; }
+.panel-scroll.across { overflow: auto hidden; }
+#panel[data-side=left] svg { transform: scaleX(-1); }
+#panel[data-side=bottom] svg { transform: rotate(90deg); }
+#panel[data-side=top] svg { transform: rotate(-90deg); }
 .divider { position: absolute; z-index: 1; touch-action: none; }
 .divider.x { cursor: col-resize; }
 .divider.y { cursor: row-resize; }

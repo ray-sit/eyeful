@@ -106,6 +106,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
 - Extension: if a site looks signed out in a pane although you are signed in, turn on **Help sites see that I am signed in**
   in the settings and reload the pane.
+- In the **Focus** view, the **Panel** button moves the other panes to the right, bottom, left or top. If they would get too
+  small, the panel scrolls: use its scroll bar, or the mouse wheel over a pane's address bar.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons, and

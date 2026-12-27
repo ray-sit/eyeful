@@ -1,8 +1,9 @@
-/* global wireDividers */
+/* global wireDividers, wirePanel */
 const template = document.getElementById('header');
 const headers = new Map(); // pane id -> header element
 
 const drawDividers = wireDividers(({ key, index }, position) => browser.run('resize', null, { key, index, position }));
+const drawPanel = wirePanel((offset) => browser.run('scrollPanel', null, offset));
 
 function createHeader(id) {
   const el = template.content.firstElementChild.cloneNode(true);
@@ -87,6 +88,7 @@ browser.onState((state) => {
     update(el, pane, i, state);
   });
   drawDividers(state.dividers);
+  drawPanel(state.panel);
   document.getElementById('empty').hidden = state.panes.length > 0;
 });
 

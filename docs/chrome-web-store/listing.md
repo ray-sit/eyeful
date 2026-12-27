@@ -26,7 +26,7 @@ WHY USE EYEFUL?
 
 WHAT IT DOES
 • Shows up to 16 pages at once, in a grid, columns or rows
-• Focus view: one large pane with the rest beside it
+• Focus view: one large pane, with the rest on any side of it
 • Single view: one pane at a time, with quick switching
 • Keeps a video's own full screen button inside its pane, so it doesn't cover the others
 • Work mode: resize the panes, scroll them together and keep hidden pages running, for comparing pages or keeping an eye on several

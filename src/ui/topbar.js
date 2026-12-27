@@ -1,7 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const layoutButtons = document.querySelectorAll('[data-layout]');
 
-for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help', 'groups', 'undoGroup', 'syncScroll']) byId(id).onclick = () => browser.run(id);
+for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help', 'groups', 'undoGroup', 'syncScroll', 'panel']) byId(id).onclick = () => browser.run(id);
 for (const button of layoutButtons) {
   button.onclick = () => browser.run('layout', null, button.dataset.layout);
 }
@@ -68,6 +68,10 @@ browser.onState((state) => {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
   }
+  byId('panel').hidden = !(state.layout === 'focus' && !state.onlyActive && state.panes.length > 1);
+  byId('panel').dataset.side = state.side;
+  byId('panel').querySelector('.label').textContent = `Panel: ${state.side}`;
+  byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[state.side]}. Click to move them.`;
   byId('syncScroll').hidden = state.mode !== 'work';
   byId('pauseHidden').hidden = !state.onlyActive || state.mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {

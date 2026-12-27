@@ -1,5 +1,5 @@
 import { isWebUrl } from './address.js';
-import { readSizes } from './layout.js';
+import { PANEL_SIDES, readSizes } from './layout.js';
 
 const MAX_NAME = 40;
 const cleanName = (text) => String(text ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
@@ -18,6 +18,7 @@ function readGroups(saved) {
       name,
       mode: item.mode === 'work' ? 'work' : 'media',
       layout: String(item.layout),
+      side: PANEL_SIDES.includes(item.side) ? item.side : 'right',
       large: Number.isInteger(item.large) ? item.large : 0,
       sizes: readSizes(item.sizes),
       panes,

@@ -1,10 +1,11 @@
-import { arrange, moveDivider, readSizes } from './layout.js';
+import { PANEL_SIDES, arrange, moveDivider, readSizes } from './layout.js';
 import { isWebUrl, toAddress, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
 import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
+import { wirePanel } from './panel.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
@@ -13,6 +14,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
+const SCROLLBAR = 12;
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
 // default would cover only that first site.
@@ -34,6 +36,8 @@ let syncScroll = false; // only in the Work mode
 let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
+let side = 'right'; // where the focus layout puts the other panes
+let panelScroll = 0; // how far those panes are scrolled, if they do not all fit
 let settings = {
   homepage: 'https://www.youtube.com/',
   workHomepage: 'https://www.google.com/',
@@ -126,6 +130,7 @@ const snapshot = () => ({
   mode,
   layout,
   sizes,
+  side,
   large: Math.max(0, panes.indexOf(large)),
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
@@ -336,6 +341,8 @@ function openPanes(set) {
   group = set.name ?? null;
   mode = set.mode;
   sizes = set.sizes;
+  side = set.side;
+  panelScroll = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   for (const p of set.panes) addPane(p.url, Boolean(p.muted), false);
@@ -428,6 +435,11 @@ const drawDividers = wireDividers((divider, position) => {
   render();
 });
 
+const drawPanel = wirePanel((offset) => {
+  panelScroll = offset;
+  render();
+});
+
 /** Buttons lose their text if the user prefers that, or if it does not fit. */
 function drawLabels() {
   document.body.classList.toggle('icons-only', settings.iconsOnly);
@@ -446,9 +458,11 @@ function render() {
   // moving an iframe in the document would reload it.
   if (layout === 'focus' && shown.includes(large)) shown.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
-  const { cells, dividers } = arrange(layout, shown.length, area, {
-    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {},
+  const { cells, dividers, panel } = arrange(layout, shown.length, area, {
+    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side, scroll: panelScroll, bar: watching ? 0 : SCROLLBAR,
   });
+  panelScroll = panel?.offset ?? 0;
+  drawPanel(watching ? null : panel);
   drawDividers(canResize() && !watching ? dividers : []);
 
   panes.forEach((pane, i) => {
@@ -557,6 +571,10 @@ function drawChips() {
   });
   for (const id of ['previous', 'next']) byId(id).disabled = panes.length < 2;
   byId('single').disabled = panes.length === 0;
+  byId('panel').hidden = !(layout === 'focus' && !onlyActive && panes.length > 1);
+  byId('panel').dataset.side = side;
+  byId('panel').querySelector('.label').textContent = `Panel: ${side}`;
+  byId('panel').title = `The other panes are ${{ right: 'on the right', left: 'on the left', top: 'at the top', bottom: 'at the bottom' }[side]}. Click to move them.`;
   byId('syncScroll').hidden = mode !== 'work';
   byId('pauseHidden').hidden = !onlyActive || mode === 'work';
   for (const button of document.querySelectorAll('[data-mode]')) {
@@ -716,6 +734,11 @@ byId('add').onclick = () => addPane();
 byId('previous').onclick = () => selectNext(-1);
 byId('next').onclick = () => selectNext(1);
 byId('single').onclick = () => setOnlyActive(true);
+byId('panel').onclick = () => {
+  side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
+  panelScroll = 0;
+  render();
+};
 byId('syncScroll').onclick = () => {
   syncScroll = !syncScroll;
   render();
@@ -801,6 +824,7 @@ await chrome.storage.session.remove(pendingKey);
 if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;
 if (saved?.mode === 'work') mode = 'work';
 sizes = readSizes(saved?.sizes);
+if (PANEL_SIDES.includes(saved?.side)) side = saved.side;
 pauseHidden = saved?.pauseHidden ?? true;
 syncScroll = saved?.syncScroll ?? false;
 group = saved?.group ?? null;

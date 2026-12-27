@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { arrange, moveDivider, readSizes } from '../src/layout.js';
+import { PANEL_SIDES, arrange, moveDivider, readSizes } from '../src/layout.js';
 
 const area = { x: 0, y: 40, width: 1921, height: 1041 };
 const computeLayout = (...args) => arrange(...args).cells;
 const covered = (cells) => cells.reduce((sum, c) => sum + c.width * c.height, 0);
 
 test('every layout fills the area exactly, for any pane count', () => {
-  for (const mode of ['auto', 'columns', 'rows', 'focus']) {
+  for (const mode of ['auto', 'columns', 'rows']) {
     for (let n = 1; n <= 16; n++) {
       const cells = computeLayout(mode, n, area);
       expect(cells).toHaveLength(n);
@@ -51,7 +51,7 @@ test('a divider cannot squash a pane', () => {
 });
 
 test('every gap has a divider, and moving one keeps the area filled', () => {
-  for (const mode of ['auto', 'columns', 'rows', 'focus']) {
+  for (const mode of ['auto', 'columns', 'rows']) {
     for (let n = 2; n <= 16; n++) {
       const { cells, dividers } = arrange(mode, n, area, { gap: 6 });
       expect(covered(cells) + covered(dividers)).toBe(area.width * area.height);
@@ -67,4 +67,32 @@ test('every gap has a divider, and moving one keeps the area filled', () => {
 test('unusable saved sizes are dropped', () => {
   expect(readSizes(undefined)).toEqual({});
   expect(readSizes({ a: [1, 2], b: 'x', c: [1, -1], d: [1, null] })).toEqual({ a: [1, 2] });
+});
+
+test('the focus panel can be on any side, and fills it while the panes fit', () => {
+  for (const side of PANEL_SIDES) {
+    const { cells: [main, ...rest], dividers, panel } = arrange('focus', 4, area, { gap: 6, side });
+    expect(panel).toBe(null);
+    expect(covered([main, ...rest]) + covered(dividers)).toBe(area.width * area.height);
+    for (const c of rest) {
+      expect({ right: c.x > main.x, left: c.x < main.x, bottom: c.y > main.y, top: c.y < main.y }[side]).toBe(true);
+      expect(c.width * c.height).toBeLessThan(main.width * main.height);
+    }
+  }
+});
+
+test('a crowded focus panel scrolls instead of shrinking its panes', () => {
+  for (const side of PANEL_SIDES) {
+    const [at, length] = ['right', 'left'].includes(side) ? ['y', 'height'] : ['x', 'width'];
+    const options = { gap: 6, headerHeight: 34, side, bar: 12 };
+    const first = arrange('focus', 16, area, options);
+    expect(first.cells).toHaveLength(16);
+    expect(first.panel.offset).toBe(0);
+    expect(first.cells[1][at]).toBe(area[at]);
+    const { width, height } = first.cells[1];
+    expect(width / (height - 34)).toBeCloseTo(16 / 9, 0);
+    const last = arrange('focus', 16, area, { ...options, scroll: 1e6 });
+    expect(last.cells[15][at] + last.cells[15][length]).toBe(area[at] + area[length]);
+    expect(last.cells[0]).toEqual(first.cells[0]); // the large pane stays where it is
+  }
 });

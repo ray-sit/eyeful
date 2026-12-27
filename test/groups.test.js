@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { changeGroups, readGroups } from '../src/groups.js';
 
-const open = { mode: 'work', layout: 'focus', large: 1, sizes: { 'focus:2:main': [0.6, 0.4] }, panes: [{ url: 'https://a.example/', muted: false }, { url: 'https://b.example/', muted: true }] };
+const open = { mode: 'work', layout: 'focus', large: 1, sizes: { 'focus:2:right': [0.6, 0.4] }, side: 'top', panes: [{ url: 'https://a.example/', muted: false }, { url: 'https://b.example/', muted: true }] };
 const groups = changeGroups([], 'save', '  Match   day ', open).groups;
 
 test('saves the open panes under a tidy name', () => {
@@ -32,5 +32,5 @@ test('keeps only usable groups and web addresses from a saved file', () => {
     null, { name: 'x' }, { name: '', panes: open.panes },
     { name: 'Bad', panes: [{ url: 'javascript:alert(1)' }, { url: 'file:///c:/x' }] },
     { name: 'Mixed', layout: 'auto', panes: [{ url: 'javascript:1' }, { url: 'https://a.example/' }] },
-  ])).toEqual([{ name: 'Mixed', mode: 'media', layout: 'auto', large: 0, sizes: {}, panes: [{ url: 'https://a.example/', muted: false }] }]);
+  ])).toEqual([{ name: 'Mixed', mode: 'media', layout: 'auto', large: 0, sizes: {}, side: 'right', panes: [{ url: 'https://a.example/', muted: false }] }]);
 });

@@ -1,7 +1,7 @@
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { arrange, moveDivider, readSizes } = require('./layout');
+const { PANEL_SIDES, arrange, moveDivider, readSizes } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { popupAction } = require('./popups');
 const { changeGroups, readGroups } = require('./groups');
@@ -20,6 +20,7 @@ const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
 const WIDE_GAP = 6; // easier to grab, when panes can be resized
+const SCROLLBAR = 12;
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
@@ -38,6 +39,9 @@ let mode = 'media'; // or 'work': panes can be resized, sound does not follow, a
 let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
 let dividers = [];
+let side = 'right'; // where the focus layout puts the other panes
+let panel = null; // how those panes scroll, if they do not all fit
+let panelScroll = 0;
 let previousLayout = 'auto'; // what Enlarge goes back to
 let largeId = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
@@ -66,6 +70,7 @@ function loadState() {
       mode: saved.mode === 'work' ? 'work' : 'media',
       layout: LAYOUTS.includes(saved.layout) ? saved.layout : 'auto',
       sizes: readSizes(saved.sizes),
+      side: PANEL_SIDES.includes(saved.side) ? saved.side : 'right',
       large: Number.isInteger(saved.large) ? saved.large : 0,
       pauseHidden: saved.pauseHidden !== false,
       syncScroll: saved.syncScroll === true,
@@ -83,7 +88,7 @@ function loadState() {
     };
   } catch {
     return {
-      mode: 'media', layout: 'auto', sizes: {}, large: 0, pauseHidden: true, syncScroll: false,
+      mode: 'media', layout: 'auto', sizes: {}, side: 'right', large: 0, pauseHidden: true, syncScroll: false,
       settings: DEFAULT_SETTINGS, groups: [], panes: [],
     };
   }
@@ -94,6 +99,7 @@ const snapshot = () => ({
   mode,
   layout,
   sizes,
+  side,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
@@ -125,7 +131,11 @@ function relayout() {
   // The large pane takes the first cell; the others keep their order.
   if (layout === 'focus' && large) shown.sort((a, b) => (b === large) - (a === large));
   const gap = canResize() ? WIDE_GAP : GAP;
-  const arranged = arrange(layout, shown.length, area, { gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {} });
+  const arranged = arrange(layout, shown.length, area, {
+    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {}, side, scroll: panelScroll, bar: watching ? 0 : SCROLLBAR,
+  });
+  panel = watching ? null : arranged.panel;
+  panelScroll = arranged.panel?.offset ?? 0;
   const { cells } = arranged;
   dividers = canResize() && !watching ? arranged.dividers : [];
 
@@ -157,6 +167,8 @@ function publish() {
     mode,
     layout,
     dividers,
+    panel,
+    side,
     watching,
     activeId,
     largeId,
@@ -465,6 +477,8 @@ function openPanes(set) {
   soundBefore = null;
   mode = set.mode;
   sizes = set.sizes;
+  side = set.side;
+  panelScroll = 0;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
@@ -626,6 +640,15 @@ const commands = {
   },
   mode: (_pane, value) => setMode(value === 'work' ? 'work' : 'media'),
   resize: (_pane, value) => resize(value),
+  panel: () => {
+    side = PANEL_SIDES[(PANEL_SIDES.indexOf(side) + 1) % PANEL_SIDES.length];
+    panelScroll = 0;
+    relayout();
+  },
+  scrollPanel: (_pane, value) => {
+    panelScroll = Number(value) || 0;
+    relayout();
+  },
   muteAll: () => {
     const mute = panes.some((p) => !isMuted(p));
     if (soundId() !== null) viewMuted = mute;
@@ -736,6 +759,7 @@ function createWindow() {
   mode = saved.mode;
   layout = saved.layout;
   sizes = saved.sizes;
+  side = saved.side;
   pauseHidden = saved.pauseHidden;
   syncScroll = saved.syncScroll;
   settings = saved.settings;
