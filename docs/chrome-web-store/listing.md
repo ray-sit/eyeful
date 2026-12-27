@@ -13,20 +13,24 @@ short description come from `extension/manifest.json`.
 **Description**
 
 ```text
-Watch several streams, videos or web pages side by side in one tab, edge to edge.
+Watch several streams, videos or web pages at the same time, side by side in one tab.
 
-Follow a few live streams, keep the match on beside a video, or watch several channels at once, without arranging windows.
+Eyeful splits a browser tab into panes and opens a different page in each one. Follow a few live streams, keep the match on beside a video, or watch several channels at once.
 
-• Up to 16 pages at once, in a grid, columns or rows
-• Focus: one large pane with the rest beside it
-• Single: one pane at a time, with quick switching
-• A video's own full screen button fills its pane, not your whole monitor
-• Choose which panes you hear, or let the sound follow the pane you are watching
-• Full screen hides every bar, so only the videos are left
-• Right-click any link and choose "Open link in Eyeful"
-• Keyboard shortcuts for all the main controls
-• Uses the logins you already have in your browser
-• Reopens your panes where you left off
+WHY USE EYEFUL?
+• No more arranging windows: panes fit themselves to the screen, edge to edge
+• Full screen for everything at once: every bar disappears, so only your videos are left
+• No clashing sound: choose which panes you hear, or let the sound follow the one you are watching
+• No signing in again: it uses the logins you already have in your browser
+• Pick up where you left off: your panes reopen next time
+
+WHAT IT DOES
+• Shows up to 16 pages at once, in a grid, columns or rows
+• Focus view: one large pane with the rest beside it
+• Single view: one pane at a time, with quick switching
+• Keeps a video's own full screen button inside its pane, so it doesn't cover the others
+• Opens any link in a new pane: right-click it and choose "Open link in Eyeful"
+• Has keyboard shortcuts for all the main controls
 
 PRIVACY
 Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Address suggestions from your browsing history are off unless you turn them on, and they stay in your browser.
