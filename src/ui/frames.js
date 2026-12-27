@@ -62,7 +62,8 @@ function update(el, pane, index, state) {
       : 'Pop-up blocked';
   }
   button('mute').textContent = pane.muted ? '\uE74F' : '\uE767';
-  button('mute').title = `${pane.muted ? 'Unmute' : 'Mute'} (Alt+M)`;
+  const follows = state.soundId !== null; // sound goes with the pane being watched
+  button('mute').title = `${!pane.muted ? 'Mute' : follows && pane.id !== state.soundId ? 'Hear this pane too' : 'Unmute'} (Alt+M)`;
   button('mute').setAttribute('aria-label', pane.muted ? 'Unmute' : 'Mute');
   button('mute').classList.toggle('audible', !pane.muted);
   const alone = !pane.muted && state.panes.length > 1 && state.panes.every((p) => p === pane || p.muted);
@@ -76,10 +77,7 @@ function update(el, pane, index, state) {
     button(name).setAttribute('aria-pressed', on);
   }
   button('solo').classList.toggle('audible', alone);
-  const follows = state.soundId !== null; // sound goes with the pane being watched
   button('solo').hidden = follows || state.mode === 'work';
-  button('mute').disabled = follows && pane.id !== state.soundId;
-  if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
 }
 
 /** Without panes, offers a new one or a saved group. */

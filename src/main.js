@@ -121,7 +121,9 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
-  panes: panes.map(({ url, muted, zoom, synced }) => ({ url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }) })),
+  panes: panes.map(({ url, muted, zoom, synced, playAlong }) => ({
+    url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }), ...(playAlong && { playAlong }),
+  })),
 });
 
 function saveNow() {
@@ -219,6 +221,7 @@ function publish() {
   if (!win) return;
   for (const p of panes) {
     p.view.webContents.setAudioMuted(isMuted(p));
+    updatePaused(p);
     p.view.webContents.send('sync-scrolling', isSyncing(p));
   }
   const state = {
@@ -275,19 +278,20 @@ function publish() {
 const isInView = (pane) => !onlyActive || pane.id === activeId;
 const isShown = (pane) => isInView(pane) && !offPage.has(pane.id);
 
-const pausesHidden = () => settings.pauseHidden && mode === 'media';
+/** A pane that you cannot see or hear stops until you go back to it. */
+const shouldPause = (pane) => settings.pauseHidden && mode === 'media' && !pane.shown && isMuted(pane);
+function updatePaused(pane) {
+  if (pane.paused === shouldPause(pane)) return;
+  pane.paused = !pane.paused;
+  (pane.paused ? pauseMedia : resumeMedia)(pane);
+}
 
 function updateVisibility(pane) {
   const shown = isShown(pane);
   if (pane.shown === shown) return;
   pane.shown = shown;
   pane.view.setVisible(shown);
-  if (shown) {
-    resumeMedia(pane);
-    if (watching) fillPane(pane, true);
-  } else if (pausesHidden()) {
-    pauseMedia(pane);
-  }
+  if (shown && watching) fillPane(pane, true);
 }
 
 /** Runs in every frame, because players are often embedded from another site. */
@@ -309,8 +313,6 @@ const resumeMedia = (pane) => runInFrames(pane, `{
   for (const media of window.__eyefulPaused ?? []) media.play().catch(() => {});
   window.__eyefulPaused?.clear();
 }`);
-
-const updatePaused = () => panes.filter((p) => !p.shown).forEach(pausesHidden() ? pauseMedia : resumeMedia);
 
 /** Moves to a pane; it also becomes the large one, or the only one, if that is the current view. */
 function select(pane) {
@@ -353,7 +355,7 @@ const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homep
 /** A new pane starts muted if you already hear another one. */
 const startsMuted = () => mode === 'work' || panes.some((p) => !p.muted);
 
-function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoom = 1, synced = true } = {}) {
+function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoom = 1, synced = true, playAlong = false } = {}) {
   if (panes.length >= MAX_PANES) return null;
   const view = new WebContentsView({
     webPreferences: {
@@ -365,7 +367,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
       disableHtmlFullscreenWindowResize: true,
     },
   });
-  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, error: null, blocked: null, shown: true, filled: false };
+  const pane = { id: nextId++, view, url, title: '', muted, zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true, paused: false, error: null, blocked: null, shown: true, filled: false };
   const wc = view.webContents;
   wc.setAudioMuted(muted);
   wc.setZoomMode('isolated'); // otherwise panes on the same site would share it
@@ -414,7 +416,7 @@ function addPane(url = homepage(), { muted = startsMuted(), activate = true, zoo
   });
   // A hidden page can start playing late, for example when it finishes loading.
   wc.on('media-started-playing', () => {
-    if (!pane.shown && pausesHidden()) pauseMedia(pane);
+    if (shouldPause(pane)) pauseMedia(pane);
   });
   // Electron shows no "Leave site?" prompt and would silently block the navigation.
   wc.on('will-prevent-unload', (e) => e.preventDefault());
@@ -479,8 +481,8 @@ function scrolled(event, position) {
 
 function closePane(pane) {
   const index = panes.indexOf(pane);
-  const { url, muted, zoom, synced } = pane;
-  lastClosed = { url, muted, zoom, synced, index, large: largeId === pane.id, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane.id) };
+  const { url, muted, zoom, synced, playAlong } = pane;
+  lastClosed = { url, muted, zoom, synced, playAlong, index, large: largeId === pane.id, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane.id) };
   undoUntil = Date.now() + 15000;
   if (barHides()) flashUntil = Date.now() + 4000; // the Undo button is in the top bar
   setTimeout(publish, 15100);
@@ -522,13 +524,19 @@ function undo() {
   relayout();
 }
 
-/** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
+/**
+ * In the Single and Focus views sound follows this pane, and panes the user turned on play along with it.
+ * Each pane's own setting waits for the other views.
+ */
 function soundId() {
   if (mode === 'work') return null;
   if (onlyActive) return activeId;
   return layout === 'focus' ? largeId : null;
 }
-const isMuted = (pane) => (soundId() === null ? pane.muted : viewMuted || pane.id !== soundId());
+const isMuted = (pane) => {
+  if (soundId() === null) return pane.muted;
+  return pane.id === soundId() ? viewMuted : !pane.playAlong;
+};
 
 const isAlone = (pane) => panes.length > 1 && !pane.muted && panes.every((p) => p === pane || p.muted);
 let soundBefore = null; // pane id -> muted, from before one pane was singled out
@@ -537,6 +545,7 @@ let soundBefore = null; // pane id -> muted, from before one pane was singled ou
 function solo(pane) {
   if (soundId() !== null) {
     viewMuted = false;
+    for (const p of panes) p.playAlong = false;
     return select(pane);
   }
   if (isAlone(pane)) {
@@ -568,7 +577,6 @@ function setMode(value) {
   mode = value;
   if (wasHome) navigate(panes[0], homepage()); // nothing opened yet, so start on this mode's homepage
   relayout();
-  updatePaused();
 }
 
 /** Moves a divider, or without a position puts its panes back to their usual size. */
@@ -829,7 +837,6 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, pauseHidden, perPage,
   };
   if (barHides()) updateReveal();
   relayout();
-  updatePaused();
   saveNow();
   return null;
 }
@@ -890,8 +897,10 @@ const commands = {
   },
   muteAll: () => {
     const mute = panes.some((p) => !isMuted(p));
-    if (soundId() !== null) viewMuted = mute;
-    else for (const p of panes) p.muted = mute;
+    if (soundId() !== null) {
+      viewMuted = mute;
+      for (const p of panes) p.playAlong = false;
+    } else for (const p of panes) p.muted = mute;
     publish();
   },
 };
@@ -910,7 +919,10 @@ const paneCommands = {
   },
   home: (pane) => navigate(pane, homepage()),
   mute: (pane) => {
-    if (soundId() !== null) viewMuted = !viewMuted;
+    if (pane.id === soundId()) {
+      viewMuted = !viewMuted;
+      if (viewMuted) pane.playAlong = false; // or it would be back once you watch another one
+    } else if (soundId() !== null) pane.playAlong = !pane.playAlong;
     else pane.muted = !pane.muted;
     publish();
   },

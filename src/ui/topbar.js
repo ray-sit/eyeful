@@ -21,8 +21,9 @@ function drawChips(state) {
     const chip = chips.children[i];
     const active = pane.id === state.activeId;
     chip.onclick = () => browser.run('select', pane.id);
+    chip.oncontextmenu = () => browser.run('mute', pane.id);
     chip.textContent = i + 1;
-    chip.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}${pane.muted ? '' : ' (sound on)'}`;
+    chip.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}\nRight-click to ${pane.muted ? 'hear it' : 'mute it'}`;
     chip.setAttribute('aria-label', `Pane ${i + 1}: ${pane.title || pane.url}${pane.muted ? '' : ', sound on'}`);
     if (active && !chip.classList.contains('on')) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     chip.classList.toggle('on', active);

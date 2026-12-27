@@ -136,7 +136,9 @@ const snapshot = () => ({
   sizes,
   side,
   large: Math.max(0, panes.indexOf(large)),
-  panes: panes.map(({ url, muted, zoom, synced }) => ({ url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }) })),
+  panes: panes.map(({ url, muted, zoom, synced, playAlong }) => ({
+    url, muted, ...(zoom !== 1 && { zoom }), ...(!synced && { synced }), ...(playAlong && { playAlong }),
+  })),
 });
 
 const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), syncScroll, group, used } });
@@ -188,7 +190,7 @@ function addPane(url = homepage(), muted = startsMuted(), activate = true) {
   const header = byId('header').content.firstElementChild.cloneNode(true);
   const edge = document.createElement('div');
   edge.className = 'pane-edge';
-  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, zoom: 1, synced: true, blocked: null, history: [], index: -1 };
+  const pane = { frame, header, edge, input: header.querySelector('input'), url, title: '', muted, playAlong: false, zoom: 1, synced: true, blocked: null, history: [], index: -1 };
   for (const button of header.querySelectorAll('[data-run]')) {
     button.onclick = () => commands[button.dataset.run](pane);
   }
@@ -204,9 +206,9 @@ function addPane(url = homepage(), muted = startsMuted(), activate = true) {
   return pane;
 }
 
-function reopen({ url, muted, zoom, synced }) {
+function reopen({ url, muted, zoom, synced, playAlong }) {
   const pane = addPane(url, Boolean(muted), false);
-  if (pane) Object.assign(pane, { zoom: readZoom(zoom), synced: synced !== false });
+  if (pane) Object.assign(pane, { zoom: readZoom(zoom), synced: synced !== false, playAlong: playAlong === true });
 }
 
 /** For the Add button. In the Work mode you can type an address right away. */
@@ -260,13 +262,19 @@ function block(pane, url) {
   render();
 }
 
-/** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
+/**
+ * In the Single and Focus views sound follows this pane, and panes the user turned on play along with it.
+ * Each pane's own setting waits for the other views.
+ */
 function soundPane() {
   if (mode === 'work') return null;
   if (onlyActive) return active;
   return layout === 'focus' ? large : null;
 }
-const isMuted = (pane) => (soundPane() ? viewMuted || pane !== soundPane() : pane.muted);
+const isMuted = (pane) => {
+  if (!soundPane()) return pane.muted;
+  return pane === soundPane() ? viewMuted : !pane.playAlong;
+};
 const isAlone = (pane) => panes.length > 1 && !pane.muted && panes.every((p) => p === pane || p.muted);
 let soundBefore = null; // pane -> muted, from before one pane was singled out
 
@@ -277,7 +285,10 @@ const commands = {
   reload: (pane) => load(pane, pane.url),
   home: (pane) => navigate(pane, homepage()),
   mute(pane) {
-    if (soundPane()) viewMuted = !viewMuted;
+    if (pane === soundPane()) {
+      viewMuted = !viewMuted;
+      if (viewMuted) pane.playAlong = false; // or it would be back once you watch another one
+    } else if (soundPane()) pane.playAlong = !pane.playAlong;
     else pane.muted = !pane.muted;
     render();
   },
@@ -285,6 +296,7 @@ const commands = {
   solo(pane) {
     if (soundPane()) {
       viewMuted = false;
+      for (const p of panes) p.playAlong = false;
       return select(pane);
     }
     if (isAlone(pane)) {
@@ -311,8 +323,8 @@ const commands = {
   },
   close(pane) {
     const index = panes.indexOf(pane);
-    const { url, muted, zoom, synced } = pane;
-    lastClosed = { url, muted, zoom, synced, index, large: large === pane, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane) };
+    const { url, muted, zoom, synced, playAlong } = pane;
+    lastClosed = { url, muted, zoom, synced, playAlong, index, large: large === pane, sound: new Map(panes.map((p) => [p, p.muted])), before: soundBefore, wasMuted: soundBefore?.get(pane) };
     undoUntil = Date.now() + 15000;
     setTimeout(render, 15100);
     panes = panes.filter((p) => p !== pane);
@@ -716,7 +728,7 @@ function drawHeader(pane, i) {
   button('forward').disabled = pane.index >= pane.history.length - 1;
   const muted = isMuted(pane);
   button('mute').textContent = muted ? '\uE74F' : '\uE767';
-  button('mute').title = `${muted ? 'Unmute' : 'Mute'} (Alt+M)`;
+  button('mute').title = `${!muted ? 'Mute' : soundPane() && pane !== soundPane() ? 'Hear this pane too' : 'Unmute'} (Alt+M)`;
   button('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
   button('mute').classList.toggle('audible', !muted);
   const alone = isAlone(pane);
@@ -731,8 +743,6 @@ function drawHeader(pane, i) {
   }
   button('solo').classList.toggle('audible', alone);
   button('solo').hidden = Boolean(soundPane()) || mode === 'work'; // sound goes with the pane being watched
-  button('mute').disabled = Boolean(soundPane()) && pane !== soundPane();
-  if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
 }
 
 /** One chip per pane: its number goes to it, and shows whether you can hear it. */
@@ -746,8 +756,12 @@ function drawChips() {
     const chip = chips.children[i];
     const audible = !isMuted(pane);
     chip.onclick = () => select(pane);
+    chip.oncontextmenu = (e) => {
+      e.preventDefault();
+      commands.mute(pane);
+    };
     chip.textContent = i + 1;
-    chip.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}${audible ? ' (sound on)' : ''}`;
+    chip.title = `Go to pane ${i + 1}${i < 9 ? ` (Alt+${i + 1})` : ''}: ${pane.title || pane.url}\nRight-click to ${audible ? 'mute it' : 'hear it'}`;
     chip.setAttribute('aria-label', `Pane ${i + 1}: ${pane.title || pane.url}${audible ? ', sound on' : ''}`);
     if (pane === active && !chip.classList.contains('on')) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     chip.classList.toggle('on', pane === active);
@@ -779,7 +793,7 @@ const isSyncing = (pane) => syncScroll && mode === 'work' && pane?.synced !== fa
 /** Sends a pane's settings to a frame and everything nested in it. */
 function tell(target, pane) {
   if (!target) return;
-  const paused = settings.pauseHidden && mode === 'media' && !isShown(pane);
+  const paused = settings.pauseHidden && mode === 'media' && !isShown(pane) && isMuted(pane);
   target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching, barHides: barHides() || headersHide(), syncScroll: isSyncing(pane) }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
@@ -905,8 +919,10 @@ byId('panel').onclick = () => {
 };
 byId('muteAll').onclick = () => {
   const mute = panes.some((p) => !isMuted(p));
-  if (soundPane()) viewMuted = mute;
-  else for (const p of panes) p.muted = mute;
+  if (soundPane()) {
+    viewMuted = mute;
+    for (const p of panes) p.playAlong = false;
+  } else for (const p of panes) p.muted = mute;
   render();
 };
 for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => setMode(button.dataset.mode);

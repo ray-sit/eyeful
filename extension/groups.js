@@ -12,7 +12,7 @@ function readGroups(saved) {
     const name = cleanName(item?.name);
     const panes = (Array.isArray(item?.panes) ? item.panes : [])
       .filter((p) => p && isWebUrl(p.url))
-      .map((p) => ({ url: p.url, muted: Boolean(p.muted), ...(readZoom(p.zoom) !== 1 && { zoom: p.zoom }), ...(p.synced === false && { synced: false }) }));
+      .map((p) => ({ url: p.url, muted: Boolean(p.muted), ...(readZoom(p.zoom) !== 1 && { zoom: p.zoom }), ...(p.synced === false && { synced: false }), ...(p.playAlong === true && { playAlong: true }) }));
     if (!name || !panes.length || groups.some((g) => sameName(g.name, name))) continue;
     groups.push({
       name,

@@ -4,6 +4,7 @@
 
 - Media mode plays one sound at a time: a new pane starts muted if you already hear another one. The numbers in the top bar
   are amber for the panes you can hear, in place of a speaker beside each number.
+- In Focus and Single you can also turn on the sound of other panes, with their speaker or by right-clicking their number.
 - Undo also opens a pane again after you close it.
 - Closing the pane you were listening to no longer leaves silence.
 - Focus enlarges the pane you are using. Before, it could pick another one after you had clicked in a page.

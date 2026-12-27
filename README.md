@@ -35,7 +35,7 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | --- | --- | --- |
 | Colour | Blue | Green |
 | Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
-| Sound | One pane at a time: new panes start muted if another has sound, and it follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
+| Sound | One pane at a time: new panes start muted if another has sound, and it follows the pane you are watching in Focus and Single. Turn on the speaker of any other pane to hear it too | Each pane has its own mute button, and new panes start muted |
 | Work tools | | A small floating panel, described below |
 | Homepage for new panes | YouTube, unless you change it | Google, unless you change it |
 | Panes you cannot see | Paused, unless you turn that off in the settings | Keep running |
@@ -117,7 +117,8 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 
 ## Good to know
 
-- In Media mode, in the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
+- In Media mode, in the **Focus** and **Single** views you hear the pane you are watching. To hear another one as well, click its
+  speaker or right-click its number in the top bar. It then keeps playing even when hidden. Your own mute settings return in the other views.
 - In Media mode, panes you cannot see are paused. Turn off **Pause videos you cannot see** in the settings to keep them playing.
 - An amber number in the top bar means you can hear that pane. After you close a pane, **Undo** shows for a few seconds.
 - **Groups** saves the open panes with their layout and muted panes. Opening a group replaces your panes; **Undo** brings
