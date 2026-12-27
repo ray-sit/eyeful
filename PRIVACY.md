@@ -12,7 +12,7 @@ This covers the Eyeful browser extension and the Eyeful Windows app.
   muted, your homepages and your other settings, so that Eyeful can reopen where you left off. The extension keeps them in your browser's extension
   storage, along with the panes of your 50 most recent Eyeful tabs. The app keeps them in your Windows user profile.
 - **The app's browsing data:** the app is a browser, so it also keeps cookies, sign-ins and cached files from the sites you
-  open in it. The extension uses your browser's own cookies and sign-ins, and does not read or copy them.
+  open in it. The extension relies on your browser's own cookies and sign-ins, and does not keep a copy.
 
 To delete this data, remove the extension, or delete the app's folder in `%APPDATA%`.
 
@@ -23,6 +23,9 @@ To delete this data, remove the extension, or delete the app's folder in `%APPDA
   what you read or type there.
 - **A page you send to Eyeful:** when you choose **Open this page in Eyeful**, the extension reads that tab's address and
   mutes the tab. It does this only when you ask.
+- **Cookies, only if you turn it on:** browsers hide most login cookies from a page's scripts inside a pane, so some sites
+  look signed out. This setting reads the cookies of the site open in a pane, hands them to that site's own page, and saves
+  the changes that page makes to them. They stay in your browser. Eyeful does not store them or send them anywhere.
 - **Your browsing history, only if you turn it on:** this lets the extension suggest addresses as you type. The suggestions
   are looked up inside your browser and are not saved or sent anywhere. You can turn it off again in the settings.
 

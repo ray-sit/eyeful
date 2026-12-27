@@ -22,11 +22,14 @@ only removed inside the grid, but do your banking and similar in a normal tab.
 | --- | --- |
 | Read and change data on all sites | Show any site in a pane, and control its sound, pop-ups and full screen |
 | Browsing history (optional) | Suggest addresses as you type. Off until you turn it on in the settings; the suggestions stay in your browser |
+| Cookies (optional) | Let the page in a pane read its own login cookies, which browsers hide inside another page. Off until you turn it on. Nothing embedded in the page gets them, and cookies that sites keep from scripts stay hidden |
 | Storage | Remember your panes, groups and settings |
 | Context menus | **Open link in Eyeful** and **Open this page in Eyeful** |
 
 ## Limits
 
+- Some sites look signed out in a pane. The optional cookie setting helps many of them, but not a page that checks in the
+  first moment after it opens.
 - Some sites detect that they are inside another page and refuse to work.
 - Pages visited inside a pane are not added to your browser history.
 - With the browser's built-in video controls, going full screen flashes briefly before the video settles into its pane.

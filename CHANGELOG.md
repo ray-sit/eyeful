@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Extension: an optional setting, **Help sites see that I am signed in**, for sites that look signed out in a pane.
 - Extension: open several Eyeful tabs, each with its own panes, layout and mode. The browser restores them after a restart.
 - Work mode: drag the bars between panes to resize them, new panes start muted, and hidden pages keep running. Switch between
   Media and Work in the top bar. A setting allows resizing in Media mode too. Each mode has its own homepage.

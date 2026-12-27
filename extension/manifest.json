@@ -17,6 +17,6 @@
     "storage",
     "webNavigation"
   ],
-  "optional_permissions": ["history"],
+  "optional_permissions": ["cookies", "history"],
   "host_permissions": ["http://*/*", "https://*/*"]
 }

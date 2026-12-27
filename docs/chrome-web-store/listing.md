@@ -36,7 +36,7 @@ WHAT IT DOES
 • Has keyboard shortcuts for all the main controls
 
 PRIVACY
-Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Address suggestions from your browsing history are off unless you turn them on, and they stay in your browser.
+Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Reading your browsing history for address suggestions, or cookies to help sites see that you are signed in, is off unless you turn it on, and stays in your browser.
 
 PLEASE NOTE
 Most sites refuse to load inside another page. To show them, Eyeful removes the two response headers that say so (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Those headers are among a site's defences, so use a normal tab for banking and other sensitive sites.
@@ -98,6 +98,12 @@ webNavigation
 Detects when a page loads in one of Eyeful's panes, so the pane script can be added; when a pane opens a new tab, so pop-ups can be handled; and when the Eyeful tab goes to another page, so the header rule can be removed.
 ```
 
+cookies (optional)
+
+```text
+Off by default. Browsers hide SameSite cookies from a page's own scripts when it is in a frame, so some sites look signed out in a pane. If the user turns on "Help sites see that I am signed in", Eyeful gives the page in a pane the cookies of its own site that it could read in a normal tab, and saves the changes it makes to them. HttpOnly cookies are never exposed, embedded frames get nothing, and no cookie is stored by Eyeful or sent anywhere.
+```
+
 history (optional)
 
 ```text
@@ -112,8 +118,9 @@ The user chooses which sites to open in the panes, and that can be any website, 
 
 **Remote code:** No.
 
-**Data usage:** tick **Web history**, because Eyeful saves the addresses of open panes on the device and can look up the
-browsing history if the user turns that on. Leave the rest unticked. This is the cautious answer: none of it reaches the
+**Data usage:** tick **Web history** and **Authentication information**. Web history, because Eyeful saves the addresses of open panes on the device and can look up the
+browsing history if the user turns that on. Authentication information, because the
+optional cookie setting handles login cookies. Leave the rest unticked. This is the cautious answer: none of it reaches the
 developer. Read the three statements below the list, and tick them if you agree; they match how Eyeful works.
 
 **Privacy policy URL:** https://github.com/ray-sit/eyeful/blob/main/PRIVACY.md

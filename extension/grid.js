@@ -5,6 +5,7 @@ import { SIGN_IN_HOSTS, popupAction } from './popups.js';
 import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
 import { wireDividers } from './dividers.js';
+import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
 const MAX_PANES = 16;
@@ -77,6 +78,34 @@ function injectShim(tabId) {
       func: paneShim,
       args: [SIGN_IN_HOSTS],
     }).catch(() => {}); // the frame can be gone already
+  });
+}
+
+/** The optional permissions the user has given. The browser's own objects stay after one is taken back. */
+let allowed = [];
+const checkAllowed = async () => { allowed = (await chrome.permissions.getAll()).permissions; };
+chrome.permissions.onAdded.addListener(checkAllowed);
+chrome.permissions.onRemoved.addListener(checkAllowed);
+
+/** Shows the page in a pane, but nothing embedded in it, the login cookies it would see in its own tab. */
+async function giveCookies(frameId, cookies) {
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] }, world: 'MAIN', injectImmediately: true, func: cookieShim, args: [await cookies],
+  }).catch(() => {}); // the frame can be gone already
+}
+
+function shareCookies() {
+  const early = new Map(); // frame id -> { host, cookies }, read before the page starts so its first script can see them
+  const isPane = (e) => e.tabId === tabId && e.parentFrameId === 0 && isWebUrl(e.url);
+  chrome.webNavigation.onBeforeNavigate.addListener((e) => {
+    if (allowed.includes('cookies') && isPane(e)) early.set(e.frameId, { host: new URL(e.url).host, cookies: readableCookies(e.url) });
+  });
+  chrome.webNavigation.onCommitted.addListener(async (e) => {
+    if (!allowed.includes('cookies') || !isPane(e)) return;
+    const { host, cookies } = early.get(e.frameId) ?? {};
+    early.delete(e.frameId);
+    if (host === new URL(e.url).host) await giveCookies(e.frameId, cookies);
+    await giveCookies(e.frameId, readableCookies(e.url)); // the page's own reply may have changed them
   });
 }
 
@@ -277,7 +306,7 @@ function wireAddress(pane) {
 
 let suggestion = 0;
 async function suggest(text) {
-  if (!chrome.history) return byId('history').replaceChildren(); // not allowed in the settings
+  if (!allowed.includes('history')) return byId('history').replaceChildren(); // not allowed in the settings
   const request = ++suggestion;
   const found = await chrome.history.search({ text, maxResults: 12, startTime: 0 });
   if (request !== suggestion) return; // a newer keystroke is already being answered
@@ -576,6 +605,14 @@ window.addEventListener('message', (e) => {
     pane.title = String(e.data.title);
     return render();
   }
+  if (type === 'cookie') {
+    // Only for the site in the pane itself, and only for that site's own cookies.
+    if (allowed.includes('cookies') && e.source === pane.frame.contentWindow && isWebUrl(e.origin)) {
+      const page = new URL(pane.url).origin === e.origin ? pane.url : e.origin;
+      writeCookie(String(e.data.text), page);
+    }
+    return;
+  }
   if (type !== 'location') return;
   tell(e.source, pane);
   // A page may only report an address on its own site.
@@ -595,11 +632,16 @@ window.addEventListener('message', (e) => {
 
 const settingsForm = byId('settings');
 
-// Being allowed to read the history is the setting itself, so nothing else is stored.
-const HISTORY = { permissions: ['history'] };
+// Having the permission is the setting itself, so nothing else is stored.
+const OPTIONAL = { suggestHistory: 'history', shareCookies: 'cookies' };
+async function drawOptional() {
+  for (const [field, name] of Object.entries(OPTIONAL)) {
+    settingsForm[field].checked = await chrome.permissions.contains({ permissions: [name] });
+  }
+}
 
 byId('openSettings').onclick = async () => {
-  settingsForm.suggestHistory.checked = await chrome.permissions.contains(HISTORY);
+  await drawOptional();
   settingsForm.homepage.value = settings.homepage;
   settingsForm.workHomepage.value = settings.workHomepage;
   settingsForm.startup.value = settings.startup;
@@ -620,13 +662,14 @@ settingsForm.onsubmit = async (e) => {
     return;
   }
   // First, because the browser only shows its question in direct response to a click.
-  if (!settingsForm.suggestHistory.checked) {
-    await chrome.permissions.remove(HISTORY);
-  } else if (!await chrome.permissions.request(HISTORY)) {
-    settingsForm.suggestHistory.checked = false;
-    byId('error').textContent = 'Your browser did not allow access to the history.';
+  const names = (on) => Object.keys(OPTIONAL).filter((field) => settingsForm[field].checked === on).map((field) => OPTIONAL[field]);
+  const [wanted, unwanted] = [names(true), names(false)];
+  if (wanted.length && !await chrome.permissions.request({ permissions: wanted })) {
+    await drawOptional();
+    byId('error').textContent = 'Your browser did not give Eyeful that permission.';
     return;
   }
+  if (unwanted.length) await chrome.permissions.remove({ permissions: unwanted });
   settings = {
     homepage: media,
     workHomepage: work,
@@ -717,7 +760,9 @@ topbar.onmouseleave = hideTopbar;
 
 const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
+shareCookies();
 blockNewTabs(tabId);
+await checkAllowed();
 await allowFraming(tabId);
 
 const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
