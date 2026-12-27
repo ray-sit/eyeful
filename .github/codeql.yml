@@ -1,0 +1,8 @@
+name: Eyeful
+queries:
+  - uses: security-extended
+query-filters:
+  # Opening addresses that the user or a page supplies is what a browser is for. Only http and
+  # https get through; see load() in extension/grid.js.
+  - exclude:
+      id: js/client-side-unvalidated-url-redirection

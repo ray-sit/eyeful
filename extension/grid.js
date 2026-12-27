@@ -80,9 +80,13 @@ const save = () => chrome.storage.local.set({
 
 // ---------- panes ----------
 
+/** Every address a pane opens passes through here. The fixed start means it can only be a website. */
 function load(pane, url) {
+  if (!isWebUrl(url)) return;
+  const { href, protocol } = new URL(url);
+  const scheme = protocol === 'http:' ? 'http://' : 'https://';
   pane.url = url;
-  pane.frame.src = url;
+  pane.frame.src = scheme + href.slice(scheme.length);
 }
 
 function navigate(pane, url) {
