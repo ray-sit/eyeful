@@ -33,6 +33,7 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 
 | | Media | Work |
 | --- | --- | --- |
+| Colour | Blue | Green |
 | Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
 | Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
 | Sync scrolling | | Optional: scroll one pane and the others move to the same place, in proportion |

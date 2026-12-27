@@ -1,46 +1,59 @@
+/* Media mode is blue and Work mode is green, so it is clear which one is on. */
+:root {
+  --base: #15171c; --bar: #1d2027; --bar-active: #282d38; --field: #121419;
+  --button: #343945; --button-hover: #454b59;
+  --accent: #2f5fd0; --accent-hover: #3f70e4; --highlight: #6f9bff;
+}
+:root.work {
+  --base: #0f1b17; --bar: #17322a; --bar-active: #21483c; --field: #0d1713;
+  --button: #2b5447; --button-hover: #37695a;
+  --accent: #147a56; --accent-hover: #198c64; --highlight: #55d6a3;
+}
 * { box-sizing: border-box; }
 body {
   margin: 0; height: 100vh; overflow: hidden; user-select: none;
-  background: #15171c; color: #d8dbe2; font: 13px "Segoe UI", sans-serif;
+  background: var(--base); color: #d8dbe2; font: 13px "Segoe UI", sans-serif;
 }
 button {
   height: 26px; min-width: 28px; padding: 0 7px; border: 0; border-radius: 5px;
   background: transparent; color: inherit; font: inherit; white-space: nowrap;
 }
-button:hover:not(:disabled) { background: #343945; }
+button:hover:not(:disabled) { background: var(--button); }
 button:disabled { opacity: .3; }
-button.on { background: #2f5fd0; color: #fff; }
+button.on { background: var(--accent); color: #fff; }
 /* Blue means selected; amber means you can hear it. */
 button.audible { color: #ffb52e; }
 button.on.audible { background: #ffb52e; color: #15171c; }
 button .icon, button.icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
-:focus-visible { outline: 2px solid #6f9bff; outline-offset: -2px; }
+:focus-visible { outline: 2px solid var(--highlight); outline-offset: -2px; }
 .on:focus-visible, .primary:focus-visible { outline-color: #fff; }
 .on.audible:focus-visible { outline-color: #15171c; }
 
-.topbar { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; background: #1d2027; }
-.group { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: #15171c; }
+.topbar, .header, .pager, body { transition: background-color .3s; }
+@media (prefers-reduced-motion: reduce) { .topbar, .header, .pager, body { transition: none; } }
+.topbar { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; background: var(--bar); }
+.group { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--base); }
 .spacer { flex: 1; }
 .topbar > button, .topbar > .group:not(.panes) { flex: none; }
-.neutral { background: #343945; color: #fff; }
-.neutral:hover:not(:disabled) { background: #454b59; }
+.neutral { background: var(--button); color: #fff; }
+.neutral:hover:not(:disabled) { background: var(--button-hover); }
 .glyph { display: inline-block; }
 svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px; }
 .glyph + .label { margin-left: 6px; }
 /* Screen readers still get the text of a button that shows only its icon. */
 .icons-only .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.primary { background: #2f5fd0; color: #fff; }
-.primary:hover:not(:disabled) { background: #3f70e4; }
+.primary { background: var(--accent); color: #fff; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
 
 .header {
   position: absolute; display: flex; align-items: center; gap: 2px;
-  height: 34px; padding: 0 4px; background: #1d2027; border-top: 3px solid transparent;
+  height: 34px; padding: 0 4px; background: var(--bar); border-top: 3px solid transparent;
   container-type: inline-size;
 }
-.header.active { background: #282d38; border-top-color: #6f9bff; }
+.header.active { background: var(--bar-active); border-top-color: var(--highlight); }
 .header input {
   flex: 1; min-width: 40px; height: 24px; margin: 0 4px; padding: 0 8px;
-  border: 0; border-radius: 5px; background: #121419; color: inherit; font: inherit;
+  border: 0; border-radius: 5px; background: var(--field); color: inherit; font: inherit;
 }
 .header [data-run=close] { margin-left: 6px; }
 @container (max-width: 360px) {
@@ -54,25 +67,25 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 }
 .header.failed input { color: #ff9a8f; }
 /* The page buttons at the end of the panel in the Focus view. */
-.pager { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; background: #1d2027; }
+.pager { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; background: var(--bar); }
 .pager.across { flex-direction: column; }
 .pager span { min-width: 28px; color: #b9bfca; font-size: 12px; text-align: center; }
 .settings label[for=perPage] { display: block; margin: 18px 0 6px; }
-.settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: #121419; color: inherit; font: inherit; }
+.settings select { height: 32px; padding: 0 8px; border: 1px solid #737b8c; border-radius: 5px; background: var(--field); color: inherit; font: inherit; }
 #panel[data-side=left] svg { transform: scaleX(-1); }
 #panel[data-side=bottom] svg { transform: rotate(90deg); }
 #panel[data-side=top] svg { transform: rotate(-90deg); }
 .divider { position: absolute; z-index: 1; touch-action: none; }
 .divider.x { cursor: col-resize; }
 .divider.y { cursor: row-resize; }
-.divider:hover, .divider:active { background: #6f9bff; }
-.divider:focus-visible { background: #6f9bff; outline: none; }
+.divider:hover, .divider:active { background: var(--highlight); }
+.divider:focus-visible { background: var(--highlight); outline: none; }
 .dragging iframe { pointer-events: none; }
 .empty { display: grid; place-items: center; height: 100%; color: #8e95a3; }
-.settings { padding: 18px 20px; font-size: 14px; }
+.settings { accent-color: var(--accent); padding: 18px 20px; font-size: 14px; }
 .settings .homepage {
   width: 100%; height: 32px; margin-top: 6px; padding: 0 10px; border: 1px solid #737b8c;
-  border-radius: 5px; background: #121419; color: inherit; font: inherit;
+  border-radius: 5px; background: var(--field); color: inherit; font: inherit;
 }
 .settings .homepage + label { display: block; margin-top: 12px; }
 .settings .hint { margin: 4px 0 16px; color: #8e95a3; }
@@ -83,10 +96,10 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
 .settings .option + .hint { margin: 4px 0 0 22px; }
 .settings #error { min-height: 20px; margin: 10px 0; color: #ff9a8f; }
 .settings .actions { display: flex; justify-content: flex-end; gap: 8px; }
-dialog { width: 460px; padding: 0; border: 1px solid #343945; border-radius: 10px; background: #1d2027; color: inherit; }
+dialog { width: 460px; padding: 0; border: 1px solid var(--button); border-radius: 10px; background: var(--bar); color: inherit; }
 dialog::backdrop { background: #000a; }
 .number { min-width: 20px; text-align: center; font-weight: 600; color: #8e95a3; }
-.active .number { color: #6f9bff; }
+.active .number { color: var(--highlight); }
 .blocked { color: #ffc46b; }
 .panes { min-width: 0; }
 #chips { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -95,13 +108,13 @@ dialog::backdrop { background: #000a; }
 .group-list { display: grid; gap: 4px; max-height: 180px; margin: 0 0 16px; padding: 0; overflow-y: auto; list-style: none; }
 .group-list:empty { display: none; }
 .group-list li { display: flex; gap: 4px; align-items: center; }
-.group-list .open { flex: 1; min-width: 0; height: 32px; overflow: hidden; background: #343945; text-align: left; text-overflow: ellipsis; }
-.group-list .open:hover { background: #454b59; }
+.group-list .open { flex: 1; min-width: 0; height: 32px; overflow: hidden; background: var(--button); text-align: left; text-overflow: ellipsis; }
+.group-list .open:hover { background: var(--button-hover); }
 .group-list .count { margin-left: 8px; color: #b9bfca; font-size: 12px; }
 .asking { background: #a8322a; color: #fff; }
 .asking:hover:not(:disabled) { background: #c03d34; }
-.undo { margin-bottom: 14px; background: #343945; }
-.settings .name { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #737b8c; border-radius: 5px; background: #121419; color: inherit; font: inherit; }
+.undo { margin-bottom: 14px; background: var(--button); }
+.settings .name { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #737b8c; border-radius: 5px; background: var(--field); color: inherit; font: inherit; }
 .name-row { display: flex; gap: 6px; margin-top: 6px; }
 .name-row button, .group-list li > .primary { height: 32px; }
 .settings .error { min-height: 20px; margin: 10px 0; color: #ff9a8f; }

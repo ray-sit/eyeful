@@ -80,6 +80,7 @@ function update(el, pane, index, state) {
 }
 
 browser.onState((state) => {
+  document.documentElement.classList.toggle('work', state.mode === 'work');
   const open = new Set(state.panes.map((p) => p.id));
   for (const [id, el] of headers) {
     if (open.has(id)) continue;

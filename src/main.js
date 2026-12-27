@@ -649,10 +649,13 @@ function openDialog(name, title, height) {
     minimizable: false,
     title,
     icon: ICON,
-    backgroundColor: '#15171c',
+    backgroundColor: mode === 'work' ? '#0f1b17' : '#15171c',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`));
+  if (mode === 'work') {
+    dialog.webContents.on('dom-ready', () => dialog?.webContents.executeJavaScript("document.documentElement.classList.add('work')"));
+  }
   dialog.on('closed', () => { dialog = null; });
 }
 

@@ -60,6 +60,7 @@ function drawLabels() {
 window.onresize = drawLabels;
 
 browser.onState((state) => {
+  document.documentElement.classList.toggle('work', state.mode === 'work');
   iconsOnly = state.iconsOnly;
   drawChips(state);
   for (const id of ['previous', 'next']) byId(id).disabled = state.panes.length < 2;

@@ -462,6 +462,7 @@ function drawLabels() {
 function render() {
   updateWatching();
   document.body.classList.toggle('watching', watching);
+  document.documentElement.classList.toggle('work', mode === 'work');
   const top = watching ? 0 : TOPBAR_HEIGHT;
   const headerHeight = watching ? 0 : HEADER_HEIGHT;
   const area = { x: 0, y: top, width: innerWidth, height: Math.max(0, innerHeight - top) };
