@@ -15,42 +15,34 @@ short description come from `extension/manifest.json`.
 ```text
 Two matches on at once? Three streamers live together? Watch them all in one tab.
 
-Eyeful puts up to 16 videos, streams or web pages side by side, then makes the whole set full screen. Hear one, keep an eye on the rest, and switch with a key.
+Eyeful puts up to 16 videos, streams or web pages side by side, and can fill your whole screen with them. Listen to one while you keep an eye on the rest, and switch the sound with a keyboard shortcut.
 
-It isn't tied to one video site: if a page opens in a pane, you can watch it here. A few sites refuse.
+It works with most websites, so a match on one site can sit right next to a stream from another.
 
 FOR WATCHING
-• Panes fit themselves to the screen, edge to edge, with no windows to arrange
-• Full screen for everything at once: the bars disappear and only your videos are left
-• No clashing sound: one pane plays at a time, unless you choose to hear more
-• Focus: one large pane, with the others in view beside it
-• Single: flick through your panes like TV channels. Hold Alt to list them all
-• A video's own full screen button fills its pane, so it doesn't cover the others
+• Each page gets its own pane, sized to fit your screen.
+• In full screen the toolbars disappear, leaving just your videos.
+• You hear one pane at a time, unless you want more.
+• Focus view makes one pane large and keeps the others beside it.
+• Single view lets you flick through the panes like TV channels.
+• A video's own full screen button fills its pane without covering the others.
 
 FOR WORK
-• Scroll two or more pages together to compare them
-• Resize the panes, or build your own grid by dragging them
-• Zoom each page separately, and take a screenshot of one pane or all of them
+Work mode is for comparing pages. Scroll them together, zoom each one separately, or take a screenshot of one pane or all of them. You can also resize and rearrange the panes.
 
 EVERY DAY
-• Uses the logins already in your browser. If a site looks signed out, a setting can help
-• Your panes are still there next time
-• Save a set of panes as a group, and open it again any time
-• Right-click a link or page to open it in Eyeful
-• Pop-ups are blocked, and you can still open one if you want it
+Eyeful uses the logins already in your browser. If a site looks signed out, there's a setting that may help. Your panes will be there when you come back, and you can save a set to open again later. Right-click any link to open it in Eyeful. Pop-ups are blocked, apart from common sign-in windows, and you can still open one if you want it.
 
-GET STARTED
-Add Eyeful, click its icon, paste a link into each pane and press Full screen. It's free, with no account.
+GETTING STARTED
+Add Eyeful, click its icon, paste a link into each pane and press Full screen. It's free at home and at work, and you don't need an account.
 
 WHY IT ASKS FOR ACCESS TO ALL SITES
-You choose what to open, and that could be any site. Many sites block being shown inside another page, so Eyeful removes the two headers that do this (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Your other tabs are untouched. Those headers are a security protection, so use a normal tab for banking and other sensitive sites.
+You choose what to open, and that could be any site. Many sites block being shown inside another page, so Eyeful removes the two headers that do this (X-Frame-Options and Content-Security-Policy). It does this only for the panes in its own tab, never in your other tabs. Those headers are there for security, so please use a normal tab for banking and other sensitive sites. Eyeful also uses this access to control sound, pop-ups and full screen in the panes.
 
 PRIVACY
-Eyeful has no server, analytics or adverts. Your panes and settings stay on your computer. Text you type in an address box that isn't an address goes to Google as a search. Three extras are off until you ask for them: suggestions from your browsing history, using cookies to help sites see that you are signed in, and screenshots. Eyeful sends none of that anywhere.
+Eyeful has no server, analytics or adverts, and your panes and settings stay on your computer. If you type something that isn't an address in the address box, Eyeful searches for it on Google. Three extras are off until you ask for them: suggestions from your browsing history, using cookies to help sites see that you're signed in, and screenshots. None of that is sent to me, and a site only ever gets its own cookies.
 
-Made by one person. Something not working? Tell me on the support page.
-
-You can use Eyeful for free, at home and at work. Its source code is public: https://github.com/ray-sit/eyeful
+I make Eyeful on my own. If something isn't working, tell me on the support page. The source code is public: https://github.com/ray-sit/eyeful
 
 Eyeful is not affiliated with the sites you watch in it. The pictures show Big Buck Bunny, Sintel, Tears of Steel and Caminandes: Gran Dillama, © Blender Foundation, CC BY 3.0.
 ```
