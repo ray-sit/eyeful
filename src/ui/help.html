@@ -5,39 +5,44 @@
 <title>Help</title>
 <link rel="stylesheet" href="style.css">
 <body>
-<div class="settings">
+<div class="settings help">
+<div class="tabs" aria-label="Help"></div>
+<div class="tab-pages">
+<section aria-label="Getting started">
 <ul class="how-to">
-  <li><b>Add a video or page:</b> choose Add pane, then pick something on the homepage, or type an address or a search at the top of the pane.</li>
-  <li><b>Hear only one:</b> click the headphones at the top of its pane. An amber number in the top bar means that pane has sound.</li>
-  <li><b>Hear more than one:</b> click the speaker of each pane you want to hear, or right-click its number in the top bar.</li>
-  <li><b>Make one large:</b> choose Focus, then click the number of the pane you want large. Single shows just one; rest the mouse at the left edge to see the others, and click one to switch.</li>
-  <li><b>Arrange them your way:</b> drag the number at the top left of a pane onto another pane to swap them. For your own grid, choose <b>More</b> and then <b>Custom</b> first: there you can also drop a pane at an edge of another one, and drag the bars between panes to resize them.</li>
-  <li><b>Save a site:</b> click the star at the top of its pane. Your saved sites come first when you click an address.</li>
-  <li><b>Keep a set for another day:</b> save it under Groups, and open it there again.</li>
-  <li><b>Hide everything but the videos:</b> choose Full screen. Esc brings the bars back.</li>
+  <li><b>Add a video or page</b> Choose Add pane, then pick something, or type an address or a search at the top of the pane.</li>
+  <li><b>Choose what you hear</b> The headphones play only that pane. The speakers turn panes on and off one by one. Amber means it has sound.</li>
+  <li><b>Make one large</b> Choose Focus, then click the number of a pane. Single shows just one: rest the mouse at the left edge to see the others.</li>
+  <li><b>Move panes</b> Drag the number at the top left of a pane onto another pane to swap them.</li>
+  <li><b>Build your own grid</b> Choose More, then Custom. Drop a pane at the edge of another one, and drag the bars between them to resize.</li>
+  <li><b>Hide everything but the videos</b> Choose Full screen. Esc brings the bars back.</li>
+  <li><b>Keep a set for another day</b> Save the open panes under Groups, and open them there again.</li>
+  <li><b>Save a site</b> Click the star at the top of its pane. Saved sites come first when you click an address.</li>
 </ul>
+</section>
+<section aria-label="Shortcuts">
 <table class="shortcuts">
 <tbody>
   <tr><th colspan="2" scope="rowgroup" class="heading">Watch</th></tr>
   <tr><th scope="row">F11</th><td>Full screen on or off</td></tr>
   <tr><th scope="row">Esc</th><td>Leave full screen</td></tr>
-  <tr><th scope="row">Mouse to the top edge</th><td>Show the top bar when it is hidden</td></tr>
-  <tr><th scope="row">Mouse to the top of a pane</th><td>Show its address bar when it is hidden</td></tr>
-  <tr><th scope="row">Hold Alt, or mouse to the left edge</th><td>See all panes, in the Single view</td></tr>
-  <tr><th scope="row">F9</th><td>Switch to the Single view, or back</td></tr>
+  <tr><th scope="row">Mouse at the top edge</th><td>Show the hidden top bar</td></tr>
+  <tr><th scope="row">Mouse at a pane’s top</th><td>Show its address bar</td></tr>
+  <tr><th scope="row">Hold Alt</th><td>See all panes, in Single</td></tr>
+  <tr><th scope="row">F9</th><td>Single on or off</td></tr>
 </tbody>
 <tbody>
   <tr><th colspan="2" scope="rowgroup" class="heading">Sound</th></tr>
-  <tr><th scope="row">Alt+Shift+1 to 9</th><td>Hear only that pane, or go back to the sound you had</td></tr>
+  <tr><th scope="row">Alt+Shift+1 to 9</th><td>Hear only that pane, or undo</td></tr>
   <tr><th scope="row">Alt+M or Ctrl+M</th><td>Mute or unmute this pane</td></tr>
 </tbody>
 <tbody>
   <tr><th colspan="2" scope="rowgroup" class="heading">Panes</th></tr>
-  <tr><th scope="row">Alt+1 to 9, or Ctrl+1 to 9</th><td>Go to that pane</td></tr>
+  <tr><th scope="row">Alt or Ctrl+1 to 9</th><td>Go to that pane</td></tr>
   <tr><th scope="row">Alt+, and Alt+.</th><td>Previous or next pane</td></tr>
-  <tr><th scope="row">Alt+Up, Alt+Down</th><td>Show another pane, in Single and Focus. Left and Right too, if the small panes are at the top or bottom</td></tr>
-  <tr><th scope="row">Alt+Shift+Arrow</th><td>Swap this pane with the one beside it</td></tr>
-  <tr><th scope="row">Alt+Page Up or Page Down</th><td>Turn the page of the Focus panel</td></tr>
+  <tr><th scope="row">Alt+Up, Alt+Down</th><td>Change the main pane</td></tr>
+  <tr><th scope="row">Alt+Shift+Arrow</th><td>Swap with the one beside it</td></tr>
+  <tr><th scope="row">Alt+PgUp, Alt+PgDn</th><td>See more small panes</td></tr>
   <tr><th scope="row">Alt+N or Ctrl+T</th><td>Add a pane</td></tr>
   <tr><th scope="row">Alt+W or Ctrl+W</th><td>Close this pane</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
@@ -52,7 +57,10 @@
   <tr><th scope="row">Alt+Home</th><td>Go to the homepage</td></tr>
 </tbody>
 </table>
+</section>
 </div>
+</div>
+<script src="tabs.js"></script>
 <script src="help.js"></script>
 </body>
 </html>

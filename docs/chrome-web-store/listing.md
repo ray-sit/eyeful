@@ -65,7 +65,7 @@ Eyeful is not affiliated with the sites you watch in it. The pictures show Big B
 **Single purpose**
 
 ```text
-Show several web pages side by side in one tab, so that the user can watch or compare them at the same time.
+Eyeful shows several web pages side by side in one browser tab.
 ```
 
 **Permission justifications**
@@ -143,7 +143,7 @@ No account is needed.
 3. Click "Add pane" and open another site, for example https://example.com.
 4. Try the Focus and Single buttons, and Columns, Rows and Custom under More, then "Full screen". Press Esc to leave.
 5. On any other page, right-click a link and choose "Open link in Eyeful".
-6. Optional permission: click the gear, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
+6. Optional permission: click the gear, open the Permissions tab, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
 7. Click "Work" in the top bar. A floating panel appears: try Sync scrolling, Zoom and Screenshot. Screenshot asks for permission the first time.
 
 Click ? in the top bar to see all the shortcuts.

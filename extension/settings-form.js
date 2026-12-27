@@ -1,4 +1,5 @@
 import { toAddress } from './address.js';
+import { wireTabs } from './tabs.js';
 
 const DEFAULT_SETTINGS = {
   homepage: 'https://www.youtube.com/',
@@ -23,6 +24,7 @@ async function loadSettingsForm() {
 /** Makes the form work. `save(settings)` is called with what the user chose. Returns a function that fills it in. */
 function wireSettings(form, save) {
   const error = form.querySelector('#error');
+  const showTabOf = wireTabs(form);
   const drawOptional = async () => {
     for (const [field, name] of Object.entries(OPTIONAL)) {
       form[field].checked = await chrome.permissions.contains({ permissions: [name] });
@@ -35,7 +37,9 @@ function wireSettings(form, save) {
     const [homepage, workHomepage] = [form.homepage, form.workHomepage].map((field) => toAddress(field.value));
     if (!homepage || !workHomepage) {
       error.textContent = 'Enter a web address, such as youtube.com.';
-      form[homepage ? 'workHomepage' : 'homepage'].focus();
+      const field = form[homepage ? 'workHomepage' : 'homepage'];
+      showTabOf(field);
+      field.focus();
       return;
     }
     // First, because the browser only shows its question in direct response to a click.

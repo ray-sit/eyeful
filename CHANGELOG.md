@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Settings has tabs, so you no longer have to scroll, and an address that needs correcting opens the right tab.
+- Help is wider and shorter, with a tab for getting started and a tab for all the shortcuts.
+
 ## 0.2.2 - 2026-12-27
 
 - The licence now lets you and your company use Eyeful at work. Selling it, or building it into a commercial product, is still

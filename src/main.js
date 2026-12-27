@@ -1147,13 +1147,15 @@ function updateReveal() {
 
 // ---------- settings and help ----------
 
-function openDialog(name, title, height) {
+/** Without a height, the window becomes as high as its content. */
+function openDialog(name, title, { width = 460, height } = {}) {
   if (dialog) return dialog.focus();
   dialog = new BrowserWindow({
     parent: win,
     modal: true,
-    width: 460,
-    height,
+    width,
+    height: height ?? 500,
+    show: height !== undefined,
     useContentSize: true,
     resizable: false,
     minimizable: false,
@@ -1162,7 +1164,15 @@ function openDialog(name, title, height) {
     backgroundColor: mode === 'work' ? '#17322a' : '#1d2027',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`));
+  const opened = dialog;
+  dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`)).then(async () => {
+    if (height !== undefined) return;
+    const content = await opened.webContents.executeJavaScript("Math.ceil(document.querySelector('.settings').getBoundingClientRect().height)");
+    if (opened.isDestroyed()) return;
+    opened.setContentSize(width, Math.min(content, screen.getDisplayMatching(win.getBounds()).workArea.height - 60));
+    opened.center();
+    opened.show();
+  }).catch(() => { if (!opened.isDestroyed()) opened.show(); });
   if (mode === 'work') {
     dialog.webContents.on('dom-ready', () => dialog?.webContents.executeJavaScript("document.documentElement.classList.add('work')"));
   }
@@ -1199,11 +1209,11 @@ function saveSettings({ startup, iconsOnly, resizeInMedia, stretchLast, pauseHid
 const commands = {
   add: addNew,
   watch: () => setWatching(!watching),
-  settings: () => openDialog('settings', 'Settings', 640),
-  groups: () => openDialog('groups', 'Groups', 450),
+  settings: () => openDialog('settings', 'Settings'),
+  groups: () => openDialog('groups', 'Groups', { height: 450 }),
   undo,
   openGroup: (_pane, name) => runGroups('open', name),
-  help: () => openDialog('help', 'Help', 670),
+  help: () => openDialog('help', 'Help', { width: 780 }),
   next: () => selectNext(1),
   step: (_pane, step) => selectNext(step, onlyActive ? activeId : largeId),
   previous: () => selectNext(-1),

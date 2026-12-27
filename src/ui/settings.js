@@ -1,4 +1,6 @@
+/* global wireTabs */
 const form = document.getElementById('settings');
+const showTabOf = wireTabs(form);
 
 browser.getSettings().then(({ homepage, workHomepage, startup, iconsOnly, resizeInMedia, stretchLast, pauseHidden, perPage, hideTopbar, hideHeaders, rememberVisits }) => {
   form.homepage.value = homepage;
@@ -32,6 +34,7 @@ form.onsubmit = async (e) => {
   });
   if (error) {
     document.getElementById('error').textContent = error.message;
+    showTabOf(form[error.field]);
     form[error.field].focus();
   } else {
     window.close();

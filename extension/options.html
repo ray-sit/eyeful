@@ -8,7 +8,9 @@
 <form id="settings" class="settings">
   <h1>Settings</h1>
   <p class="hint">These apply to all your Eyeful tabs.</p>
-  <h2>Opening</h2>
+  <div class="tabs" aria-label="Settings"></div>
+  <div class="tab-pages">
+  <section aria-label="Opening">
   <p class="hint">New panes open on the homepage of the mode you are in.</p>
   <label for="homepage">Homepage in Media mode</label>
   <input id="homepage" class="homepage" spellcheck="false" aria-describedby="error">
@@ -19,12 +21,14 @@
     <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
     <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
   </fieldset>
-  <h2>Bars</h2>
+  </section>
+  <section aria-label="Bars">
   <label class="option"><input type="checkbox" name="hideTopbar"> Hide the top bar until the mouse is at the top edge</label>
   <label class="option"><input type="checkbox" name="hideHeaders"> Hide address bars until the mouse is at the top of a pane</label>
   <p class="hint">Full screen always does both.</p>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
-  <h2>Panes</h2>
+  </section>
+  <section aria-label="Panes">
   <label class="option"><input type="checkbox" name="stretchLast"> Stretch the last row in Auto to fill the space</label>
   <p class="hint">Otherwise all panes have the same size, so 3 panes leave room beside the last one.</p>
   <label class="option"><input type="checkbox" name="pauseHidden"> Pause videos you cannot see</label>
@@ -37,12 +41,15 @@
     <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option>
     <option value="15">All of them</option>
   </select>
-  <h2>Browser permissions</h2>
+  </section>
+  <section aria-label="Permissions">
   <p class="hint">Your browser asks you before it turns these on.</p>
   <label class="option"><input type="checkbox" name="suggestHistory"> Suggest addresses from my browser history</label>
   <p class="hint">Starts with the sites you visit most. The suggestions stay on this computer.</p>
   <label class="option"><input type="checkbox" name="shareCookies"> Help sites see that I am signed in</label>
   <p class="hint">Try this if a site looks signed out in a pane, then reload the pane. Each site gets only its own cookies.</p>
+  </section>
+  </div>
   <div class="actions">
     <p id="saved" role="status"></p>
     <p id="error" role="alert"></p>

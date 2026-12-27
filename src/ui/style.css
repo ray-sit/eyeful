@@ -164,6 +164,29 @@ body:has(> .settings) { height: auto; overflow: auto; background: var(--bar); }
 .how-to li + li { margin-top: 6px; }
 .how-to b { color: #fff; font-weight: 600; }
 .shortcuts td { padding: 5px 0; color: #b9bfca; }
+/* Tabs in the Settings and Help windows. All pages share one grid cell, so the window keeps its size. */
+.tabs { display: flex; gap: 4px; margin: 0 -20px 18px; padding: 0 16px; border-bottom: 1px solid var(--button); }
+.tabs button { height: 36px; padding: 0 12px; border-radius: 5px 5px 0 0; color: #b9bfca; font-size: 14px; }
+.tabs button.on, .tabs button.on:hover { background: none; box-shadow: inset 0 -2px var(--highlight); color: #fff; }
+.tab-pages { display: grid; }
+.tab-pages > section { grid-area: 1 / 1; min-width: 0; }
+.tab-pages > section:not(.on) { visibility: hidden; }
+.tab-pages > section > .option:first-child { margin-top: 0; }
+.tab-pages > section > .hint:first-child { margin-top: 0; }
+.help .how-to { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin: 0; }
+.help .how-to li { margin: 0; }
+.help .how-to b { display: block; margin-bottom: 2px; }
+.help .shortcuts { display: block; columns: 2; column-gap: 32px; }
+.help .shortcuts tbody { display: table; width: 100%; break-inside: avoid; }
+.help .shortcuts .heading { padding-top: 0; }
+.help .shortcuts tbody:not(:last-child) { margin-bottom: 14px; }
+.sites ~ .hint { margin-top: 14px; }
+body > .settings > .tabs:first-child { margin-top: -8px; }
+#helpDialog { width: min(780px, calc(100vw - 32px)); max-width: none; }
+@media (max-width: 700px) {
+  .help .how-to { grid-template-columns: 1fr; gap: 12px; }
+  .help .shortcuts { columns: 1; }
+}
 [hidden] { display: none !important; }
 .suggestions { overflow-y: auto; padding: 4px; border: 1px solid var(--button); border-radius: 8px; background: var(--bar); }
 .suggestion { display: flex; align-items: center; gap: 10px; height: 29px; padding: 0 8px; border-radius: 5px; white-space: nowrap; cursor: default; }

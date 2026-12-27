@@ -15,6 +15,7 @@ import { drawMore } from './more-button.js';
 import { createSuggestions } from './suggest-list.js';
 import { wireTools } from './tools.js';
 import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-form.js';
+import { wireTabs } from './tabs.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
 
@@ -990,6 +991,7 @@ byId('openSettings').onclick = async () => {
   await fillSettings(settings);
   if (!dialog.open) dialog.showModal();
 };
+wireTabs(byId('helpDialog'));
 byId('help').onclick = () => byId('helpDialog').showModal();
 
 function applySettings(chosen) {
