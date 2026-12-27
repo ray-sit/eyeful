@@ -11,6 +11,7 @@ Like [Terminator](https://github.com/gnome-terminator/terminator), the Linux ter
 - Full screen hides every bar, so only the videos are left
 - Pop-ups are blocked
 - Reopens your panes where you left off
+- Saves sets of panes as groups, such as "Football", to open again later
 
 ![One large pane with three smaller ones beside it](docs/focus.png)
 
@@ -67,6 +68,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+click a link | Open it in a new pane | ✓ | ✓ |
 | F1 | Show the shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful** | | ✓ |
+| Right-click a page, or the Eyeful icon | **Open this page in Eyeful** | | ✓ |
 | Ctrl+1 to 9 | Go to that pane | ✓ | |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |
 | Ctrl+M | Mute or unmute this pane | ✓ | |
@@ -79,6 +81,9 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 
 - In the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
 - The **Single** view pauses the panes it hides. Turn off **Pause hidden** to keep them playing.
+- **Groups** saves the open panes with their layout and muted panes. Opening a group replaces your panes; **Undo** brings
+  them back. A group only changes when you use its save button.
+- **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
 - The gear in the top bar sets the homepage, what opens at the start, and whether the bar shows only icons.
@@ -116,8 +121,8 @@ bun run icons     # redraw the icons after editing icon/*.svg
 
 For the extension, load the `extension` folder as described above. There is no build step.
 
-- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js` and `popups.js` exist in both, because an
-  extension can only load files from its own folder. A test checks that the copies match.
+- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js` and
+  `groups-form.js` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
 - When you change a shortcut, also update the lists in `src/ui/help.html`, `extension/grid.html` and this file.
 
 ### How the app is packaged

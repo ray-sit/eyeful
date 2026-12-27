@@ -2,6 +2,8 @@ import { computeLayout } from './layout.js';
 import { isWebUrl, toAddress, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
+import { changeGroups, readGroups } from './groups.js';
+import { wireGroups } from './groups-form.js';
 
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
@@ -26,6 +28,9 @@ let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
 let layout = 'auto';
 let settings = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
+let groups = []; // { name, layout, large, panes }
+let beforeGroup = null; // the panes that opening a group replaced
+let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
 
 // ---------- browser plumbing ----------
 
@@ -70,13 +75,14 @@ function blockNewTabs(tabId) {
   });
 }
 
-const save = () => chrome.storage.local.set({
+/** What reopening the panes needs. */
+const snapshot = () => ({
   layout,
-  settings,
-  pauseHidden,
   large: Math.max(0, panes.indexOf(large)),
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
+
+const save = () => chrome.storage.local.set({ settings, pauseHidden, groups, ...snapshot() });
 
 // ---------- panes ----------
 
@@ -111,7 +117,7 @@ function step(pane, by) {
 }
 
 function addPane(url = settings.homepage, muted = false, activate = true) {
-  if (panes.length >= MAX_PANES) return;
+  if (panes.length >= MAX_PANES) return null;
   const frame = document.createElement('iframe');
   frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
   const header = byId('header').content.firstElementChild.cloneNode(true);
@@ -125,6 +131,7 @@ function addPane(url = settings.homepage, muted = false, activate = true) {
   large ??= pane;
   navigate(pane, url);
   document.body.append(header, frame);
+  return pane;
 }
 
 function setLayout(value) {
@@ -246,6 +253,60 @@ async function suggest(text) {
   }));
 }
 
+// ---------- groups ----------
+
+/** Swaps all the panes for a saved set. */
+function openPanes(set) {
+  for (const pane of panes) {
+    pane.frame.remove();
+    pane.header.remove();
+  }
+  panes = [];
+  active = null;
+  large = null;
+  onlyActive = false;
+  viewMuted = false;
+  soundBefore = null;
+  layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
+  if (layout !== 'focus') previousLayout = layout;
+  for (const p of set.panes) addPane(p.url, Boolean(p.muted), false);
+  if (panes.length) select(panes[set.large] ?? panes[0]);
+  else render();
+}
+
+/** Does what the Groups window asks for, and returns what it should show. */
+function runGroups(action, name, value) {
+  let error;
+  if (action === 'open') {
+    const group = groups.find((g) => g.name === name);
+    if (group) {
+      beforeGroup = panes.length ? snapshot() : null;
+      undoUntil = Date.now() + 15000;
+      setTimeout(render, 15100);
+      openPanes(group);
+    } else {
+      error = 'That group no longer exists.';
+    }
+  } else if (action === 'undo') {
+    if (beforeGroup) openPanes(beforeGroup);
+    beforeGroup = null;
+    render();
+  } else if (action !== 'list') {
+    const result = changeGroups(groups, action, name, action === 'rename' ? value : snapshot());
+    error = result.error;
+    groups = result.groups ?? groups;
+    save();
+  }
+  return { groups, canUndo: beforeGroup !== null, error };
+}
+
+const refreshGroups = wireGroups(byId('groupsForm'), runGroups, () => byId('groupsDialog').close());
+byId('groups').onclick = () => {
+  refreshGroups();
+  byId('groupsDialog').showModal();
+};
+byId('undoGroup').onclick = () => runGroups('undo');
+
 // ---------- drawing ----------
 
 const isShown = (pane) => !onlyActive || pane === active;
@@ -314,6 +375,7 @@ function render() {
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
+  byId('undoGroup').hidden = !beforeGroup || Date.now() >= undoUntil;
   byId('add').disabled = panes.length >= MAX_PANES;
   byId('muteAll').disabled = panes.length === 0;
   const muteAll = panes.some((p) => !isMuted(p)) ? 'Mute all' : 'Unmute all';
@@ -455,8 +517,11 @@ window.addEventListener('message', (e) => {
   render();
 });
 
-chrome.runtime.onMessage.addListener((message) => {
-  if (message.type === 'add' && isWebUrl(message.url)) addPane(message.url, true, false);
+chrome.runtime.onMessage.addListener(({ type, url, watch }, _sender, reply) => {
+  if (type !== 'add' || !isWebUrl(url)) return;
+  const pane = addPane(url, !watch, false);
+  if (pane && watch) select(pane);
+  reply(Boolean(pane));
 });
 
 // ---------- settings ----------
@@ -576,18 +641,22 @@ const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
 blockNewTabs(tabId);
 await allowFraming(tabId);
-const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden']);
-const { pendingUrl } = await chrome.storage.session.get('pendingUrl');
-await chrome.storage.session.remove('pendingUrl');
+const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden', 'groups']);
+const { pending } = await chrome.storage.session.get('pending');
+await chrome.storage.session.remove('pending');
 if (LAYOUTS.includes(saved.layout)) layout = saved.layout;
 settings = { ...settings, ...saved.settings };
 pauseHidden = saved.pauseHidden ?? true;
+groups = readGroups(saved.groups); // before any pane is added, because that saves
 // Refreshing the tab is not a new session, so it always keeps the panes.
 const refreshed = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 const reopen = settings.startup === 'last' || refreshed;
 const start = reopen ? (saved.panes ?? []).filter((p) => isWebUrl(p.url)) : [];
-if (!start.length && !pendingUrl) start.push({ url: settings.homepage, muted: false });
+if (!start.length && !pending) start.push({ url: settings.homepage, muted: false });
 for (const p of start) addPane(p.url, Boolean(p.muted), false);
 large = panes[saved.large] ?? panes[0] ?? null;
-if (pendingUrl) addPane(pendingUrl, start.length > 0);
+if (pending) {
+  const pane = addPane(pending.url, !pending.watch && start.length > 0);
+  if (pane && pending.watch) select(pane);
+}
 render();

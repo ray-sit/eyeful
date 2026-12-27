@@ -9,7 +9,7 @@ Shows up to 16 web pages side by side in one tab, using your normal browser logi
   say so (`X-Frame-Options` and `Content-Security-Policy`), only for frames in the grid tab.
   `background.js` drops that rule when the tab closes or goes elsewhere.
 - `pane-shim.js` runs in the panes to handle mute, pausing and pop-ups, and to keep "full screen" inside the pane.
-- `layout.js`, `address.js` and `popups.js` are copies of the desktop app's files; a test keeps them in step.
+- `layout.js`, `address.js`, `popups.js`, `groups.js` and `groups-form.js` are copies of the desktop app's files; a test keeps them in step.
 
 **This has a security cost.** Those headers are among a site's own defences against malicious pages and scripts. They are
 only removed inside the grid, but do your banking and similar in a normal tab.
@@ -20,8 +20,8 @@ only removed inside the grid, but do your banking and similar in a normal tab.
 | --- | --- |
 | Read and change data on all sites | Show any site in a pane, and control its sound, pop-ups and full screen |
 | Browsing history (optional) | Suggest addresses as you type. Off until you turn it on in the settings; the suggestions stay in your browser |
-| Storage | Remember your panes and settings |
-| Context menus | **Open link in Eyeful** |
+| Storage | Remember your panes, groups and settings |
+| Context menus | **Open link in Eyeful** and **Open this page in Eyeful** |
 
 ## Limits
 

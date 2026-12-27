@@ -1,7 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const layoutButtons = document.querySelectorAll('[data-layout]');
 
-for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help']) byId(id).onclick = () => browser.run(id);
+for (const id of ['add', 'muteAll', 'watch', 'previous', 'next', 'single', 'pauseHidden', 'settings', 'help', 'groups', 'undoGroup']) byId(id).onclick = () => browser.run(id);
 for (const button of layoutButtons) {
   button.onclick = () => browser.run('layout', null, button.dataset.layout);
 }
@@ -68,6 +68,7 @@ browser.onState((state) => {
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
+  byId('undoGroup').hidden = !state.offerUndo;
   byId('add').disabled = state.full;
   byId('muteAll').disabled = state.panes.length === 0;
   const muteAll = state.panes.some((p) => !p.muted) ? 'Mute all' : 'Unmute all';

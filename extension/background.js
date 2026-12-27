@@ -1,18 +1,22 @@
 const GRID = chrome.runtime.getURL('grid.html');
 
-/** Focuses the grid tab, or opens it. There is only ever one, because it owns the saved state. */
-async function openGrid(url) {
+/**
+ * Focuses the grid tab, or opens it. There is only ever one, because it owns the saved state.
+ * `watch` goes to the new pane with its sound on; otherwise it is added quietly in the background.
+ * Resolves to false if there was no room for another pane.
+ */
+async function openGrid(url, watch = false) {
   const [existing] = await chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [GRID] });
   if (!existing) {
-    if (url) await chrome.storage.session.set({ pendingUrl: url });
+    if (url) await chrome.storage.session.set({ pending: { url, watch } });
     await chrome.tabs.create({ url: GRID });
-    return;
+    return true;
   }
-  if (url) chrome.runtime.sendMessage({ type: 'add', url });
-  else {
+  if (!url || watch) {
     await chrome.tabs.update(existing.tabId, { active: true });
     await chrome.windows.update(existing.windowId, { focused: true });
   }
+  return !url || chrome.runtime.sendMessage({ type: 'add', url, watch });
 }
 
 chrome.action.onClicked.addListener(() => openGrid());
@@ -25,8 +29,21 @@ chrome.runtime.onInstalled.addListener(async () => {
     contexts: ['link'],
     targetUrlPatterns: ['http://*/*', 'https://*/*'],
   });
+  chrome.contextMenus.create({
+    id: 'page',
+    title: 'Open this page in Eyeful',
+    contexts: ['page', 'video', 'action'], // some players replace the page's menu, so it is on the icon too
+    documentUrlPatterns: ['http://*/*', 'https://*/*'],
+  });
 });
-chrome.contextMenus.onClicked.addListener((info) => openGrid(info.linkUrl));
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === 'add') return openGrid(info.linkUrl);
+  const inGrid = tab?.url === GRID; // there, the page is the pane that was clicked
+  const url = inGrid ? info.frameUrl : info.pageUrl ?? tab?.url;
+  if (!/^https?:/.test(url ?? '')) return openGrid();
+  const added = await openGrid(url, true);
+  if (added && tab && !inGrid) await chrome.tabs.update(tab.id, { muted: true }); // or you would hear it twice
+});
 
 // The header rule belongs to the grid page, so drop it as soon as its tab closes or goes elsewhere.
 const dropRule = (tabId) => chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tabId] });

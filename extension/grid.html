@@ -7,6 +7,8 @@
 <body>
 <div class="topbar">
   <button id="add" title="Add a pane"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
+  <button id="groups" title="Groups: save these panes, or open a saved set"><span class="glyph icon" aria-hidden="true">&#xE8F1;</span><span class="label">Groups</span></button>
+  <button id="undoGroup" class="neutral" title="Go back to the panes from before" hidden><span class="glyph icon" aria-hidden="true">&#xE7A7;</span><span class="label">Undo</span></button>
   <div class="group" role="group" aria-label="Layout">
     <button data-layout="auto" title="Auto: largest video size for the number of panes"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="7" height="6" rx="1"/><rect x="9" y="0" width="7" height="6" rx="1"/><rect x="0" y="8" width="7" height="6" rx="1"/><rect x="9" y="8" width="7" height="6" rx="1"/></svg><span class="label">Auto</span></button>
     <button data-layout="columns" title="Columns: side by side"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="4" height="14" rx="1"/><rect x="6" y="0" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="14" rx="1"/></svg><span class="label">Columns</span></button>
@@ -49,6 +51,20 @@
   </div>
 </form>
 </dialog>
+<dialog id="groupsDialog" aria-label="Groups">
+<form id="groupsForm" class="settings">
+  <button type="button" class="undo" hidden>Go back to the panes from before</button>
+  <ul class="group-list"></ul>
+  <p class="hint none">A group remembers a set of pages, their layout and which are muted. Open a few panes, then save them here.</p>
+  <label for="groupName">Save the open panes as a new group</label>
+  <div class="name-row">
+    <input id="groupName" class="name" maxlength="40" spellcheck="false" autocomplete="off" placeholder="For example, Football">
+    <button class="primary">Save</button>
+  </div>
+  <p id="groupError" class="error" role="alert"></p>
+  <div class="actions"><button type="button" class="close">Close</button></div>
+</form>
+</dialog>
 <dialog id="helpDialog" aria-label="Keyboard shortcuts">
 <form method="dialog" class="settings">
 <table class="shortcuts">
@@ -71,6 +87,7 @@
   <tr><th scope="row">F5 or Ctrl+R</th><td>Reload this pane</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
   <tr><th scope="row">Right-click a link</th><td>“Open link in Eyeful”, from any tab</td></tr>
+  <tr><th scope="row">Right-click a page</th><td>“Open this page in Eyeful”, from any tab</td></tr>
 </tbody>
 </table>
   <div class="actions"><button class="primary">Close</button></div>

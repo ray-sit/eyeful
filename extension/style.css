@@ -70,6 +70,19 @@ dialog::backdrop { background: #000a; }
 #chips { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .chip { display: flex; flex: none; }
 .chip .muted { opacity: .5; }
+.group-list { display: grid; gap: 4px; max-height: 180px; margin: 0 0 16px; padding: 0; overflow-y: auto; list-style: none; }
+.group-list:empty { display: none; }
+.group-list li { display: flex; gap: 4px; align-items: center; }
+.group-list .open { flex: 1; min-width: 0; height: 32px; overflow: hidden; background: #343945; text-align: left; text-overflow: ellipsis; }
+.group-list .open:hover { background: #454b59; }
+.group-list .count { margin-left: 8px; color: #b9bfca; font-size: 12px; }
+.asking { background: #a8322a; color: #fff; }
+.asking:hover:not(:disabled) { background: #c03d34; }
+.undo { margin-bottom: 14px; background: #343945; }
+.settings .name { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #737b8c; border-radius: 5px; background: #121419; color: inherit; font: inherit; }
+.name-row { display: flex; gap: 6px; margin-top: 6px; }
+.name-row button, .group-list li > .primary { height: 32px; }
+.settings .error { min-height: 20px; margin: 10px 0; color: #ff9a8f; }
 .shortcuts { width: 100%; border-collapse: collapse; }
 .shortcuts th { width: 45%; padding: 5px 12px 5px 0; text-align: left; font-weight: 600; white-space: nowrap; }
 .shortcuts .heading { padding-top: 12px; color: #8e95a3; font-size: 12px; }

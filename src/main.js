@@ -4,6 +4,7 @@ const path = require('node:path');
 const { computeLayout } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { popupAction } = require('./popups');
+const { changeGroups, readGroups } = require('./groups');
 
 const DEFAULT_SETTINGS = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
 const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
@@ -33,7 +34,10 @@ let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
 let settings = DEFAULT_SETTINGS;
-let dialog = null; // the settings or help window
+let groups = []; // { name, layout, large, panes }
+let beforeGroup = null; // the panes that opening a group replaced
+let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
+let dialog = null; // the settings, groups or help window
 let watching = false;
 let topbarRevealed = false;
 let revealTimer = null;
@@ -56,21 +60,30 @@ function loadState() {
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
       },
+      groups: readGroups(saved.groups),
       panes: (Array.isArray(saved.panes) ? saved.panes : [])
         .filter((p) => p && isWebUrl(p.url))
         .slice(0, MAX_PANES),
     };
   } catch {
-    return { layout: 'auto', large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, panes: [] };
+    return { layout: 'auto', large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, groups: [], panes: [] };
   }
 }
 
+/** What reopening the panes needs. */
+const snapshot = () => ({
+  layout,
+  large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
+  panes: panes.map(({ url, muted }) => ({ url, muted })),
+});
+
 function saveNow() {
   clearTimeout(saveTimer);
-  const large = Math.max(0, panes.findIndex((p) => p.id === largeId));
-  const data = { settings, layout, large, pauseHidden, panes: panes.map(({ url, muted }) => ({ url, muted })) };
+  const data = { settings, pauseHidden, groups, ...snapshot() };
   try {
-    fs.writeFileSync(statePath(), JSON.stringify(data, null, 2));
+    // Replaced in one step, so a crash cannot leave half a file and lose the groups.
+    fs.writeFileSync(`${statePath()}.new`, JSON.stringify(data, null, 2));
+    fs.renameSync(`${statePath()}.new`, statePath());
   } catch (err) {
     console.error('Could not save state:', err);
   }
@@ -118,6 +131,7 @@ function publish() {
     soundId: soundId(),
     pauseHidden,
     iconsOnly: settings.iconsOnly,
+    offerUndo: beforeGroup !== null && Date.now() < undoUntil,
     full: panes.length >= MAX_PANES,
     panes: panes.map((p) => ({
       id: p.id,
@@ -304,11 +318,15 @@ function addPane(url = settings.homepage, { muted = false, activate = true } = {
   if (activate) wc.focus();
 }
 
-function closePane(pane) {
-  const index = panes.indexOf(pane);
-  panes.splice(index, 1);
+function discard(pane) {
+  panes.splice(panes.indexOf(pane), 1);
   win.contentView.removeChildView(pane.view);
   pane.view.webContents.close();
+}
+
+function closePane(pane) {
+  const index = panes.indexOf(pane);
+  discard(pane);
   if (activeId === pane.id) {
     const next = panes[Math.min(index, panes.length - 1)];
     activeId = next ? next.id : null;
@@ -362,6 +380,49 @@ function enlarge(pane) {
     setLayout('focus');
     select(pane);
   }
+}
+
+// ---------- groups ----------
+
+/** Swaps all the panes for a saved set. */
+function openPanes(set) {
+  for (const pane of [...panes]) discard(pane);
+  activeId = null;
+  largeId = null;
+  onlyActive = false;
+  viewMuted = false;
+  soundBefore = null;
+  layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
+  if (layout !== 'focus') previousLayout = layout;
+  set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
+  if (panes.length) select(panes[set.large] ?? panes[0]);
+  else relayout();
+}
+
+/** Does what the Groups window asks for, and returns what it should show. */
+function runGroups(action, name, value) {
+  let error;
+  if (action === 'open') {
+    const group = groups.find((g) => g.name === name);
+    if (group) {
+      beforeGroup = panes.length ? snapshot() : null;
+      undoUntil = Date.now() + 15000;
+      setTimeout(publish, 15100);
+      openPanes(group);
+    } else {
+      error = 'That group no longer exists.';
+    }
+  } else if (action === 'undo') {
+    if (beforeGroup) openPanes(beforeGroup);
+    beforeGroup = null;
+    publish();
+  } else if (['save', 'update', 'rename', 'delete'].includes(action)) {
+    const result = changeGroups(groups, action, String(name), action === 'rename' ? String(value) : snapshot());
+    error = result.error;
+    groups = result.groups ?? groups;
+    saveNow();
+  }
+  return { groups, canUndo: beforeGroup !== null, error };
 }
 
 function showContextMenu(wc, params) {
@@ -469,6 +530,8 @@ const commands = {
   add: () => addPane(),
   watch: () => setWatching(!watching),
   settings: () => openDialog('settings', 'Settings', 330),
+  groups: () => openDialog('groups', 'Groups', 450),
+  undoGroup: () => runGroups('undo'),
   help: () => openDialog('help', 'Keyboard shortcuts', 560),
   next: () => selectNext(1),
   previous: () => selectNext(-1),
@@ -588,6 +651,7 @@ function createWindow() {
   layout = saved.layout;
   pauseHidden = saved.pauseHidden;
   settings = saved.settings;
+  groups = saved.groups;
   win = new BaseWindow({ width: 1280, height: 800, title: 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
   framesView = createUiView('frames.html');
   topbarView = createUiView('topbar.html');
@@ -631,6 +695,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('command', (_e, name, id, value) => win && run(name, id, value));
     ipcMain.handle('get-settings', () => settings);
     ipcMain.handle('save-settings', (_e, values) => saveSettings(values));
+    ipcMain.handle('groups', (_e, action, name, value) => runGroups(action, name, value));
     createWindow();
   });
 }

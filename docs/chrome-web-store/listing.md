@@ -29,7 +29,8 @@ WHAT IT DOES
 • Focus view: one large pane with the rest beside it
 • Single view: one pane at a time, with quick switching
 • Keeps a video's own full screen button inside its pane, so it doesn't cover the others
-• Opens any link in a new pane: right-click it and choose "Open link in Eyeful"
+• Saves sets of panes as groups, to open again in one click
+• Opens any link or page in a new pane: right-click it and choose "Open link in Eyeful" or "Open this page in Eyeful"
 • Has keyboard shortcuts for all the main controls
 
 PRIVACY
@@ -68,7 +69,7 @@ Show several web pages side by side in one tab, so that the user can watch more 
 contextMenus
 
 ```text
-Adds one item, "Open link in Eyeful", to the right-click menu of links, so the user can open a link in a new pane.
+Adds "Open link in Eyeful" to the right-click menu of links, and "Open this page in Eyeful" to the menu of pages, videos and the extension's icon, so the user can open them in a new pane.
 ```
 
 declarativeNetRequestWithHostAccess
@@ -86,7 +87,7 @@ Runs a script packaged with the extension in the frames of Eyeful's own tab. It 
 storage
 
 ```text
-Saves the user's open panes, layout, mute choices and settings on their device, so Eyeful can reopen where they left off.
+Saves the user's open panes, saved groups of panes, layout, mute choices and settings on their device, so Eyeful can reopen where they left off.
 ```
 
 webNavigation
@@ -104,7 +105,7 @@ Off by default. If the user turns on "Suggest addresses from my browser history"
 Host permissions
 
 ```text
-The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen.
+The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen. The one exception is a tab the user sends to Eyeful with "Open this page in Eyeful": its address is read and the tab is muted.
 ```
 
 **Remote code:** No.
