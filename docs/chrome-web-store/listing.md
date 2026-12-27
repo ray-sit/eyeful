@@ -1,0 +1,127 @@
+# Chrome Web Store listing
+
+What to enter in the [developer dashboard](https://chrome.google.com/webstore/devconsole). Update this file when the
+listing changes.
+
+## Package
+
+Upload `Eyeful-…-extension.zip` from the [latest release](https://github.com/ray-sit/eyeful/releases/latest). The name and
+short description come from `extension/manifest.json`.
+
+## Store listing
+
+**Description**
+
+```text
+Watch several streams, videos or web pages side by side in one tab, edge to edge.
+
+Follow a few live streams, keep the match on beside a video, or watch several channels at once, without arranging windows.
+
+• Up to 16 pages at once, in a grid, columns or rows
+• Focus: one large pane with the rest beside it
+• Single: one pane at a time, with quick switching
+• A video's own full screen button fills its pane, not your whole monitor
+• Choose which panes you hear, or let the sound follow the pane you are watching
+• Full screen hides every bar, so only the videos are left
+• Right-click any link and choose "Open link in Eyeful"
+• Keyboard shortcuts for all the main controls
+• Uses the logins you already have in your browser
+• Reopens your panes where you left off
+
+PRIVACY
+Eyeful has no server, accounts, analytics or adverts. Your panes and settings stay on your computer. Address suggestions from your browsing history are off unless you turn them on, and they stay in your browser.
+
+PLEASE NOTE
+Most sites refuse to load inside another page. To show them, Eyeful removes the two response headers that say so (X-Frame-Options and Content-Security-Policy), only for the panes in its own tab. Those headers are among a site's defences, so use a normal tab for banking and other sensitive sites.
+
+Some sites detect that they are inside another page and may not work.
+
+Eyeful is free for noncommercial use, and its source code is public: https://github.com/ray-sit/eyeful
+
+Eyeful is not affiliated with the sites you watch in it. The screenshots show Sintel and Big Buck Bunny, © Blender Foundation, CC BY 3.0.
+```
+
+| Field | Value |
+| --- | --- |
+| Category | Entertainment, or the closest one offered |
+| Language | English |
+| Store icon | `extension/icons/128.png` |
+| Screenshots | `1-grid.png`, `2-focus.png`, `3-full-screen.png`, `4-shortcuts.png`, in this folder |
+| Small promo tile | `promo-440x280.png`, in this folder |
+| Homepage URL | https://github.com/ray-sit/eyeful |
+| Support URL | https://github.com/ray-sit/eyeful/issues |
+
+## Privacy
+
+**Single purpose**
+
+```text
+Show several web pages side by side in one tab, so that the user can watch more than one stream or video at once.
+```
+
+**Permission justifications**
+
+contextMenus
+
+```text
+Adds one item, "Open link in Eyeful", to the right-click menu of links, so the user can open a link in a new pane.
+```
+
+declarativeNetRequestWithHostAccess
+
+```text
+Most sites send X-Frame-Options or Content-Security-Policy headers that stop them loading in a frame, so they could not be shown in a pane. One session rule removes those two headers, only for sub-frames in Eyeful's own tab. It never applies to other tabs, and is removed when the Eyeful tab closes or navigates away.
+```
+
+scripting
+
+```text
+Runs a script packaged with the extension in the frames of Eyeful's own tab. It mutes and pauses that pane's media, keeps a video's full screen inside its pane, blocks pop-ups, passes on Eyeful's keyboard shortcuts, and reports the page's address and title to label the pane. No remote code is used.
+```
+
+storage
+
+```text
+Saves the user's open panes, layout, mute choices and settings on their device, so Eyeful can reopen where they left off.
+```
+
+webNavigation
+
+```text
+Detects when a page loads in one of Eyeful's panes, so the pane script can be added; when a pane opens a new tab, so pop-ups can be handled; and when the Eyeful tab goes to another page, so the header rule can be removed.
+```
+
+history (optional)
+
+```text
+Off by default. If the user turns on "Suggest addresses from my browser history" in the settings and accepts the browser's prompt, Eyeful looks up matching addresses as they type in a pane's address box. Results are shown in the browser and never saved or sent anywhere.
+```
+
+Host permissions
+
+```text
+The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen.
+```
+
+**Remote code:** No.
+
+**Data usage:** tick **Web history**, because Eyeful saves the addresses of open panes on the device and can look up the
+browsing history if the user turns that on. Leave the rest unticked. This is the cautious answer: none of it reaches the
+developer. Read the three statements below the list, and tick them if you agree; they match how Eyeful works.
+
+**Privacy policy URL:** https://github.com/ray-sit/eyeful/blob/main/PRIVACY.md
+
+## Test instructions
+
+```text
+No account is needed.
+
+1. Click the Eyeful icon. A tab opens with one pane.
+2. Type an address in the pane's address box, for example https://www.wikipedia.org, and press Enter.
+3. Click "Add pane" and open another site, for example https://example.com.
+4. Try the Columns, Rows, Focus and Single buttons, then "Full screen". Press Esc to leave.
+5. On any other page, right-click a link and choose "Open link in Eyeful".
+6. Optional permission: click the gear, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
+
+Click ? in the top bar to see all the shortcuts.
+```

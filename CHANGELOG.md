@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Extension: the large icon has clear space around it, as the Chrome Web Store asks.
+- Added a [privacy policy](https://github.com/ray-sit/eyeful/blob/main/PRIVACY.md).
+
 ## 0.1.1 - 2026-12-27
 
 - Extension: F5 and Ctrl+R reload only the active pane. Ctrl+F5 still reloads the whole grid.

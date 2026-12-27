@@ -29,23 +29,28 @@ function toIco(images) {
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   await win.loadURL('about:blank');
-  const images = [];
-  for (const size of SIZES) {
+  const draw = async (size, margin = 0) => {
     const source = svg(size <= 32 ? 'eyeful-small.svg' : 'eyeful.svg');
+    const inner = size - 2 * margin;
     const data = await win.webContents.executeJavaScript(`(async () => {
-      const image = new Image(${size}, ${size});
+      const image = new Image(${inner}, ${inner});
       image.src = ${JSON.stringify(source)};
       await image.decode();
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = ${size};
-      canvas.getContext('2d').drawImage(image, 0, 0, ${size}, ${size});
+      canvas.getContext('2d').drawImage(image, ${margin}, ${margin}, ${inner}, ${inner});
       return canvas.toDataURL('image/png').split(',')[1];
     })()`);
-    images.push({ size, png: Buffer.from(data, 'base64') });
-  }
+    return Buffer.from(data, 'base64');
+  };
+
+  const images = [];
+  for (const size of SIZES) images.push({ size, png: await draw(size) });
   fs.writeFileSync(path.join(root, 'src', 'icon.ico'), toIco(images));
-  for (const { size, png } of images) {
-    if ([16, 32, 48, 128].includes(size)) fs.writeFileSync(path.join(root, 'extension', 'icons', `${size}.png`), png);
+
+  // The Chrome Web Store wants clear space around the largest one.
+  for (const [size, margin] of [[16], [32], [48], [128, 16]]) {
+    fs.writeFileSync(path.join(root, 'extension', 'icons', `${size}.png`), await draw(size, margin));
   }
   app.quit();
 }).catch((err) => {

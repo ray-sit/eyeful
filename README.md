@@ -90,6 +90,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 Eyeful has no server, analytics or accounts. Your panes and settings stay on your computer: the app keeps them, with your
 sign-ins, in `%APPDATA%\Eyeful`, and the extension uses your browser's extension storage. Text in the address bar that is
 not an address is sent to Google as a search. The pages you open follow their own privacy policies, as in any browser.
+The [privacy policy](PRIVACY.md) has the details.
 
 ## Security checks
 

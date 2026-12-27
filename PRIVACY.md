@@ -1,0 +1,42 @@
+# Privacy policy
+
+Last updated: 27 December 2026
+
+This covers the Eyeful browser extension and the Eyeful Windows app.
+
+**Eyeful's developer does not receive any information about you.** Eyeful has no server, accounts, analytics or adverts.
+
+## What Eyeful keeps on your computer
+
+- **Your panes and settings:** the addresses open in your panes, the layout, which panes are muted, your homepage and your
+  other settings, so that Eyeful can reopen where you left off. The extension keeps them in your browser's extension
+  storage. The app keeps them in your Windows user profile.
+- **The app's browsing data:** the app is a browser, so it also keeps cookies, sign-ins and cached files from the sites you
+  open in it. The extension uses your browser's own cookies and sign-ins, and does not read or copy them.
+
+To delete this data, remove the extension, or delete the app's folder in `%APPDATA%`.
+
+## What the extension can access
+
+- **The pages in your panes:** the extension runs a script in them to control sound, pausing, pop-ups and full screen, and
+  to pass on Eyeful's keyboard shortcuts. It uses each page's address and title to label its pane. It does not collect
+  what you read or type there.
+- **Your browsing history, only if you turn it on:** this lets the extension suggest addresses as you type. The suggestions
+  are looked up inside your browser and are not saved or sent anywhere. You can turn it off again in the settings.
+
+## What leaves your computer
+
+- **The sites you open** receive the same kind of information as when you visit them in any browser, and follow their own
+  privacy policies.
+- **Searches:** if you type something in the address box that is not an address, Eyeful opens a Google search for it.
+
+Eyeful does not sell your information, or share it for advertising or any other purpose.
+
+The use of information received from Google APIs will adhere to the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including
+the Limited Use requirements.
+
+## Changes and questions
+
+Changes to this policy appear in this file, and its history shows what changed. If you have a question,
+[open an issue](https://github.com/ray-sit/eyeful/issues). Issues are public, so leave out anything private.
