@@ -34,6 +34,7 @@ let layout = 'auto';
 let sizes = {}; // what the user resized, by divider key
 let settings = {
   homepage: 'https://www.youtube.com/',
+  workHomepage: 'https://www.google.com/',
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
@@ -135,7 +136,10 @@ function step(pane, by) {
   render();
 }
 
-function addPane(url = settings.homepage, muted = mode === 'work', activate = true) {
+/** Where new panes open. */
+const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homepage);
+
+function addPane(url = homepage(), muted = mode === 'work', activate = true) {
   if (panes.length >= MAX_PANES) return null;
   const frame = document.createElement('iframe');
   frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
@@ -166,9 +170,11 @@ function setMode(value) {
   // Only the Media mode has sound that follows a pane, so keep what can be heard now.
   const muted = panes.map(isMuted);
   panes.forEach((pane, i) => { pane.muted = muted[i]; });
+  const wasHome = panes.length === 1 && panes[0].url === homepage();
   viewMuted = false;
   mode = value;
-  render();
+  if (wasHome) navigate(panes[0], homepage()); // nothing opened yet, so start on this mode's homepage
+  else render();
 }
 
 /** Goes to a pane; it also becomes the large one, or the only one, if that is the current view. */
@@ -204,7 +210,7 @@ const commands = {
   back: (pane) => step(pane, -1),
   forward: (pane) => step(pane, 1),
   reload: (pane) => load(pane, pane.url),
-  home: (pane) => navigate(pane, settings.homepage),
+  home: (pane) => navigate(pane, homepage()),
   mute(pane) {
     if (soundPane()) viewMuted = !viewMuted;
     else pane.muted = !pane.muted;
@@ -595,6 +601,7 @@ const HISTORY = { permissions: ['history'] };
 byId('openSettings').onclick = async () => {
   settingsForm.suggestHistory.checked = await chrome.permissions.contains(HISTORY);
   settingsForm.homepage.value = settings.homepage;
+  settingsForm.workHomepage.value = settings.workHomepage;
   settingsForm.startup.value = settings.startup;
   settingsForm.iconsOnly.checked = settings.iconsOnly;
   settingsForm.resizeInMedia.checked = settings.resizeInMedia;
@@ -605,10 +612,11 @@ byId('help').onclick = () => byId('helpDialog').showModal();
 byId('cancel').onclick = () => byId('settingsDialog').close();
 settingsForm.onsubmit = async (e) => {
   e.preventDefault();
-  const homepage = toAddress(settingsForm.homepage.value);
-  if (!homepage) {
+  const fields = [settingsForm.homepage, settingsForm.workHomepage];
+  const [media, work] = fields.map((field) => toAddress(field.value));
+  if (!media || !work) {
     byId('error').textContent = 'Enter a web address, such as youtube.com.';
-    settingsForm.homepage.focus();
+    fields[media ? 1 : 0].focus();
     return;
   }
   // First, because the browser only shows its question in direct response to a click.
@@ -620,7 +628,8 @@ settingsForm.onsubmit = async (e) => {
     return;
   }
   settings = {
-    homepage,
+    homepage: media,
+    workHomepage: work,
     startup: settingsForm.startup.value,
     iconsOnly: settingsForm.iconsOnly.checked,
     resizeInMedia: settingsForm.resizeInMedia.checked,
@@ -736,7 +745,7 @@ sizes = readSizes(saved?.sizes);
 pauseHidden = saved?.pauseHidden ?? true;
 group = saved?.group ?? null;
 const start = (saved?.panes ?? []).filter((p) => isWebUrl(p.url));
-if (!start.length && !pending) start.push({ url: settings.homepage, muted: false });
+if (!start.length && !pending) start.push({ url: homepage(), muted: false });
 for (const p of start) addPane(p.url, Boolean(p.muted), false);
 large = panes[saved?.large] ?? panes[0] ?? null;
 function addPage({ url, watch }, muted) {

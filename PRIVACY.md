@@ -9,7 +9,7 @@ This covers the Eyeful browser extension and the Eyeful Windows app.
 ## What Eyeful keeps on your computer
 
 - **Your panes, groups and settings:** the addresses in your open panes and saved groups, their layout, which panes are
-  muted, your homepage and your other settings, so that Eyeful can reopen where you left off. The extension keeps them in your browser's extension
+  muted, your homepages and your other settings, so that Eyeful can reopen where you left off. The extension keeps them in your browser's extension
   storage, along with the panes of your 50 most recent Eyeful tabs. The app keeps them in your Windows user profile.
 - **The app's browsing data:** the app is a browser, so it also keeps cookies, sign-ins and cached files from the sites you
   open in it. The extension uses your browser's own cookies and sign-ins, and does not read or copy them.

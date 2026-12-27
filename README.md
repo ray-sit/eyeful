@@ -35,6 +35,7 @@ The switch in the top bar changes how the panes behave. A saved group remembers 
 | --- | --- | --- |
 | Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
 | Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
+| Homepage for new panes | YouTube, unless you change it | Google, unless you change it |
 | Panes hidden by Single | Paused | Keep running |
 
 ## Several Eyeful tabs
@@ -104,7 +105,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 - **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
-- The gear in the top bar sets the homepage, what opens at the start, whether the bar shows only icons, and
+- The gear in the top bar sets each mode's homepage, what opens at the start, whether the bar shows only icons, and
   whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.

@@ -8,6 +8,7 @@ const { changeGroups, readGroups } = require('./groups');
 
 const DEFAULT_SETTINGS = {
   homepage: 'https://www.youtube.com/',
+  workHomepage: 'https://www.google.com/',
   startup: 'last', // or 'new'
   iconsOnly: false,
   resizeInMedia: false,
@@ -68,6 +69,7 @@ function loadState() {
       pauseHidden: saved.pauseHidden !== false,
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
+        workHomepage: isWebUrl(saved.settings?.workHomepage) ? saved.settings.workHomepage : DEFAULT_SETTINGS.workHomepage,
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
         resizeInMedia: saved.settings?.resizeInMedia === true,
@@ -255,7 +257,10 @@ function navigate(pane, url) {
   publish();
 }
 
-function addPane(url = settings.homepage, { muted = mode === 'work', activate = true } = {}) {
+/** Where new panes open. */
+const homepage = () => (mode === 'work' ? settings.workHomepage : settings.homepage);
+
+function addPane(url = homepage(), { muted = mode === 'work', activate = true } = {}) {
   if (panes.length >= MAX_PANES) return;
   const view = new WebContentsView({
     webPreferences: {
@@ -402,8 +407,10 @@ function setMode(value) {
   if (value === mode) return;
   // Only the Media mode has sound that follows a pane, so keep what can be heard now.
   for (const p of panes) p.muted = isMuted(p);
+  const wasHome = panes.length === 1 && panes[0].url === homepage();
   viewMuted = false;
   mode = value;
+  if (wasHome) navigate(panes[0], homepage()); // nothing opened yet, so start on this mode's homepage
   relayout();
   panes.filter((p) => !p.shown).forEach(pausesHidden() ? pauseMedia : resumeMedia);
 }
@@ -562,12 +569,13 @@ function openDialog(name, title, height) {
   dialog.on('closed', () => { dialog = null; });
 }
 
-/** Returns a message for the user if the settings cannot be used. */
-function saveSettings({ homepage, startup, iconsOnly, resizeInMedia }) {
-  const url = toAddress(String(homepage));
-  if (!url) return 'Enter a web address, such as youtube.com.';
+/** Returns the field to correct and a message for the user if the settings cannot be used. */
+function saveSettings({ startup, iconsOnly, resizeInMedia, ...pages }) {
+  const [media, work] = [pages.homepage, pages.workHomepage].map((text) => toAddress(String(text)));
+  if (!media || !work) return { field: media ? 'workHomepage' : 'homepage', message: 'Enter a web address, such as youtube.com.' };
   settings = {
-    homepage: url,
+    homepage: media,
+    workHomepage: work,
     startup: startup === 'new' ? 'new' : 'last',
     iconsOnly: iconsOnly === true,
     resizeInMedia: resizeInMedia === true,
@@ -582,7 +590,7 @@ function saveSettings({ homepage, startup, iconsOnly, resizeInMedia }) {
 const commands = {
   add: () => addPane(),
   watch: () => setWatching(!watching),
-  settings: () => openDialog('settings', 'Settings', 395),
+  settings: () => openDialog('settings', 'Settings', 460),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
   help: () => openDialog('help', 'Keyboard shortcuts', 560),
@@ -616,7 +624,7 @@ const paneCommands = {
     if (pane.error) navigate(pane, pane.url);
     else pane.view.webContents.reload();
   },
-  home: (pane) => navigate(pane, settings.homepage),
+  home: (pane) => navigate(pane, homepage()),
   mute: (pane) => {
     if (soundId() !== null) viewMuted = !viewMuted;
     else pane.muted = !pane.muted;
@@ -727,7 +735,7 @@ function createWindow() {
   });
 
   const reopen = settings.startup === 'last' && saved.panes.length > 0;
-  const start = reopen ? saved.panes : [{ url: settings.homepage }];
+  const start = reopen ? saved.panes : [{ url: homepage() }];
   start.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
   largeId = (panes[saved.large] ?? panes[0]).id;
   relayout();
