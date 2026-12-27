@@ -7,6 +7,7 @@ let key = readKey();
 let state = null;
 let chosen = 0; // the pane whose buttons are shown
 let newerThan = null; // a pane was added, and is chosen as soon as the TV has it
+let isFlicking = false; // the chosen pane is the one the TV has just gone to
 let isTouching = false; // the touchpad has the whole page
 
 /** The key is in the QR code's link. It is kept, so the page also works from a bookmark or after a reload. */
@@ -113,11 +114,12 @@ function draw() {
     chosen = state.active;
     newerThan = null;
   }
-  if (!paneOf(chosen)) chosen = state.active;
+  if (isFlicking || !paneOf(chosen)) chosen = state.active;
   const count = state.panes.length;
   drawPanes(byId('tv'), true);
   drawPanes(byId('tabs'), false);
   byId('layouts').hidden = count < 2;
+  byId('flick').hidden = !canFlick();
   if (!count && isLive) showLive(false);
   for (const button of document.querySelectorAll('[data-live]')) button.hidden = !count;
   for (const button of document.querySelectorAll('[data-layout]')) {
@@ -230,6 +232,7 @@ function drawPanes(list, isMap) {
 }
 
 function choose(id) {
+  isFlicking = false;
   if (chosen === id && state.active === id) return;
   chosen = id;
   draw();
@@ -257,7 +260,41 @@ function isInside(element, { clientX, clientY }) {
   return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
 }
 
+// ---------- flicking through the panes, in Focus and Single ----------
+
+const canFlick = () => state?.panes.length > 1 && ['focus', 'single'].includes(state.layout);
+
+/** The TV works out which pane is next, so that quick presses all count. */
+function flick(by) {
+  isFlicking = true;
+  return send({ do: 'flick', by });
+}
+for (const button of document.querySelectorAll('[data-flick]')) button.onclick = () => press(button, flick(Number(button.dataset.flick)));
+
+let swipe = null;
+let hasSwiped = false;
+byId('tv').addEventListener('pointerdown', (e) => {
+  hasSwiped = false;
+  swipe = canFlick() && e.isPrimary && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null;
+});
+byId('tv').addEventListener('pointerup', (e) => {
+  const [x, y] = swipe ? [e.clientX - swipe.x, e.clientY - swipe.y] : [0, 0];
+  swipe = null;
+  if (Math.abs(x) < 40 || Math.abs(x) < Math.abs(y)) return;
+  hasSwiped = true;
+  flick(x < 0 ? 1 : -1);
+});
+byId('tv').addEventListener('pointercancel', () => { swipe = null; });
+byId('tv').addEventListener('click', (e) => { if (hasSwiped) e.stopPropagation(); hasSwiped = false; }, true); // a swipe is not a tap as well
+document.addEventListener('keydown', (e) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!by || !canFlick() || isTouching || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest('input, dialog, #mirror')) return;
+  e.preventDefault();
+  flick(by);
+});
+
 function add(pane) {
+  isFlicking = false;
   newerThan = Math.max(0, ...state.panes.map(({ id }) => id));
   send({ do: 'add', ...pane });
 }

@@ -92,4 +92,17 @@ class GridTest {
     assertTrue(undone.panes[1].phone)
     assertFalse(g.panes.isEmpty())
   }
+
+  @Test fun `flicking goes through the panes and takes the sound along`() {
+    val three = Grid().add("https://a.com").add("https://b.com").add("https://c.com").watch(1)
+    for (layout in listOf(Layout.FOCUS, Layout.SINGLE)) {
+      val start = three.use(layout)
+      val seen = generateSequence(start) { it.flick(1) }.take(4).map { it.activeId }.toList()
+      assertEquals(listOf(1, 2, 3, 1), seen)
+      assertEquals(3, start.flick(-1).activeId)
+      assertEquals(listOf(2), start.flick(1).panes.filter { !it.muted }.map { it.id })
+    }
+    assertEquals(2, three.use(Layout.FOCUS).select(3).flick(1).largeId) // from the large one, not the chosen one
+    assertEquals(Grid(), Grid().flick(1))
+  }
 }

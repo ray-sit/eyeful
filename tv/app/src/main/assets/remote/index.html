@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <svg hidden>
+  <symbol id="i-previous" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.500zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
@@ -59,6 +61,10 @@
       <button data-layout="focus"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="10" height="14" rx="1"/><rect x="12" y="0" width="4" height="6" rx="1"/><rect x="12" y="8" width="4" height="6" rx="1"/></svg>Focus</button>
       <button data-layout="single"><svg class="glyph" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="0" width="16" height="14" rx="1"/></svg>Single</button>
       <button id="other-layouts" data-open="layouts-sheet" aria-haspopup="dialog" aria-label="More layouts"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </div>
+    <div id="flick" class="pair" role="group" aria-label="Change pane">
+      <button data-flick="-1"><svg class="icon" aria-hidden="true"><use href="#i-previous"/></svg>Previous</button>
+      <button data-flick="1">Next<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
     <section id="pane" class="card" hidden aria-labelledby="name">
       <div class="title">

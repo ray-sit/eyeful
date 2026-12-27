@@ -52,6 +52,12 @@ data class Grid(
     return (if (layout == Layout.FOCUS) soundTo(largeId, id).copy(largeId = id) else this).select(id)
   }
 
+  /** Like changing channels: the next pane becomes the one to watch, and after the last comes the first. */
+  fun flick(by: Int): Grid {
+    val at = panes.indexOfFirst { it.id == if (layout == Layout.FOCUS) largeId else activeId }
+    return if (at < 0) this else watch(panes[(at + by).mod(panes.size)].id)
+  }
+
   /** The sound follows the pane you watch. Other panes keep theirs, and so does this one if it had none. */
   private fun soundTo(from: Int, to: Int): Grid {
     if (from == to || pane(from)?.muted != false) return this
@@ -87,6 +93,7 @@ data class Grid(
       "close" -> close(id)
       "watch" -> watch(id)
       "select" -> select(id)
+      "flick" -> flick(c.optInt("by"))
       "mute" -> toggleMute(id)
       "phone" -> togglePhone(id)
       "hearOnly" -> hearOnly(id)
