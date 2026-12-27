@@ -27,6 +27,16 @@ There are two versions with the same controls.
 | Netflix and other copy-protected video | No | Possibly; not tested |
 | Sites that refuse to run inside another page | Work | A few do not |
 
+## Media and Work modes
+
+The switch in the top bar changes how the panes behave. A saved group remembers its mode.
+
+| | Media | Work |
+| --- | --- | --- |
+| Pane sizes | Automatic, or resizable if you turn that on in the settings | Drag the bars between panes; double-click a bar to reset it |
+| Sound | Follows the pane you are watching in Focus and Single | Each pane has its own mute button, and new panes start muted |
+| Panes hidden by Single | Paused | Keep running |
+
 ## Install
 
 Download the latest version from the [releases page](../../releases/latest).
@@ -79,14 +89,15 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 
 ## Good to know
 
-- In the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
-- The **Single** view pauses the panes it hides. Turn off **Pause hidden** to keep them playing.
+- In Media mode, in the **Focus** and **Single** views you hear the pane you are watching. Your own mute settings return in the other views.
+- In Media mode, the **Single** view pauses the panes it hides. Turn off **Pause hidden** to keep them playing.
 - **Groups** saves the open panes with their layout and muted panes. Opening a group replaces your panes; **Undo** brings
   them back. A group only changes when you use its save button.
 - **Open this page in Eyeful** mutes the original tab so you don't hear it twice. A recorded video may start again.
 - When a page's pop-up is blocked, its pane shows "1 blocked". Click that to open the page in a new pane.
   Sign-in windows from Google, Apple, Microsoft, Facebook and Twitch still open.
-- The gear in the top bar sets the homepage, what opens at the start, and whether the bar shows only icons.
+- The gear in the top bar sets the homepage, what opens at the start, whether the bar shows only icons, and
+  whether you can resize panes in Media mode.
   In the extension it can also turn on address suggestions from your browser history.
 - If a video stops with a decoding error in the app, start it with `--disable-accelerated-video-decode`. This uses more CPU.
 
@@ -121,8 +132,8 @@ bun run icons     # redraw the icons after editing icon/*.svg
 
 For the extension, load the `extension` folder as described above. There is no build step.
 
-- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js` and
-  `groups-form.js` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
+- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js`,
+  `groups-form.js` and `dividers.js` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
 - When you change a shortcut, also update the lists in `src/ui/help.html`, `extension/grid.html` and this file.
 
 ### How the app is packaged

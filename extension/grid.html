@@ -23,6 +23,10 @@
   </div>
   <button id="pauseHidden" title="Pause videos in panes that are hidden"><span class="glyph icon" aria-hidden="true">&#xE769;</span><span class="label">Pause hidden</span></button>
   <div class="spacer"></div>
+  <div class="group" role="group" aria-label="Mode">
+    <button data-mode="media" title="Media mode: sound follows what you watch, and hidden videos pause"><span class="glyph icon" aria-hidden="true">&#xE714;</span><span class="label">Media</span></button>
+    <button data-mode="work" title="Work mode: panes you can resize, new panes start muted, and hidden pages keep running"><span class="glyph icon" aria-hidden="true">&#xE821;</span><span class="label">Work</span></button>
+  </div>
   <button id="muteAll"><span class="glyph icon" aria-hidden="true">&#xE74F;</span><span class="label">Mute all</span></button>
   <button id="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">?</button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">&#xE713;</button>
@@ -42,8 +46,10 @@
   </fieldset>
   <label class="option"><input type="checkbox" name="suggestHistory"> Suggest addresses from my browser history</label>
   <p class="hint">Your browser will ask for permission. The suggestions stay on this computer.</p>
+  <label class="option"><input type="checkbox" name="resizeInMedia"> Resize panes in Media mode too</label>
+  <p class="hint">In Work mode you always can: drag the bars between panes.</p>
   <label class="option"><input type="checkbox" name="iconsOnly"> Show only icons in the top bar</label>
-  <p class="hint">Narrow windows always do.</p>
+  <p class="hint">This also happens when the text does not fit.</p>
   <p id="error" role="alert"></p>
   <div class="actions">
     <button type="button" id="cancel">Cancel</button>

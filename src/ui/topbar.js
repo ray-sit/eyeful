@@ -6,6 +6,10 @@ for (const button of layoutButtons) {
   button.onclick = () => browser.run('layout', null, button.dataset.layout);
 }
 
+for (const button of document.querySelectorAll('[data-mode]')) {
+  button.onclick = () => browser.run('mode', null, button.dataset.mode);
+}
+
 /** One chip per pane: its number switches to it, its speaker mutes it. */
 function createChip() {
   const chip = document.createElement('div');
@@ -38,6 +42,7 @@ function drawChips(state) {
     mute.textContent = pane.muted ? '\uE74F' : '\uE767';
     mute.title = `${pane.muted ? 'Unmute' : 'Mute'} pane ${i + 1}`;
     mute.setAttribute('aria-label', mute.title);
+    mute.hidden = state.mode === 'work';
     mute.disabled = state.soundId !== null && pane.id !== state.soundId;
     if (mute.disabled) mute.title = 'Sound follows the pane you are watching in this view';
     mute.classList.toggle('muted', pane.muted);
@@ -45,16 +50,17 @@ function drawChips(state) {
   });
 }
 
-/** Buttons lose their text if the user prefers that, or if it would not fit. */
-const narrow = matchMedia('(max-width: 1200px)');
+/** Buttons lose their text if the user prefers that, or if it does not fit. */
 let iconsOnly = false;
-const drawLabels = () => document.body.classList.toggle('icons-only', iconsOnly || narrow.matches);
-narrow.onchange = drawLabels;
-drawLabels();
+function drawLabels() {
+  document.body.classList.toggle('icons-only', iconsOnly);
+  const crowded = [document.querySelector('.topbar'), byId('chips')].some((el) => el.scrollWidth > el.clientWidth);
+  if (crowded) document.body.classList.add('icons-only');
+}
+window.onresize = drawLabels;
 
 browser.onState((state) => {
   iconsOnly = state.iconsOnly;
-  drawLabels();
   drawChips(state);
   for (const id of ['previous', 'next']) byId(id).disabled = state.panes.length < 2;
   byId('single').disabled = state.panes.length === 0;
@@ -62,7 +68,11 @@ browser.onState((state) => {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
   }
-  byId('pauseHidden').hidden = !state.onlyActive;
+  byId('pauseHidden').hidden = !state.onlyActive || state.mode === 'work';
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.classList.toggle('on', button.dataset.mode === state.mode);
+    button.setAttribute('aria-pressed', button.dataset.mode === state.mode);
+  }
   for (const button of layoutButtons) {
     const on = !state.onlyActive && button.dataset.layout === state.layout;
     button.classList.toggle('on', on);
@@ -77,4 +87,5 @@ browser.onState((state) => {
   byId('muteAll').title = muteAll;
   byId('watch').querySelector('.label').textContent = state.watching ? 'Exit full screen' : 'Full screen';
   byId('watch').title = state.watching ? 'Exit full screen (F11 or Esc)' : 'Fill the screen with the panes (F11)';
+  drawLabels(); // last, when everything has its final width
 });

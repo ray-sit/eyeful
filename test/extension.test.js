@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 test('shared files match the desktop app', () => {
   for (const file of ['layout.js', 'address.js', 'popups.js', 'groups.js']) {
     const body = (path) => readFileSync(path, 'utf8')
-      .replace(/^(?:const|import) \{ isWebUrl \}.*$/m, 'IMPORT')
+      .replace(/^(?:const|import) (\{ \w+ \}) .*'\.\/(\w+)(?:\.js)?'\)?;$/gm, 'IMPORT $1 $2')
       .replace(/^(module\.exports =|export) \{/m, 'EXPORT {');
     expect(body(`extension/${file}`)).toBe(body(`src/${file}`));
   }
-  // The app loads this one as a plain script, which has no export.
-  const form = readFileSync('src/ui/groups-form.js', 'utf8').replace('/* exported wireGroups */\n', '');
-  expect(readFileSync('extension/groups-form.js', 'utf8')).toBe(`${form}\nexport { wireGroups };\n`);
+  // The app loads these as plain scripts, which have no export.
+  for (const [file, name] of [['groups-form.js', 'wireGroups'], ['dividers.js', 'wireDividers']]) {
+    const script = readFileSync(`src/ui/${file}`, 'utf8').replace(`/* exported ${name} */\n`, '');
+    expect(readFileSync(`extension/${file}`, 'utf8')).toBe(`${script}\nexport { ${name} };\n`);
+  }
 });
 
 test('the app and the extension have the same version', () => {

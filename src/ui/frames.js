@@ -1,5 +1,8 @@
+/* global wireDividers */
 const template = document.getElementById('header');
 const headers = new Map(); // pane id -> header element
+
+const drawDividers = wireDividers(({ key, index }, position) => browser.run('resize', null, { key, index, position }));
 
 function createHeader(id) {
   const el = template.content.firstElementChild.cloneNode(true);
@@ -66,7 +69,7 @@ function update(el, pane, index, state) {
   }
   button('solo').classList.toggle('audible', alone);
   const follows = state.soundId !== null; // sound goes with the pane being watched
-  button('solo').hidden = follows;
+  button('solo').hidden = follows || state.mode === 'work';
   button('mute').disabled = follows && pane.id !== state.soundId;
   if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
 }
@@ -83,6 +86,7 @@ browser.onState((state) => {
     el.hidden = state.watching || !pane.shown;
     update(el, pane, i, state);
   });
+  drawDividers(state.dividers);
   document.getElementById('empty').hidden = state.panes.length > 0;
 });
 

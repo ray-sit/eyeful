@@ -1,18 +1,24 @@
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { computeLayout } = require('./layout');
+const { arrange, moveDivider, readSizes } = require('./layout');
 const { isWebUrl, toAddress, toUrl } = require('./address');
 const { popupAction } = require('./popups');
 const { changeGroups, readGroups } = require('./groups');
 
-const DEFAULT_SETTINGS = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
+const DEFAULT_SETTINGS = {
+  homepage: 'https://www.youtube.com/',
+  startup: 'last', // or 'new'
+  iconsOnly: false,
+  resizeInMedia: false,
+};
 const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
 const ICON = path.join(__dirname, 'icon.ico');
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
+const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
@@ -27,7 +33,10 @@ let topbarView; // top layer: global controls; slides over the panes in watch mo
 const panes = []; // { id, view, url, title, muted, error, blocked, shown }; the order gives the pane numbers
 let nextId = 1;
 let activeId = null;
+let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
+let sizes = {}; // what the user resized, by divider key
+let dividers = [];
 let previousLayout = 'auto'; // what Enlarge goes back to
 let largeId = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
@@ -52,13 +61,16 @@ function loadState() {
   try {
     const saved = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
     return {
+      mode: saved.mode === 'work' ? 'work' : 'media',
       layout: LAYOUTS.includes(saved.layout) ? saved.layout : 'auto',
+      sizes: readSizes(saved.sizes),
       large: Number.isInteger(saved.large) ? saved.large : 0,
       pauseHidden: saved.pauseHidden !== false,
       settings: {
         homepage: isWebUrl(saved.settings?.homepage) ? saved.settings.homepage : DEFAULT_SETTINGS.homepage,
         startup: saved.settings?.startup === 'new' ? 'new' : 'last',
         iconsOnly: saved.settings?.iconsOnly === true,
+        resizeInMedia: saved.settings?.resizeInMedia === true,
       },
       groups: readGroups(saved.groups),
       panes: (Array.isArray(saved.panes) ? saved.panes : [])
@@ -66,13 +78,17 @@ function loadState() {
         .slice(0, MAX_PANES),
     };
   } catch {
-    return { layout: 'auto', large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, groups: [], panes: [] };
+    return {
+      mode: 'media', layout: 'auto', sizes: {}, large: 0, pauseHidden: true, settings: DEFAULT_SETTINGS, groups: [], panes: [],
+    };
   }
 }
 
 /** What reopening the panes needs. */
 const snapshot = () => ({
+  mode,
   layout,
+  sizes,
   large: Math.max(0, panes.findIndex((p) => p.id === largeId)),
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
@@ -91,6 +107,8 @@ function saveNow() {
 
 // ---------- layout and UI state ----------
 
+const canResize = () => mode === 'work' || settings.resizeInMedia;
+
 function relayout() {
   if (!win) return;
   const [width, height] = win.getContentSize();
@@ -101,7 +119,10 @@ function relayout() {
   const large = shown.find((p) => p.id === largeId);
   // The large pane takes the first cell; the others keep their order.
   if (layout === 'focus' && large) shown.sort((a, b) => (b === large) - (a === large));
-  const cells = computeLayout(layout, shown.length, area, { gap: watching ? 0 : GAP, headerHeight });
+  const gap = canResize() ? WIDE_GAP : GAP;
+  const arranged = arrange(layout, shown.length, area, { gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {} });
+  const { cells } = arranged;
+  dividers = canResize() && !watching ? arranged.dividers : [];
 
   framesView.setBounds({ x: 0, y: 0, width, height });
   topbarView.setBounds({ x: 0, y: 0, width, height: TOPBAR_HEIGHT });
@@ -123,7 +144,9 @@ function publish() {
   if (!win) return;
   for (const p of panes) p.view.webContents.setAudioMuted(isMuted(p));
   const state = {
+    mode,
     layout,
+    dividers,
     watching,
     activeId,
     largeId,
@@ -156,6 +179,8 @@ function publish() {
 
 const isShown = (pane) => !onlyActive || pane.id === activeId;
 
+const pausesHidden = () => pauseHidden && mode === 'media';
+
 function updateVisibility(pane) {
   const shown = isShown(pane);
   if (pane.shown === shown) return;
@@ -164,7 +189,7 @@ function updateVisibility(pane) {
   if (shown) {
     resumeMedia(pane);
     if (watching) fillPane(pane, true);
-  } else if (pauseHidden) {
+  } else if (pausesHidden()) {
     pauseMedia(pane);
   }
 }
@@ -230,7 +255,7 @@ function navigate(pane, url) {
   publish();
 }
 
-function addPane(url = settings.homepage, { muted = false, activate = true } = {}) {
+function addPane(url = settings.homepage, { muted = mode === 'work', activate = true } = {}) {
   if (panes.length >= MAX_PANES) return;
   const view = new WebContentsView({
     webPreferences: {
@@ -283,7 +308,7 @@ function addPane(url = settings.homepage, { muted = false, activate = true } = {
   });
   // A hidden page can start playing late, for example when it finishes loading.
   wc.on('media-started-playing', () => {
-    if (!pane.shown && pauseHidden) pauseMedia(pane);
+    if (!pane.shown && pausesHidden()) pauseMedia(pane);
   });
   // Electron shows no "Leave site?" prompt and would silently block the navigation.
   wc.on('will-prevent-unload', (e) => e.preventDefault());
@@ -339,6 +364,7 @@ function closePane(pane) {
 
 /** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
 function soundId() {
+  if (mode === 'work') return null;
   if (onlyActive) return activeId;
   return layout === 'focus' ? largeId : null;
 }
@@ -372,6 +398,26 @@ function setLayout(value) {
   relayout();
 }
 
+function setMode(value) {
+  if (value === mode) return;
+  // Only the Media mode has sound that follows a pane, so keep what can be heard now.
+  for (const p of panes) p.muted = isMuted(p);
+  viewMuted = false;
+  mode = value;
+  relayout();
+  panes.filter((p) => !p.shown).forEach(pausesHidden() ? pauseMedia : resumeMedia);
+}
+
+/** Moves a divider, or without a position puts its panes back to their usual size. */
+function resize({ key, index, position }) {
+  const divider = dividers.find((d) => d.key === key && d.index === index);
+  if (!divider) return;
+  sizes = { ...sizes };
+  if (Number.isFinite(position)) sizes[key] = moveDivider(divider, position);
+  else delete sizes[key];
+  relayout();
+}
+
 /** Makes this pane the large one, or returns to the previous layout if it already is. */
 function enlarge(pane) {
   if (!onlyActive && layout === 'focus' && largeId === pane.id) {
@@ -392,6 +438,8 @@ function openPanes(set) {
   onlyActive = false;
   viewMuted = false;
   soundBefore = null;
+  mode = set.mode;
+  sizes = set.sizes;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   set.panes.forEach((p, i) => addPane(p.url, { muted: Boolean(p.muted), activate: i === 0 }));
@@ -515,11 +563,16 @@ function openDialog(name, title, height) {
 }
 
 /** Returns a message for the user if the settings cannot be used. */
-function saveSettings({ homepage, startup, iconsOnly }) {
+function saveSettings({ homepage, startup, iconsOnly, resizeInMedia }) {
   const url = toAddress(String(homepage));
   if (!url) return 'Enter a web address, such as youtube.com.';
-  settings = { homepage: url, startup: startup === 'new' ? 'new' : 'last', iconsOnly: iconsOnly === true };
-  publish();
+  settings = {
+    homepage: url,
+    startup: startup === 'new' ? 'new' : 'last',
+    iconsOnly: iconsOnly === true,
+    resizeInMedia: resizeInMedia === true,
+  };
+  relayout();
   saveNow();
   return null;
 }
@@ -529,7 +582,7 @@ function saveSettings({ homepage, startup, iconsOnly }) {
 const commands = {
   add: () => addPane(),
   watch: () => setWatching(!watching),
-  settings: () => openDialog('settings', 'Settings', 330),
+  settings: () => openDialog('settings', 'Settings', 395),
   groups: () => openDialog('groups', 'Groups', 450),
   undoGroup: () => runGroups('undo'),
   help: () => openDialog('help', 'Keyboard shortcuts', 560),
@@ -541,6 +594,8 @@ const commands = {
   layout: (_pane, value) => {
     if (LAYOUTS.includes(value)) setLayout(value);
   },
+  mode: (_pane, value) => setMode(value === 'work' ? 'work' : 'media'),
+  resize: (_pane, value) => resize(value),
   muteAll: () => {
     const mute = panes.some((p) => !isMuted(p));
     if (soundId() !== null) viewMuted = mute;
@@ -648,7 +703,9 @@ function configureSession() {
 
 function createWindow() {
   const saved = loadState();
+  mode = saved.mode;
   layout = saved.layout;
+  sizes = saved.sizes;
   pauseHidden = saved.pauseHidden;
   settings = saved.settings;
   groups = saved.groups;

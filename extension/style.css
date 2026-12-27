@@ -47,6 +47,12 @@ svg.glyph { width: 16px; height: 14px; fill: currentColor; vertical-align: -2px;
   [data-run=back], [data-run=forward] { display: none; }
 }
 .header.failed input { color: #ff9a8f; }
+.divider { position: absolute; z-index: 1; touch-action: none; }
+.divider.x { cursor: col-resize; }
+.divider.y { cursor: row-resize; }
+.divider:hover, .divider:active { background: #6f9bff; }
+.divider:focus-visible { background: #6f9bff; outline: none; }
+.dragging iframe { pointer-events: none; }
 .empty { display: grid; place-items: center; height: 100%; color: #8e95a3; }
 .settings { padding: 18px 20px; font-size: 14px; }
 .settings #homepage {

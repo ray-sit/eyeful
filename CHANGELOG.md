@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Work mode: drag the bars between panes to resize them, new panes start muted, and hidden pages keep running. Switch between
+  Media and Work in the top bar. A setting allows resizing in Media mode too.
 - Groups: save the open panes under a name, and open them again later. Undo brings back the panes a group replaced.
 - Extension: right-click a page, its tab or the Eyeful icon and choose **Open this page in Eyeful**. The original tab is muted.
 

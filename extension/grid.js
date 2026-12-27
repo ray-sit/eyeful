@@ -1,14 +1,16 @@
-import { computeLayout } from './layout.js';
+import { arrange, moveDivider, readSizes } from './layout.js';
 import { isWebUrl, toAddress, toUrl } from './address.js';
 import { paneShim } from './pane-shim.js';
 import { SIGN_IN_HOSTS, popupAction } from './popups.js';
 import { changeGroups, readGroups } from './groups.js';
 import { wireGroups } from './groups-form.js';
+import { wireDividers } from './dividers.js';
 
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
 const HEADER_HEIGHT = 34;
 const GAP = 3;
+const WIDE_GAP = 6; // easier to grab, when panes can be resized
 const LAYOUTS = ['auto', 'columns', 'rows', 'focus'];
 // Granted to any site (*): a pane often moves on from the address it was opened with, and the
 // default would cover only that first site.
@@ -26,8 +28,15 @@ let large = null; // the big pane in the focus layout
 let onlyActive = false; // the Single view: just the active pane
 let viewMuted = false; // the user muted the Single or Focus view
 let pauseHidden = true;
+let mode = 'media'; // or 'work': panes can be resized, sound does not follow, and hidden pages keep running
 let layout = 'auto';
-let settings = { homepage: 'https://www.youtube.com/', startup: 'last', iconsOnly: false }; // startup can be 'new'
+let sizes = {}; // what the user resized, by divider key
+let settings = {
+  homepage: 'https://www.youtube.com/',
+  startup: 'last', // or 'new'
+  iconsOnly: false,
+  resizeInMedia: false,
+};
 let groups = []; // { name, layout, large, panes }
 let beforeGroup = null; // the panes that opening a group replaced
 let undoUntil = 0; // when the Undo button goes away; the Groups window still offers it
@@ -77,7 +86,9 @@ function blockNewTabs(tabId) {
 
 /** What reopening the panes needs. */
 const snapshot = () => ({
+  mode,
   layout,
+  sizes,
   large: Math.max(0, panes.indexOf(large)),
   panes: panes.map(({ url, muted }) => ({ url, muted })),
 });
@@ -116,7 +127,7 @@ function step(pane, by) {
   render();
 }
 
-function addPane(url = settings.homepage, muted = false, activate = true) {
+function addPane(url = settings.homepage, muted = mode === 'work', activate = true) {
   if (panes.length >= MAX_PANES) return null;
   const frame = document.createElement('iframe');
   frame.allow = PANE_FEATURES.map((feature) => `${feature} *`).join('; ');
@@ -142,6 +153,16 @@ function setLayout(value) {
   render();
 }
 
+function setMode(value) {
+  if (value === mode) return;
+  // Only the Media mode has sound that follows a pane, so keep what can be heard now.
+  const muted = panes.map(isMuted);
+  panes.forEach((pane, i) => { pane.muted = muted[i]; });
+  viewMuted = false;
+  mode = value;
+  render();
+}
+
 /** Goes to a pane; it also becomes the large one, or the only one, if that is the current view. */
 function select(pane) {
   active = pane;
@@ -162,6 +183,7 @@ function block(pane, url) {
 
 /** In the Single and Focus views sound follows this pane; each pane's own setting waits for the other views. */
 function soundPane() {
+  if (mode === 'work') return null;
   if (onlyActive) return active;
   return layout === 'focus' ? large : null;
 }
@@ -267,6 +289,8 @@ function openPanes(set) {
   onlyActive = false;
   viewMuted = false;
   soundBefore = null;
+  mode = set.mode;
+  sizes = set.sizes;
   layout = LAYOUTS.includes(set.layout) ? set.layout : 'auto';
   if (layout !== 'focus') previousLayout = layout;
   for (const p of set.panes) addPane(p.url, Boolean(p.muted), false);
@@ -340,11 +364,24 @@ async function setWatching(on) {
   if (on !== (state === 'fullscreen')) await chrome.windows.update(id, { state: on ? 'fullscreen' : windowState });
 }
 
-/** Buttons lose their text if the user prefers that, or if it would not fit. */
-const narrow = matchMedia('(max-width: 1200px)');
+const canResize = () => mode === 'work' || settings.resizeInMedia;
+
+/** Moves a divider, or without a position puts its panes back to their usual size. */
+const drawDividers = wireDividers((divider, position) => {
+  sizes = { ...sizes };
+  if (position === undefined) delete sizes[divider.key];
+  else sizes[divider.key] = moveDivider(divider, position);
+  render();
+});
+
+/** Buttons lose their text if the user prefers that, or if it does not fit. */
+function drawLabels() {
+  document.body.classList.toggle('icons-only', settings.iconsOnly);
+  const crowded = [topbar, byId('chips')].some((el) => el.scrollWidth > el.clientWidth);
+  if (crowded) document.body.classList.add('icons-only');
+}
 
 function render() {
-  document.body.classList.toggle('icons-only', settings.iconsOnly || narrow.matches);
   updateWatching();
   document.body.classList.toggle('watching', watching);
   const top = watching ? 0 : TOPBAR_HEIGHT;
@@ -354,7 +391,11 @@ function render() {
   // The large pane takes the first cell; the others keep their order. Only this list is sorted:
   // moving an iframe in the document would reload it.
   if (layout === 'focus' && shown.includes(large)) shown.sort((a, b) => (b === large) - (a === large));
-  const cells = computeLayout(layout, shown.length, area, { gap: watching ? 0 : GAP, headerHeight });
+  const gap = canResize() ? WIDE_GAP : GAP;
+  const { cells, dividers } = arrange(layout, shown.length, area, {
+    gap: watching ? 0 : gap, headerHeight, sizes: canResize() ? sizes : {},
+  });
+  drawDividers(canResize() && !watching ? dividers : []);
 
   panes.forEach((pane, i) => {
     pane.header.hidden = !isShown(pane);
@@ -385,6 +426,7 @@ function render() {
   byId('watch').querySelector('.label').textContent = watching ? 'Exit full screen' : 'Full screen';
   byId('watch').title = watching ? 'Exit full screen (F11 or Esc)' : 'Fill the screen with the panes (F11)';
   byId('empty').hidden = panes.length > 0;
+  drawLabels(); // last, when everything has its final width
   save();
 }
 
@@ -417,7 +459,7 @@ function drawHeader(pane, i) {
     button(name).setAttribute('aria-pressed', on);
   }
   button('solo').classList.toggle('audible', alone);
-  button('solo').hidden = Boolean(soundPane()); // sound goes with the pane being watched
+  button('solo').hidden = Boolean(soundPane()) || mode === 'work'; // sound goes with the pane being watched
   button('mute').disabled = Boolean(soundPane()) && pane !== soundPane();
   if (button('mute').disabled) button('mute').title = 'Sound follows the pane you are watching in this view';
 }
@@ -450,6 +492,7 @@ function drawChips() {
     mute.textContent = muted ? '\uE74F' : '\uE767';
     mute.title = `${muted ? 'Unmute' : 'Mute'} pane ${i + 1}`;
     mute.setAttribute('aria-label', mute.title);
+    mute.hidden = mode === 'work';
     mute.disabled = Boolean(soundPane()) && pane !== soundPane();
     if (mute.disabled) mute.title = 'Sound follows the pane you are watching in this view';
     mute.classList.toggle('muted', muted);
@@ -457,7 +500,11 @@ function drawChips() {
   });
   for (const id of ['previous', 'next']) byId(id).disabled = panes.length < 2;
   byId('single').disabled = panes.length === 0;
-  byId('pauseHidden').hidden = !onlyActive;
+  byId('pauseHidden').hidden = !onlyActive || mode === 'work';
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.classList.toggle('on', button.dataset.mode === mode);
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  }
   for (const [id, on] of [['single', onlyActive], ['pauseHidden', pauseHidden]]) {
     byId(id).classList.toggle('on', on);
     byId(id).setAttribute('aria-pressed', on);
@@ -469,7 +516,7 @@ function drawChips() {
 /** Sends a pane's settings to a frame and everything nested in it. */
 function tell(target, pane) {
   if (!target) return;
-  const paused = pauseHidden && !isShown(pane);
+  const paused = pauseHidden && mode === 'media' && !isShown(pane);
   target.postMessage({ eyeful: true, muted: isMuted(pane), paused, watching }, '*');
   for (let i = 0; i < target.length; i++) tell(target[i], pane);
 }
@@ -536,6 +583,7 @@ byId('openSettings').onclick = async () => {
   settingsForm.homepage.value = settings.homepage;
   settingsForm.startup.value = settings.startup;
   settingsForm.iconsOnly.checked = settings.iconsOnly;
+  settingsForm.resizeInMedia.checked = settings.resizeInMedia;
   byId('error').textContent = '';
   byId('settingsDialog').showModal();
 };
@@ -557,7 +605,12 @@ settingsForm.onsubmit = async (e) => {
     byId('error').textContent = 'Your browser did not allow access to the history.';
     return;
   }
-  settings = { homepage, startup: settingsForm.startup.value, iconsOnly: settingsForm.iconsOnly.checked };
+  settings = {
+    homepage,
+    startup: settingsForm.startup.value,
+    iconsOnly: settingsForm.iconsOnly.checked,
+    resizeInMedia: settingsForm.resizeInMedia.checked,
+  };
   render();
   byId('settingsDialog').close();
 };
@@ -596,6 +649,7 @@ byId('muteAll').onclick = () => {
   else for (const p of panes) p.muted = mute;
   render();
 };
+for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => setMode(button.dataset.mode);
 byId('watch').onclick = () => setWatching(!watching);
 for (const button of document.querySelectorAll('[data-layout]')) {
   button.onclick = () => {
@@ -641,10 +695,12 @@ const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
 blockNewTabs(tabId);
 await allowFraming(tabId);
-const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden', 'groups']);
+const saved = await chrome.storage.local.get(['layout', 'panes', 'settings', 'large', 'pauseHidden', 'groups', 'mode', 'sizes']);
 const { pending } = await chrome.storage.session.get('pending');
 await chrome.storage.session.remove('pending');
 if (LAYOUTS.includes(saved.layout)) layout = saved.layout;
+if (saved.mode === 'work') mode = 'work';
+sizes = readSizes(saved.sizes);
 settings = { ...settings, ...saved.settings };
 pauseHidden = saved.pauseHidden ?? true;
 groups = readGroups(saved.groups); // before any pane is added, because that saves
