@@ -994,6 +994,7 @@ function shortcut(code, shift) {
   if (code === 'F1') return byId('helpDialog').showModal();
   if (code === 'F5' || code === 'KeyR') return active && commands.reload(active);
   if (shift && code.startsWith('Arrow')) return moveToSide({ Left: 'left', Right: 'right', Up: 'top', Down: 'bottom' }[code.slice(5)]);
+  if (code === 'ArrowUp' || code === 'ArrowDown') return selectNext(code === 'ArrowUp' ? -1 : 1);
   const onPage = { KeyM: 'mute', KeyW: 'close', ArrowLeft: 'back', ArrowRight: 'forward', Home: 'home' }[code];
   if (onPage) return active && commands[onPage](active);
   if (code === 'KeyN') return addNew();
@@ -1175,7 +1176,8 @@ layoutMenu.addEventListener('focusout', (e) => {
 window.addEventListener('resize', closeLayoutMenu);
 const isShortcut = (e) => ['F1', 'F9'].includes(e.key)
   || (e.altKey && !e.ctrlKey && /^(Digit[1-9]|Comma|Period|Key[LMNW]|PageUp|PageDown|ArrowLeft|ArrowRight|Home)$/.test(e.code))
-  || (e.altKey && !e.ctrlKey && e.shiftKey && /^Arrow(Up|Down)$/.test(e.code))
+  // Without Shift only in the Single view: elsewhere Alt+Down opens a list on a page.
+  || (e.altKey && !e.ctrlKey && (e.shiftKey || canPeek()) && /^Arrow(Up|Down)$/.test(e.code))
   // Reload this pane, not the whole grid. Ctrl+F5 and Ctrl+Shift+R still reload everything.
   || (!e.altKey && !e.shiftKey && (e.ctrlKey ? e.code === 'KeyR' : e.key === 'F5'));
 const altState = (e) => (e.key !== 'Alt' ? (e.altKey ? 'other' : 'up') : e.ctrlKey || e.shiftKey || e.metaKey ? null : 'down');

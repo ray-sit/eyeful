@@ -107,12 +107,13 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Esc | Leave full screen | ✓ | ✓ |
 | Mouse to the top edge | Show the top bar when it is hidden, as in full screen | ✓ | ✓ |
 | Mouse to the top of a pane | Show its address bar when it is hidden, as in full screen | ✓ | ✓ |
-| Hold Alt, or mouse to the left edge | See all panes in the Single view; while you hold Alt, press a number to switch | ✓ | ✓ |
+| Hold Alt, or mouse to the left edge | See all panes in the Single view; while you hold Alt, press a number, Up or Down to switch | ✓ | ✓ |
 | F9 | Switch to the Single view, or back | ✓ | ✓ |
 | Alt+Shift+1 to 9 | Hear only that pane, or go back to the sound you had | ✓ | ✓ |
 | Alt+M | Mute or unmute this pane | ✓ | ✓ |
 | Alt+1 to 9 | Go to that pane | ✓ | ✓ |
 | Alt+, and Alt+. | Previous or next pane | ✓ | ✓ |
+| Alt+Up, Alt+Down | Previous or next pane in the Single view | ✓ | ✓ |
 | Alt+Shift+Arrow | Swap this pane with the one beside it | ✓ | ✓ |
 | Alt+Page Up or Page Down | Turn the page of the Focus panel | ✓ | ✓ |
 | F5 or Ctrl+R | Reload this pane | ✓ | ✓ |

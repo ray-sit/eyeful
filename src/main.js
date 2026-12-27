@@ -1349,6 +1349,8 @@ function shortcutFor(input, pane) {
   if (key === 'f5') return ['reload', activeId];
   const side = { arrowleft: 'left', arrowright: 'right', arrowup: 'top', arrowdown: 'bottom' }[key];
   if (side && input.alt && input.shift && !input.control) return ['moveToSide', null, side];
+  // Only in the Single view: elsewhere Alt+Down opens a list on a page.
+  if (input.alt && !input.control && canPeek() && ['arrowup', 'arrowdown'].includes(key)) return [key === 'arrowup' ? 'previous' : 'next'];
   if (input.alt && !input.control && key === 'arrowleft') return ['back', activeId];
   if (input.alt && !input.control && key === 'arrowright') return ['forward', activeId];
   if (input.alt && !input.control && key === 'home') return ['home', activeId];
