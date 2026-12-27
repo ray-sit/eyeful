@@ -93,6 +93,8 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
       override fun onPageFinished(view: WebView, url: String) {
         isAsked = false
         applyAll()
+        // An error without a page of its own, such as an empty 502, is not reported as one.
+        view.evaluateJavascript("location.protocol") { if (it == "\"chrome-error:\"" && problem == null) fail("${Uri.parse(url).host} can't be reached") }
       }
       override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (request.isForMainFrame) fail("${request.url.host} can't be reached")
