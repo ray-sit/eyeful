@@ -75,13 +75,21 @@ async function follow() {
       state = await (await ask(`/api/state?since=${state?.version ?? -1}`)).json();
       status.textContent = 'Connected';
       status.className = 'good';
+      setLost(false);
       draw();
     } catch (error) {
       say(error);
+      setLost(true);
       state = null; // the TV counts from the start if it was opened again
       await new Promise((resolve) => { setTimeout(resolve, 2000); });
     }
   }
+}
+
+/** Without the TV nothing here works, so it should not look as if it did. */
+function setLost(isLost) {
+  document.querySelector('main').inert = byId('touchpad').inert = isLost;
+  if (isLost) for (const sheet of document.querySelectorAll('dialog')) sheet.close();
 }
 
 const nameOf = (pane) => pane.title.replace(/^[\s–-]+/, '') || new URL(pane.url).hostname; // "- YouTube" while it loads
@@ -110,12 +118,18 @@ function draw() {
   drawPanes(byId('tv'), true);
   drawPanes(byId('tabs'), false);
   byId('layouts').hidden = count < 2;
+  if (!count && isLive) showLive(false);
+  for (const button of document.querySelectorAll('[data-live]')) button.hidden = !count;
   for (const button of document.querySelectorAll('[data-layout]')) {
     const on = button.dataset.layout === state.layout;
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on);
   }
-  byId('other-layouts').classList.toggle('on', ['columns', 'rows'].includes(state.layout));
+  const others = byId('other-layouts');
+  const other = document.querySelector(`#layouts-sheet [data-layout=${state.layout}]`);
+  others.classList.toggle('on', Boolean(other));
+  others.replaceChildren(other ? other.querySelector('svg').cloneNode(true) : icon('more'));
+  others.setAttribute('aria-label', other ? `More layouts, ${other.textContent} selected` : 'More layouts');
   byId('add').querySelector('button').disabled = count >= state.max;
   byId('full').hidden = count < state.max;
   const pane = paneOf(chosen);
@@ -135,7 +149,7 @@ function drawPane(pane, at, count) {
   byId('pane').classList.toggle('heard', !pane.muted);
   byId('number').textContent = at + 1;
   for (const title of [byId('name'), byId('more-name'), byId('touchpad').querySelector('h2')]) title.textContent = nameOf(pane);
-  byId('video').textContent = pane.problem ? '' : describe(pane.video);
+  byId('video').textContent = pane.problem ? '' : pane.loading && !pane.video ? 'Loading' : describe(pane.video);
   byId('close').setAttribute('aria-label', `Close ${nameOf(pane)}`);
   byId('ask').hidden = !pane.asks || Boolean(pane.problem);
   byId('ask-site').textContent = pane.asks ? new URL(pane.asks).hostname : '';
@@ -176,18 +190,20 @@ function putAt(element, [x, y, width, height]) {
 
 /** The panes as a map of the TV, or as a row of tabs. */
 function drawPanes(list, isMap) {
-  const hadFocus = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-  list.replaceChildren();
+  // The buttons stay the same ones, so that news from the TV during a tap does not swallow it.
+  const old = new Map([...list.querySelectorAll('button')].map((button) => [button.dataset.id, button]));
+  list.querySelector('.none')?.remove();
+  for (const [id, button] of old) if (!state.panes.some((pane) => String(pane.id) === id)) button.remove();
   if (!state.panes.length && isMap) {
     const none = document.createElement('p');
     none.className = 'none';
-    none.textContent = 'Nothing on the TV yet. Add an address or a search below.';
+    none.textContent = 'Nothing on the TV yet. Add an address or a search.';
     list.append(none);
   }
   // In Single the others are behind the one in view, so on the map they get a row at the bottom.
   const hidden = state.panes.filter((pane) => !pane.cell);
   state.panes.forEach((pane, i) => {
-    const button = document.createElement('button');
+    const button = old.get(String(pane.id)) ?? document.createElement('button');
     if (isMap) {
       const [x, y, width, height] = pane.cell ?? [(1000 / hidden.length) * hidden.indexOf(pane), 760, 1000 / hidden.length, 240];
       const room = pane.cell && hidden.length ? 0.76 : 1;
@@ -204,10 +220,9 @@ function drawPanes(list, isMap) {
     mark.append(String(i + 1), icon(pane.muted ? 'muted' : 'sound'));
     name.className = 'name';
     name.textContent = pane.problem ? "Can't load" : pane.asks ? 'Has a question' : nameOf(pane);
-    button.append(mark, name);
+    button.replaceChildren(mark, name);
     button.onclick = () => choose(pane.id);
-    list.append(button);
-    if (hadFocus === String(pane.id)) button.focus();
+    if (list.children[i] !== button) list.insertBefore(button, list.children[i] ?? null);
   });
 }
 
@@ -445,4 +460,4 @@ else {
   status.textContent = 'Not connected';
   askForCode();
 }
-showLive(matchMedia('(min-width: 900px)').matches);
+showLive(false);

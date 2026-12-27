@@ -77,6 +77,8 @@ class RemoteServer(
   private fun reply(request: Request): Pair<String, ByteArray> {
     // A website that points its own name at the TV could otherwise pose as this page.
     if (!Regex("""\d{1,3}(\.\d{1,3}){3}(:\d+)?""").matches(request.headers["host"] ?: "")) throw Refused("403 Forbidden")
+    // Another website may send requests here from your browser, which then says where they come from.
+    if (request.headers["origin"]?.let { it != "http://${request.headers["host"]}" } == true) throw Refused("403 Forbidden")
     if (request.method == "GET" && !request.path.startsWith("/api/")) {
       val name = request.path.removePrefix("/").ifEmpty { "index.html" }
       val type = TYPES[name.substringAfterLast('.')]

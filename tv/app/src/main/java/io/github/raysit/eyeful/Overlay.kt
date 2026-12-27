@@ -6,8 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
@@ -24,6 +26,7 @@ class Overlay(context: Context) : View(context) {
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
   private val logo = context.getDrawable(R.drawable.icon)!!
+  private var glows = emptyList<Paint>()
   private var outline: Cell? = null
   private var label: Label? = null
   private var pointer: Pair<Float, Float>? = null
@@ -78,6 +81,14 @@ class Overlay(context: Context) : View(context) {
     text.color = color
     text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     canvas.drawText(if (room > 0) TextUtils.ellipsize(words, text, room, TextUtils.TruncateAt.END).toString() else words, x, y, text)
+  }
+
+  /** The navy of the store pictures, with the two blues of the logo in opposite corners. */
+  override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+    fun glow(x: Float, y: Float, radius: Float, color: Int) = Paint(Paint.DITHER_FLAG).apply { // without dithering a TV shows rings
+      shader = RadialGradient(x * w, y * h, radius * w, color, color and 0xFFFFFF, Shader.TileMode.CLAMP)
+    }
+    glows = if (w == 0 || h == 0) emptyList() else listOf(glow(.05f, 0f, .75f, 0xB32F5FD0.toInt()), glow(1f, 1.1f, .55f, 0x596F9BFF))
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -136,7 +147,8 @@ class Overlay(context: Context) : View(context) {
   }
 
   private fun drawCode(canvas: Canvas, code: Bitmap) {
-    canvas.drawColor(0xFF15171C.toInt())
+    canvas.drawColor(0xFF17214D.toInt())
+    for (glow in glows) canvas.drawPaint(glow)
     val left = 180 * unit
     logo.setBounds(left.toInt(), (238 * unit).toInt(), (left + 112 * unit).toInt(), (350 * unit).toInt())
     logo.draw(canvas)
@@ -165,6 +177,6 @@ class Overlay(context: Context) : View(context) {
   private companion object {
     const val BLUE = 0xFF6F9BFF.toInt()
     const val AMBER = 0xFFFFB52E.toInt()
-    const val SOFT = 0xFFB9BFCA.toInt()
+    const val SOFT = 0xFFCDD3E0.toInt()
   }
 }

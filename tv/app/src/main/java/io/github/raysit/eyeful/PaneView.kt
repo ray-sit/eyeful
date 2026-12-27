@@ -56,6 +56,8 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   private var leaveFullscreen: WebChromeClient.CustomViewCallback? = null
   private var opened = "" // what was last asked for
   private var muted = false
+  var isLoading = false
+    private set
   private var isAsked = false // the user asked for the page that is loading, so it may send us on
   var asks: String? = null // another site that the page wants to open here
     private set
@@ -89,10 +91,16 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     web.webViewClient = object : WebViewClient() {
       override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
         if (request.isForMainFrame) !mayOpen(request.url.toString()) else !isWebUrl(request.url.toString())
-      override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) { video = null }
+      override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
+        video = null
+        isLoading = true
+        listener.onNews()
+      }
       override fun onPageFinished(view: WebView, url: String) {
         isAsked = false
+        isLoading = false
         applyAll()
+        listener.onNews()
         // An error without a page of its own, such as an empty 502, is not reported as one.
         view.evaluateJavascript("location.protocol") { if (it == "\"chrome-error:\"" && problem == null) fail("${Uri.parse(url).host} can't be reached") }
       }

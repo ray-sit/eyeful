@@ -19,7 +19,6 @@ button:active, button[aria-busy] { filter: brightness(1.25); }
 button:disabled { opacity: .4; }
 button.on, .primary { background: var(--accent); }
 .bare { background: none; }
-.quiet { padding: 0; background: none; color: var(--soft); font-size: 14px; text-decoration: underline; }
 input { flex: 1; width: 100%; padding: 0 12px; border: 1px solid #737b8c; background: var(--field); }
 input::placeholder { color: var(--soft); opacity: 1; }
 :focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
@@ -45,26 +44,28 @@ header img { display: block; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .title { display: flex; align-items: center; gap: 8px; }
 .hint { margin-top: 8px; font-size: 13px; }
-#controls { display: grid; gap: 12px; margin-top: 12px; }
+[inert] { opacity: .4; }
+#controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 #controls .hint { margin: 0; }
 
 /* The panes, as they are on the TV. */
 #tv { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
 #tv button { position: absolute; flex-direction: column; gap: 2px; min-height: 0; padding: 4px; border: 1px solid #000; border-radius: 0; background: var(--bar); overflow: hidden; container-type: size; }
 #tv button.on { background: var(--bar-active); box-shadow: inset 0 0 0 3px var(--highlight); }
+#tv button *, #tabs button * { pointer-events: none; }
 .mark { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 20px; font-weight: 600; }
 .heard .mark { color: var(--amber); }
 #tv .name { max-width: 100%; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-height: 52px) { #tv .name { display: none; } }
 @container (max-width: 44px) { .mark .icon { width: 14px; height: 14px; } .mark { gap: 2px; font-size: 14px; } }
 .asks .name { color: var(--amber); }
-#tv .none { display: grid; height: 100%; padding: 20px; place-items: center; text-align: center; background: var(--bar); }
+#tv .none { display: grid; height: 100%; padding: 20px; place-items: center; color: #fff; text-align: center; background: radial-gradient(circle at 100% 110%, rgb(111 155 255 / .35), transparent 55%), radial-gradient(circle at 5% 0, rgb(47 95 208 / .7), transparent 75%), #17214d; }
 #tabs { display: none; gap: 4px; margin-bottom: 8px; }
 .live #tabs { display: flex; }
 #tabs button { flex: 0 1 220px; padding: 0 10px; background: var(--bar); }
 #tabs button.on { background: var(--bar-active); box-shadow: inset 0 3px var(--highlight); }
 #tabs .mark { font-size: 16px; }
-#tabs .name { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+#tabs .name { min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 
 #mirror { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; touch-action: none; }
 #mirror img { display: block; width: 100%; height: 100%; pointer-events: none; }
@@ -88,14 +89,15 @@ header img { display: block; }
 #touchpad #messages:not(:has(> :not([hidden]))) { display: none; }
 
 dialog { width: 100%; max-width: 560px; margin: auto auto 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); border: 0; border-radius: 16px 16px 0 0; background: var(--bar); color: #fff; }
-dialog[open] { display: grid; gap: 8px; }
+dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 dialog button { justify-content: flex-start; }
 dialog .bare, dialog .field button { justify-content: center; }
 dialog .field { margin: 4px 0; }
 
 #undo { position: fixed; right: 16px; bottom: 16px; left: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 528px; margin: 0 auto; padding: 6px 6px 6px 16px; border-radius: 12px; background: var(--bar-active); box-shadow: 0 4px 24px #000; }
-#undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#undo button { flex: none; }
+#undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #pair { margin: 40px 0 0; }
 #pair label { font-size: 18px; font-weight: 600; }
@@ -118,7 +120,7 @@ dialog .field { margin: 4px 0; }
   #pair { width: 420px; margin: 15vh auto 0; }
   button:hover:not(:disabled) { background: var(--button-hover); }
   .primary:hover:not(:disabled), button.on:hover:not(:disabled) { background: var(--accent-hover); }
-  .quiet:hover:not(:disabled) { background: none; color: #fff; }
+  [data-live] { margin-top: 12px; }
   .buttons button { min-height: 44px; }
   dialog { width: 400px; margin: auto; border-radius: 16px; }
   #undo { right: auto; left: 24px; width: 400px; }

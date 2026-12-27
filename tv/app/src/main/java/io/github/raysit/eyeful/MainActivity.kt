@@ -140,7 +140,8 @@ class MainActivity : Activity(), PaneView.Listener {
   override fun onPage(view: PaneView, url: String, title: String) {
     val id = views.entries.find { it.value === view }?.key ?: return
     val pane = grid.pane(id) ?: return
-    if (pane.url != url || pane.title != title) change(grid.change(id) { it.copy(url = url, title = title.take(200)) })
+    val name = title.replace(UNPRINTABLE, " ").trim().take(200)
+    if (pane.url != url || pane.title != name) change(grid.change(id) { it.copy(url = url, title = name) })
   }
 
   override fun onNews() = publish()
@@ -263,7 +264,7 @@ class MainActivity : Activity(), PaneView.Listener {
       .put("panes", JSONArray(grid.panes.mapIndexed { i, pane ->
         val view = views[pane.id]
         JSONObject().put("id", pane.id).put("url", pane.url).put("title", pane.title).put("muted", pane.muted)
-          .put("phone", pane.phone).put("problem", view?.problem ?: JSONObject.NULL)
+          .put("phone", pane.phone).put("loading", view?.isLoading ?: false).put("problem", view?.problem ?: JSONObject.NULL)
           .put("filled", view?.isFilled ?: false).put("asks", view?.asks ?: JSONObject.NULL).put("video", view?.video ?: JSONObject.NULL)
           .put("cell", cells[i]?.let { JSONArray(listOf(it.x * 1000 / width, it.y * 1000 / height, it.width * 1000 / width, it.height * 1000 / height)) } ?: JSONObject.NULL)
       }))
@@ -312,6 +313,9 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private companion object {
     const val PORT = 8765
+
+    /** Control characters, and those that turn the direction of the text around them. */
+    val UNPRINTABLE = Regex("[\\p{Cc}\u202A-\u202E\u2066-\u2069]+")
 
     /** From Android 13 the system says when to go back. If the key did it too, one press would count twice. */
     val SYSTEM_BACK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
