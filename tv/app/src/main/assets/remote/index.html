@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2027">
+<title>Eyeful remote</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<body>
+<header>
+  <h1>Eyeful</h1>
+  <p id="status" role="status">Connecting…</p>
+</header>
+<form id="pair" hidden>
+  <label for="code">Enter the number that is on the TV</label>
+  <p>If it is not there, press Back on the TV remote until it appears.</p>
+  <div class="field">
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456">
+    <button class="primary">Connect</button>
+  </div>
+</form>
+<main hidden>
+  <div id="screen">
+    <div id="tv" role="group" aria-label="Panes on the TV"></div>
+    <div id="mirror" tabindex="0" role="application" aria-label="Picture of the TV. Click, scroll and type here to use the pages on it." hidden><img alt=""></div>
+    <div class="row"><button id="live" aria-pressed="false">Live picture</button></div>
+    <p id="live-hint" class="hint" hidden>Click, scroll and type in the picture to use the pages on the TV.</p>
+  </div>
+  <div id="controls">
+  <div id="layouts" class="row" role="group" aria-label="Layout">
+    <button data-layout="auto">Auto</button><button data-layout="focus">Focus</button><button data-layout="single">Single</button><button data-layout="columns">Columns</button><button data-layout="rows">Rows</button>
+  </div>
+  <form id="add" class="field">
+    <input aria-label="Address or search" placeholder="Add an address or a search" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="primary">Add</button>
+  </form>
+  <section id="pane" hidden aria-labelledby="name">
+    <h2 id="name"></h2>
+    <p id="video"></p>
+    <div id="ask" role="alert" hidden>
+      <p>This page wants to open <b id="ask-site"></b> here.</p>
+      <div class="row"><button data-do="refuse" class="primary">Stay here</button><button data-do="allow">Open it</button></div>
+    </div>
+    <div class="buttons">
+      <button data-do="mute"></button>
+      <button data-do="hearOnly">Hear only this</button>
+      <button data-do="play">Play or pause</button>
+      <button data-do="fill">Fill with video</button>
+      <button data-do="back">Back</button>
+      <button data-do="reload">Reload</button>
+      <button data-move="-1">Move earlier</button>
+      <button data-move="1">Move later</button>
+      <button id="touch" aria-expanded="false" aria-controls="touchpad">Touchpad</button>
+      <button data-do="close" class="danger">Close</button>
+    </div>
+    <div id="touchpad" hidden>
+      <div id="pad" aria-label="Touchpad for this pane">Slide to move the pointer, tap to click.<br>Slide with two fingers to scroll.</div>
+      <form id="type" class="field">
+        <input aria-label="Text to type on the TV" placeholder="Text for the TV" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="primary">Type</button>
+      </form>
+      <div class="row"><button data-press="Backspace">Erase</button><button data-press="Enter">Enter</button></div>
+      <p class="hint">Anything you type goes over your Wi-Fi without encryption, so do not type passwords on a network you share with others.</p>
+    </div>
+    <form id="open" class="field">
+      <input aria-label="Address of this pane" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button>Go</button>
+    </form>
+  </section>
+  </div>
+</main>
+<script type="module" src="remote.js"></script>
+</body>
+</html>

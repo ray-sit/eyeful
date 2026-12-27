@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A first version of Eyeful for Android TV and Google TV, with a phone or computer as the remote control. It is not in the
+  downloads yet: see [tv/README.md](tv/README.md) to build it.
+
 ## 0.2.3 - 2026-12-27
 
 - You can resize panes in full screen too, wherever you can in a window: in Custom, in Work mode, or with the setting for

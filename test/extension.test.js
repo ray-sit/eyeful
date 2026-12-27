@@ -18,6 +18,11 @@ test('shared files match the desktop app', () => {
   }
 });
 
+test('the TV remote reads addresses like the extension', () => {
+  const read = (path) => readFileSync(path, 'utf8');
+  expect(read('tv/app/src/main/assets/remote/address.js')).toBe(read('extension/address.js'));
+});
+
 test('panes scroll together in the same way in both', () => {
   const body = (path) => readFileSync(path, 'utf8').match(/^( *)function syncScrolling[\s\S]*?^\1\}$/m)[0].replace(/^ +/gm, '');
   expect(body('extension/pane-shim.js')).toBe(body('src/pane-preload.js'));

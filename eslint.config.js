@@ -5,7 +5,7 @@ import noUnsanitized from 'eslint-plugin-no-unsanitized';
 const { browser, bunBuiltin, node, webextensions } = globals;
 
 export default [
-  { ignores: ['dist/', 'release/'] },
+  { ignores: ['dist/', 'release/', 'tv/**/build/'] },
   js.configs.recommended,
   noUnsanitized.configs.recommended, // text from a page must never become HTML
   {
@@ -24,6 +24,7 @@ export default [
   { files: ['src/pane-preload.js'], languageOptions: { globals: browser } },
   { files: ['src/ui/*.js'], languageOptions: { sourceType: 'script', globals: { ...browser, browser: 'readonly' } } },
   { files: ['extension/*.js'], languageOptions: { globals: { ...browser, ...webextensions } } },
+  { files: ['tv/app/src/main/assets/remote/*.js'], languageOptions: { globals: browser } },
   { files: ['scripts/*.js', 'test/*.js'], languageOptions: { globals: { ...node, ...bunBuiltin } } },
   { files: ['test/*.js'], rules: { 'no-script-url': 'off' } }, // the tests check that these are refused
 ];
