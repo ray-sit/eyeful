@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-28
 
 - Private windows, which are purple and forget their panes, sign-ins and history when you close them. In the app, press
   Ctrl+Shift+N. In the extension, right-click the Eyeful icon and choose **New private window**; it uses your browser's own
