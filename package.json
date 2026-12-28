@@ -1,7 +1,7 @@
 {
   "name": "eyeful",
   "productName": "Eyeful",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Watch several web pages side by side, edge to edge. Like Terminator, but for browser tabs.",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-28
 
 - Eyeful for Android TV and Google TV is now in the downloads, as an early version: `EyefulTV-….apk`. See
   [how to install it](https://github.com/ray-sit/eyeful/blob/main/tv/README.md#install).
