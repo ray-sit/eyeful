@@ -1,0 +1,6 @@
+Eyeful is under the licence in eyeful.txt.
+
+It contains these, which are under the Apache License 2.0 in apache-2.0.txt:
+- AndroidX libraries, by The Android Open Source Project
+- Kotlin standard library, by JetBrains s.r.o. and Kotlin contributors
+- ZXing core, by the ZXing authors

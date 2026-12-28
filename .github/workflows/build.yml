@@ -42,9 +42,43 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  tv:
+    runs-on: ubuntu-latest # it has Java and the Android SDK
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./gradlew --console=plain testDebugUnitTest assembleRelease
+        working-directory: tv
+      # Only here, so nothing that takes part in the build can reach the key.
+      - name: Sign the app
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::Add the secrets TV_KEYSTORE and TV_KEYSTORE_PASSWORD, then run this again."; exit 1; }
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          apk="release/EyefulTV-${GITHUB_REF_NAME#v}.apk"
+          mkdir release
+          printenv KEYSTORE | base64 -d > "$RUNNER_TEMP/key.p12"
+          "$apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:KEYSTORE_PASSWORD --out "$apk" tv/app/build/outputs/apk/release/app-release-unsigned.apk
+          rm "$RUNNER_TEMP/key.p12" release/*.idsig 2>/dev/null || true
+          # With another key, nobody could update.
+          "$apksigner" verify --print-certs "$apk" | tee /dev/stderr | grep -q "$CERTIFICATE"
+        env:
+          KEYSTORE: ${{ secrets.TV_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+          CERTIFICATE: f8ad3940b799f926d2c1af9f90ede343694103667cc88c6bda750042827a34ef
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: eyeful-tv
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [build, tv]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -54,9 +88,14 @@ jobs:
         with:
           name: eyeful
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: eyeful-tv
+          path: release
       - name: Publish the release
         run: |
           mv release/NOTES.md .
+          (cd release && sha256sum EyefulTV-*.apk >> SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Eyeful $GITHUB_REF_NAME" --notes-file NOTES.md
         env:
           GH_TOKEN: ${{ github.token }}

@@ -7,6 +7,18 @@ It works best as a web browser for the TV, with one or two pages. Most TVs are m
 may stutter, and some sites don't play in it at all. To watch many videos on a TV, connect a computer with an HDMI cable
 and use Eyeful for Windows or the browser extension.
 
+## Install
+
+You need a TV or TV box with Android 8 or later. It does not work on Fire TV models with Vega OS.
+
+1. Get `EyefulTV-….apk` from the [releases page](https://github.com/ray-sit/eyeful/releases/latest) onto the TV, for example with a
+   USB stick or your cloud storage.
+2. Open it with a file manager app on the TV. Android asks you to let that app install unknown apps: allow it, then choose **Install**.
+3. Turn that permission off again.
+
+To update, install the newer file the same way. Your stars and groups stay. If you had a test build that you
+or someone else made, uninstall it first.
+
 ## Connect
 
 - **Phone:** scan the QR code on the TV.
@@ -85,4 +97,4 @@ You need JDK 17 and the Android SDK (platform 37). Put the SDK's folder in `loca
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The app is then in `app/build/outputs/apk/debug/app-debug.apk`.
+For a signed app, see [Releasing](../README.md#releasing). The test app is then in `app/build/outputs/apk/debug/app-debug.apk`.

@@ -118,6 +118,11 @@ the app, use the extension; please don't turn Smart App Control off for this.
 To update, replace the folder's contents with the new version and press the reload arrow on the extension's card.
 Please read [how it works](extension/README.md#how-it-works) before you use it for anything sensitive.
 
+### Android TV app
+
+An early version for Android TV and Google TV, best with one or two pages. Download `EyefulTV-….apk` and see
+[how to install it](tv/README.md#install).
+
 ## Shortcuts
 
 | Key | Action | App | Extension |
@@ -194,8 +199,8 @@ The [privacy policy](PRIVACY.md) has the details.
 
 ## Security checks
 
-Every change is linted, tested, scanned by [CodeQL](https://codeql.github.com) and checked for packages with known
-vulnerabilities, and the scans run again every week. Dependabot suggests package updates, including Electron's.
+Every change is tested. The Windows app and the extension are also linted, scanned by [CodeQL](https://codeql.github.com) and
+checked for packages with known vulnerabilities, and those scans run again every week. They don't cover the TV app yet. Dependabot suggests package updates, including Electron's.
 These tools catch common mistakes; they are not a security audit. To report a vulnerability, see the
 [security policy](SECURITY.md).
 
@@ -235,8 +240,8 @@ Finished changes go to `main` with a line under **Unreleased** in [CHANGELOG.md]
 2. Push it and wait for the **Build** and **Security** checks to pass.
 3. Tag that commit and push the tag: `git tag v0.2.0`, then `git push origin v0.2.0`.
 
-GitHub Actions then tests and packages both versions, and publishes a release with the two zips, their checksums and the
-notes from the changelog.
+GitHub Actions then tests and packages everything, and publishes a release with the two zips, the signed TV app, their checksums and the
+notes from the changelog. Signing needs the repository secrets `TV_KEYSTORE` (the PKCS12 key, in Base64) and `TV_KEYSTORE_PASSWORD`.
 
 ## Licence
 

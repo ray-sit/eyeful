@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Eyeful for Android TV and Google TV is now in the downloads, as an early version: `EyefulTV-….apk`. See
+  [how to install it](https://github.com/ray-sit/eyeful/blob/main/tv/README.md#install).
 - Extension: open a page, link or video on your TV from the right-click menu. This needs Eyeful for Android TV, which you
   connect once in the settings.
 
