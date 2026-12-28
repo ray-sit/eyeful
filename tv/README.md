@@ -3,6 +3,10 @@
 An early version for Android TV and Google TV (Android 8 or later). It shows up to nine web pages at once. You choose
 them from a phone or a computer on the same network, in a web page that the TV serves itself: there is nothing to install there.
 
+It works best as a web browser for the TV, with one or two pages. Most TVs are much slower than a computer, so several videos at once
+may stutter, and some sites don't play in it at all. To watch many videos on a TV, connect a computer with an HDMI cable
+and use Eyeful for Windows or the browser extension.
+
 ## Connect
 
 - **Phone:** scan the QR code on the TV.
