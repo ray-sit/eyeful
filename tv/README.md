@@ -34,7 +34,7 @@ that you connect has the same one. When no panes are open, the TV shows it too: 
 | Back | Stop the pointer, leave the single pane, or open the menu |
 | Play/Pause | Play or pause the video of this pane |
 
-You can do without a phone. The start screen has popular sites, and **Search or type an address** opens the TV's own keyboard.
+You can do without a phone. The start screen has your groups, your starred sites and a few suggestions, and **Search or type an address** opens the TV's own keyboard.
 The menu adds a site, changes the layout, saves a group, and has the choices for the pane you are on. **Use this page** gives you
 a pointer: the arrows move it, OK clicks, and at the top or bottom edge the page scrolls. Back stops it. If you add a site that
 is not there for one video, the pointer starts by itself. After opening a group, the menu can bring back the previous panes for
@@ -45,9 +45,12 @@ ten minutes. The menu also has the code for a phone.
 In the menu and on the start screen:
 
 - **When Eyeful opens:** the last session, the start screen, or one of your groups.
+- **Suggested sites:** which ones the start screen has, besides those you starred. At first these are YouTube and Twitch.
 - **Fill panes with the video:** a page that is there for one video shows only that video. For one pane you change it with
   **Show the whole page**, for example to press something on the page.
 - **Always start in private mode.**
+- **Phone and computer remote:** when this is off, nothing on your network can reach Eyeful, and the code is not shown. The TV
+  remote still does everything on the TV.
 - **Disconnect all phones and computers:** they need the code again.
 
 ## Private mode

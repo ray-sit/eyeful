@@ -24,7 +24,7 @@ class Overlay(context: Context) : View(context) {
   class Label(val number: Int, val title: String, val hasSound: Boolean)
   class Tile(val title: String, val detail: String)
   class Section(val name: String, val tiles: List<Tile>)
-  class Row(val text: String, val value: String? = null, val isHeading: Boolean = false)
+  class Row(val text: String, val value: String? = null, val isHeading: Boolean = false, val turns: Boolean = true)
 
   /** What the TV remote is on instead of the pages: tiles to choose from, or a menu beside the pages. */
   class Scene(
@@ -36,6 +36,7 @@ class Overlay(context: Context) : View(context) {
     val selected: Int = 0, // among the tiles, or the rows
     val isPrivate: Boolean = false,
     val hasCode: Boolean = true,
+    val columns: Int = 2, // of tiles
   )
 
   private val unit get() = height / 1080f // everything below is for a TV of 1920 x 1080
@@ -154,7 +155,7 @@ class Overlay(context: Context) : View(context) {
     text.typeface = Typeface.DEFAULT
     val half = text.measureText(words) / 2 + 32 * unit
     val isFull = scene?.isFull == true
-    val middle = if (isFull) 665 * unit else width / 2f // beside the code, not over it
+    val middle = if (isFull && scene?.hasCode == true) 665 * unit else width / 2f // beside the code, not over it
     val bottom = height - (if (isFull) 30 else 60) * unit
     fill.style = Paint.Style.FILL
     fill.color = 0xF21D2027.toInt()
@@ -198,7 +199,7 @@ class Overlay(context: Context) : View(context) {
       }
       write(canvas, row.text, left, base, 30f, Color.WHITE, i == scene.selected, right - left)
       row.value?.let {
-        val words = if (i == scene.selected) "‹  $it  ›" else it
+        val words = if (i == scene.selected && row.turns) "‹  $it  ›" else it
         text.textSize = 28 * unit
         text.typeface = Typeface.DEFAULT
         val shown = TextUtils.ellipsize(words, text, 330 * unit, TextUtils.TruncateAt.END).toString()
@@ -305,7 +306,9 @@ class Overlay(context: Context) : View(context) {
     if (scene.isFull) drawBack(canvas, scene) else canvas.drawColor(0xE60B1026.toInt())
     val left = 90 * unit
     val gap = 16 * unit
-    val tileWidth = (1150 * unit - gap) / COLUMNS
+    val columns = scene.columns
+    val room = (if (scene.isFull && !scene.hasCode) 1740 else 1150) * unit
+    val tileWidth = (room - gap * (columns - 1)) / columns
     val tileHeight = 96 * unit // so that all of it fits, unless there are groups and stars
     val top = 190 * unit
     // The place of every heading and tile, as if there was room for all.
@@ -316,8 +319,8 @@ class Overlay(context: Context) : View(context) {
       headings += section.name to y + 32 * unit
       y += 48 * unit
       section.tiles.forEachIndexed { at, tile ->
-        val x = left + at % COLUMNS * (tileWidth + gap)
-        val tileTop = y + at / COLUMNS * (tileHeight + gap)
+        val x = left + at % columns * (tileWidth + gap)
+        val tileTop = y + at / columns * (tileHeight + gap)
         places += tile to RectF(x, tileTop, x + tileWidth, tileTop + tileHeight)
       }
       y = places.last().second.bottom + 28 * unit
@@ -330,7 +333,7 @@ class Overlay(context: Context) : View(context) {
     val hint = if (scene.isPrivate) "History and sign-ins are erased when you leave" else "Choose with the arrows and OK"
     text.textSize = 30 * unit
     text.typeface = Typeface.DEFAULT
-    write(canvas, hint, left + 1150 * unit - text.measureText(hint), 126 * unit, 30f, SOFT)
+    write(canvas, hint, left + room - text.measureText(hint), 126 * unit, 30f, SOFT)
     canvas.save()
     canvas.clipRect(0f, top - 20 * unit, width.toFloat(), height.toFloat())
     canvas.translate(0f, -scroll)
@@ -347,16 +350,15 @@ class Overlay(context: Context) : View(context) {
         canvas.drawRoundRect(box, 16 * unit, 16 * unit, fill)
         fill.style = Paint.Style.FILL
       }
-      val room = tileWidth - 56 * unit
-      write(canvas, tile.title, box.left + 28 * unit, box.top + 42 * unit, 30f, Color.WHITE, true, room)
-      write(canvas, tile.detail, box.left + 28 * unit, box.top + 78 * unit, 28f, if (isOn) Color.WHITE else SOFT, room = room)
+      val inside = tileWidth - 56 * unit
+      write(canvas, tile.title, box.left + 28 * unit, box.top + 42 * unit, 30f, Color.WHITE, true, inside)
+      write(canvas, tile.detail, box.left + 28 * unit, box.top + 78 * unit, 28f, if (isOn) Color.WHITE else SOFT, room = inside)
     }
     canvas.restore()
-    if (scene.isFull) drawCard(canvas, scene)
+    if (scene.isFull && scene.hasCode) drawCard(canvas, scene)
   }
 
   companion object {
-    const val COLUMNS = 2 // of tiles
     private const val BLUE = 0xFF6F9BFF.toInt()
     private const val AMBER = 0xFFFFB52E.toInt()
     private const val PURPLE = 0xFF33195C.toInt()

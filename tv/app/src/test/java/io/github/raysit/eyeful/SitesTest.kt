@@ -19,6 +19,7 @@ class SitesTest {
     )) assertEquals(typed, url, toUrl(typed))
   }
 
+  @Test fun theStartScreenSuggestsTwoSitesAtFirst() = assertEquals(setOf("https://www.youtube.com/", "https://www.twitch.tv/"), USUAL)
   @Test fun popularSitesCanBeOpened() = POPULAR.forEach { assertTrue(it.url, isWebUrl(it.url)) }
 
   @Test fun groupsGetANameThatIsStillFree() {

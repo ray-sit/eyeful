@@ -2,7 +2,7 @@ package io.github.raysit.eyeful
 
 import java.net.URLEncoder
 
-/** To start from, without typing. */
+/** To start from, without typing. The start screen has the first two, and in the settings you choose others. */
 val POPULAR = listOf(
   Star("https://www.youtube.com/", "YouTube"),
   Star("https://www.twitch.tv/", "Twitch"),
@@ -12,6 +12,8 @@ val POPULAR = listOf(
   Star("https://plus.nasa.gov/", "NASA+"),
   Star("https://archive.org/details/movies", "Internet Archive"),
 )
+
+val USUAL = POPULAR.take(2).map { it.url }.toSet()
 
 private val LOCAL = Regex("^(localhost|\\d{1,3}(\\.\\d{1,3}){3})(:\\d+)?([/?#]\\S*)?$", RegexOption.IGNORE_CASE)
 private val DOMAIN = Regex("^[^\\s/?#:@]+\\.[^\\s/?#:@.]{2,}(:\\d+)?([/?#]\\S*)?$")

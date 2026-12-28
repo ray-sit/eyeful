@@ -52,8 +52,8 @@ class MainActivity : Activity(), PaneView.Listener {
   private var screen = Screen.PAGES
   private var tile = 0 // the selected one
   private var choice = "" // the selected line of the menu
-  /** What the menu shows: everything, more for the active pane, or the settings. */
-  private enum class Part { ALL, PANE, SETTINGS }
+  /** What the menu shows: everything, more for the active pane, the settings, or in there the sites to suggest. */
+  private enum class Part { ALL, PANE, SETTINGS, SITES }
   private var part = Part.ALL
   private var isPrivate = false
   private var gridOutside = Grid() // what comes back after private mode
@@ -88,7 +88,7 @@ class MainActivity : Activity(), PaneView.Listener {
     override fun onAvailable(network: Network) { main.post { views.values.filter { it.problem != null }.forEach { it.reload() } } }
     override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
     override fun onLost(network: Network) = refresh()
-    private fun refresh() { main.post { if (server != null) this@MainActivity.refresh() } }
+    private fun refresh() { main.post { if (hasRemote) this@MainActivity.refresh() } }
   }
 
   override fun onCreate(saved: Bundle?) {
@@ -113,7 +113,7 @@ class MainActivity : Activity(), PaneView.Listener {
 
   override fun onStart() {
     super.onStart()
-    server = RemoteServer(key(), ::asset, ::waitForState, { command -> main.post { obey(command) } }, ::picture, ::pair).apply { start(PORT) }
+    startServer()
     if (isAlwaysPrivate) setPrivate(true)
     refresh()
     views.values.forEach { it.resume() }
@@ -140,8 +140,7 @@ class MainActivity : Activity(), PaneView.Listener {
     main.removeCallbacks(openPages)
     mayOpenPages = false
     getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
-    server?.stop()
-    server = null
+    stopServer()
     views.values.forEach { it.pause() }
     if (isPrivate) setPrivate(false) else keepGrid()
     super.onStop()
@@ -278,6 +277,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun goBack() = when {
     typing != null -> stopTyping()
     screen == Screen.TILES -> if (grid.panes.isEmpty()) finish() else go(Screen.MENU)
+    screen == Screen.MENU && part == Part.SITES -> openSettings()
     screen == Screen.MENU && part != Part.ALL -> go(if (grid.panes.isEmpty()) Screen.TILES else Screen.MENU)
     screen == Screen.MENU -> go(Screen.PAGES)
     isPointing -> { stopPointing(); overlay.say("Press Back for the menu") }
@@ -291,9 +291,9 @@ class MainActivity : Activity(), PaneView.Listener {
     stopTyping()
     if (to != Screen.PAGES) addedId = 0
     if (to != screen || of != part) {
-      code = if (to == Screen.PAGES || of != Part.ALL) null else code ?: newCode()
+      code = if (to == Screen.PAGES || of != Part.ALL || !hasRemote) null else code ?: newCode()
       tile = 0
-      choice = if (to != screen) "" else if (part == Part.PANE) MORE else if (part == Part.SETTINGS) SETTINGS else "" // back where you were
+      choice = if (to != screen) "" else if (part == Part.PANE) MORE else if (part == Part.SITES) SITES else if (part == Part.SETTINGS && of == Part.ALL) SETTINGS else "" // back where you were
     }
     part = of
     screen = to
@@ -306,7 +306,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun refresh() {
     if (grid.panes.isEmpty()) {
       isPointing = false
-      if (screen != Screen.TILES && part != Part.SETTINGS) return go(Screen.TILES)
+      if (screen != Screen.TILES && part != Part.SETTINGS && part != Part.SITES) return go(Screen.TILES)
     }
     val link = if (code == null) null else homeAddress()?.let { "http://$it:${server?.port}/#${key()}" }
     val number = code ?: ""
@@ -315,21 +315,21 @@ class MainActivity : Activity(), PaneView.Listener {
       Screen.TILES -> {
         val sections = tiles()
         tile = tile.coerceIn(0, sections.sumOf { it.second.size } - 1)
-        Overlay.Scene(link, number, isFull = grid.panes.isEmpty(), selected = tile, isPrivate = isPrivate,
+        Overlay.Scene(link, number, isFull = grid.panes.isEmpty(), selected = tile, isPrivate = isPrivate, hasCode = hasRemote, columns = columns,
           sections = sections.map { (name, tiles) -> Overlay.Section(name, tiles.map { it.first }) })
       }
       Screen.MENU -> {
         val lines = menu()
         val at = lines.indexOfFirst { !it.row.isHeading && it.row.text == choice }.takeIf { it >= 0 } ?: lines.indexOfFirst { !it.row.isHeading }
         choice = lines[at].row.text
-        Overlay.Scene(link, number, rows = lines.map { it.row }, selected = at, isFull = grid.panes.isEmpty(), isPrivate = isPrivate, hasCode = part == Part.ALL)
+        Overlay.Scene(link, number, rows = lines.map { it.row }, selected = at, isFull = grid.panes.isEmpty(), isPrivate = isPrivate, hasCode = part == Part.ALL && hasRemote)
       }
     })
   }
 
   /** Every section with its tiles, and what each of them does. */
   private fun tiles(): List<Pair<String, List<Pair<Overlay.Tile, () -> Unit>>>> {
-    val popular = POPULAR.filter { site -> library.stars.none { it.url == site.url } }
+    val popular = POPULAR.filter { site -> site.url in suggested && library.stars.none { it.url == site.url } }
     fun sites(list: List<Star>) = list.map { Overlay.Tile(it.title, hostOf(it.url)) to { addHere(it.url) } }
     val type = Overlay.Tile("Search or type an address", "With the keyboard of the TV") to ::startTyping
     return listOf(
@@ -344,10 +344,12 @@ class MainActivity : Activity(), PaneView.Listener {
     ).filter { it.second.isNotEmpty() }
   }
 
+  private val columns get() = if (grid.panes.isEmpty() && !hasRemote) 3 else 2 // where the code would be is room for more
+
   private fun useTiles(arrow: Pair<Int, Int>?) {
     val sections = tiles()
     if (arrow == null) return sections.flatMap { it.second }[tile].second()
-    tile = stepTiles(sections.map { it.second.size }, Overlay.COLUMNS, tile, arrow.first, arrow.second)
+    tile = stepTiles(sections.map { it.second.size }, columns, tile, arrow.first, arrow.second)
     refresh()
   }
 
@@ -356,6 +358,7 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private fun menu(): List<Line> {
     if (part == Part.SETTINGS) return settings()
+    if (part == Part.SITES) return suggestions()
     val pane = grid.active ?: return emptyList()
     val view = views[pane.id]
     val at = grid.panes.indexOf(pane)
@@ -428,17 +431,35 @@ class MainActivity : Activity(), PaneView.Listener {
       turned("When Eyeful opens", listOf("Last session", "Start screen").getOrElse(start) { starts[it] }) { by ->
         store.edit().putString("start", starts[(start + by).mod(starts.size)]).apply()
       },
+      Line(Overlay.Row(SITES, "${suggested.size} of ${POPULAR.size}", turns = false)) { go(Screen.MENU, Part.SITES) },
       switch("Fill panes with the video", "fill", true) { render() },
       if (canBePrivate) switch("Always start in private mode", "private", false) else null,
-      Line(Overlay.Row("Disconnect all phones and computers")) {
+      switch(REMOTE, "remote", true) {
+        if (hasRemote) startServer() else stopServer()
+        overlay.say(if (hasRemote) "Phones and computers can connect" else "Only the TV remote works now")
+      },
+      if (hasRemote) Line(Overlay.Row("Disconnect all phones and computers")) {
+        stopServer()
         newKey()
+        startServer() // which only knows the key it started with
         overlay.say("They need the code again")
         refresh()
-      },
+      } else null,
       Line(Overlay.Row("", isHeading = true)),
       Line(Overlay.Row("Done"), act = ::goBack),
     )
   }
+
+  private val suggested: Set<String> get() = store.getStringSet("sites", USUAL)!!
+
+  private fun suggestions(): List<Line> = listOf(Line(Overlay.Row("To add another site, star it", isHeading = true))) +
+    POPULAR.map { site ->
+      val isOn = site.url in suggested
+      Line(Overlay.Row(site.title, if (isOn) "On" else "Off"), {
+        store.edit().putStringSet("sites", if (isOn) suggested - site.url else suggested + site.url).apply()
+        refresh()
+      })
+    } + Line(Overlay.Row("", isHeading = true)) + Line(Overlay.Row("Done"), act = ::goBack)
 
   // ---------- private mode: its pages have a profile of their own, and nothing about it is written down ----------
 
@@ -641,6 +662,19 @@ class MainActivity : Activity(), PaneView.Listener {
 
   // ---------- the phone ----------
 
+  /** Off means that nothing on the network can reach Eyeful. */
+  private val hasRemote get() = store.getBoolean("remote", true)
+
+  private fun startServer() {
+    if (server != null || !hasRemote) return
+    server = RemoteServer(key(), ::asset, ::waitForState, { command -> main.post { obey(command) } }, ::picture, ::pair).apply { start(PORT) }
+  }
+
+  private fun stopServer() {
+    server?.stop()
+    server = null
+  }
+
   /** Whoever has this key may control the TV. It stays the same, so a phone does not have to scan again. */
   private fun key(): String = store.getString("key", null) ?: newKey()
   private fun newKey(): String {
@@ -720,7 +754,7 @@ class MainActivity : Activity(), PaneView.Listener {
   }
 
   private fun obey(c: JSONObject) {
-    if (isDestroyed) return
+    if (isDestroyed || server == null) return // it may have come in just before the end
     grid.command(c)?.let { return replace(it) }
     library.command(c, grid)?.let { return keep(it) }
     when (c.optString("do")) {
@@ -756,6 +790,8 @@ class MainActivity : Activity(), PaneView.Listener {
     const val PRIVATE = "private-"
     const val MORE = "More for this pane"
     const val SETTINGS = "Settings"
+    const val SITES = "Suggested sites"
+    const val REMOTE = "Phone and computer remote"
 
     /** From Android 13 the system says when to go back. If the key did it too, one press would count twice. */
     val SYSTEM_BACK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
