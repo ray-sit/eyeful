@@ -28,7 +28,7 @@ android {
 
 dependencies {
   implementation("androidx.webkit:webkit:1.14.0") // to mute one page and not the others
-  implementation("com.google.zxing:core:3.5.3") // the QR code
+  implementation("com.google.zxing:core:3.6.0") // the QR code
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.json:json:20250517") // Android has its own
 }
