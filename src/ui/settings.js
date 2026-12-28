@@ -46,5 +46,9 @@ for (const button of document.querySelectorAll('[data-sites]')) {
     document.getElementById('sitesMessage').textContent = await browser.sites(button.dataset.sites) ?? '';
   };
 }
+document.getElementById('privateWindow').onclick = () => {
+  browser.run('privateWindow');
+  window.close();
+};
 document.getElementById('cancel').onclick = () => window.close();
 window.onkeydown = (e) => { if (e.key === 'Escape') window.close(); };

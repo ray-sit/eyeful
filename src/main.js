@@ -1,4 +1,5 @@
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, dialog: systemDialog, ipcMain, nativeImage, screen, session } = require('electron');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PANEL_SIDES, PEEK_LABEL, arrange, floatAt, moveDivider, peekTiles, placeOf, readSizes, readTools, readZoom, stepZoom } = require('./layout');
@@ -22,7 +23,9 @@ const DEFAULT_SETTINGS = {
   hideHeaders: false, // the same for the address bars of the panes
   rememberVisits: true, // to suggest them in the address bar
 };
-const PARTITION = 'persist:browser'; // shared by all panes, so one sign-in covers them all
+/** A private window is an Eyeful of its own: its pages are only in memory, and it writes down nothing. */
+const isPrivate = process.argv.includes('--private');
+const PARTITION = isPrivate ? 'private' : 'persist:browser'; // shared by all panes, so one sign-in covers them all
 const ICON = path.join(__dirname, 'icon.ico');
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
@@ -105,7 +108,19 @@ let suggestingId = null; // the pane whose suggestions show
 
 // ---------- saved state ----------
 
-const statePath = () => path.join(app.getPath('userData'), 'state.json');
+// The app was first called Multi Split Browser: keep the sign-ins and panes of anyone who used it then.
+const firstProfile = path.join(app.getPath('appData'), 'Multi Split Browser');
+if (!app.commandLine.hasSwitch('user-data-dir') && fs.existsSync(firstProfile)) app.setPath('userData', firstProfile);
+/** The folder of the normal window. A private one only reads there, for the settings, groups and saved sites. */
+const normalData = app.getPath('userData');
+if (isPrivate) {
+  const folder = `${normalData} private`;
+  fs.mkdirSync(folder, { recursive: true });
+  app.setPath('userData', folder);
+  app.setPath('sessionData', folder);
+}
+
+const statePath = () => path.join(normalData, 'state.json');
 
 const readPerPage = (value) => (Number.isInteger(value) && value > 0 && value < MAX_PANES ? value : 0);
 
@@ -163,6 +178,7 @@ const snapshot = () => ({
 });
 
 function writeFile(file, data) {
+  if (isPrivate) return;
   try {
     // Replaced in one step, so a crash cannot leave half a file and lose the groups.
     fs.writeFileSync(`${file}.new`, data);
@@ -179,7 +195,7 @@ function saveNow() {
 
 // ---------- saved and visited sites ----------
 
-const sitesPath = () => path.join(app.getPath('userData'), 'sites.json');
+const sitesPath = () => path.join(normalData, 'sites.json');
 
 function loadSites() {
   try {
@@ -211,7 +227,7 @@ function countVisit(pane) {
   pane.typed = false;
   if (!url || url === pane.visit) return;
   pane.visit = url;
-  if (settings.rememberVisits) changeSites({ visited: addVisit(sites.visited, url, { typed }) });
+  if (settings.rememberVisits && !isPrivate) changeSites({ visited: addVisit(sites.visited, url, { typed }) });
 }
 
 /** For the settings. Returns a message for the user, or null if they changed their mind. */
@@ -1205,8 +1221,8 @@ function openDialog(name, title, { width = 460, height } = {}) {
     minimizable: false,
     title,
     icon: ICON,
-    backgroundColor: mode === 'work' ? '#17322a' : '#1d2027',
-    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    backgroundColor: isPrivate ? '#2c1b4b' : mode === 'work' ? '#17322a' : '#1d2027',
+    webPreferences: UI_PREFERENCES,
   });
   const opened = dialog;
   dialog.loadFile(path.join(__dirname, 'ui', `${name}.html`)).then(async () => {
@@ -1260,6 +1276,7 @@ const commands = {
   grip: (_pane, at) => dragGrip(at),
   resetGrip: () => grip && resize(grip),
   help: () => openDialog('help', 'Help', { width: 780 }),
+  privateWindow: openPrivate,
   next: () => selectNext(1),
   step: (_pane, step) => selectNext(step, onlyActive ? activeId : largeId),
   previous: () => selectNext(-1),
@@ -1345,6 +1362,7 @@ const paneCommands = {
     navigate(pane, homepage());
   },
   save: (pane) => {
+    if (isPrivate) return; // it would be forgotten
     changeSites({ saved: toggleSaved(sites.saved, pane) });
     publish();
   },
@@ -1406,6 +1424,7 @@ function shortcutFor(input, pane) {
   if (key === 'f1') return ['help'];
   // The first Esc belongs to the page if a video fills its pane.
   if (key === 'escape' && watching && !pane?.filled) return ['watch'];
+  if (input.control && input.shift && !input.alt && key === 'n') return ['privateWindow'];
   if (input.control && !input.alt && key === 'tab') return [input.shift ? 'previous' : 'next'];
   if (input.alt && !input.control) {
     if (/^Digit[1-9]$/.test(input.code)) {
@@ -1463,8 +1482,11 @@ function handleShortcuts(wc, pane) {
 
 // ---------- startup ----------
 
+/** The preload marks the page as private, which makes it purple. */
+const UI_PREFERENCES = { preload: path.join(__dirname, 'preload.js'), additionalArguments: isPrivate ? ['--private-window'] : [] };
+
 function createUiView(file) {
-  const view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  const view = new WebContentsView({ webPreferences: UI_PREFERENCES });
   view.webContents.loadFile(path.join(__dirname, 'ui', file));
   view.webContents.on('did-finish-load', publish);
   handleShortcuts(view.webContents);
@@ -1479,8 +1501,27 @@ function configureSession() {
   ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
 }
 
+/** Opens the private window, or goes to the one that is open. */
+function openPrivate() {
+  if (isPrivate) return;
+  const args = app.isPackaged ? ['--private'] : [app.getAppPath(), '--private'];
+  if (app.commandLine.hasSwitch('user-data-dir')) args.push(`--user-data-dir=${normalData}`);
+  spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).on('error', (err) => console.error(err)).unref();
+}
+
+/** The browser itself leaves some files, such as compiled graphics code. They go before the next private window opens. */
+function cleanPrivateFolder() {
+  const folder = app.getPath('userData');
+  for (const name of fs.readdirSync(folder)) {
+    try {
+      fs.rmSync(path.join(folder, name), { recursive: true });
+    } catch { /* in use by this window */ }
+  }
+}
+
 function createWindow() {
   const saved = loadState();
+  if (isPrivate) Object.assign(saved, { mode: 'media', layout: 'auto', sizes: {}, tree: null, panes: [] });
   loadSites();
   mode = saved.mode;
   layout = saved.layout;
@@ -1493,7 +1534,7 @@ function createWindow() {
   tools = saved.tools;
   settings = saved.settings;
   groups = saved.groups;
-  win = new BaseWindow({ width: 1280, height: 800, title: 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
+  win = new BaseWindow({ width: 1280, height: 800, title: isPrivate ? 'Eyeful (private)' : 'Eyeful', icon: ICON, backgroundColor: '#15171c' });
   framesView = createUiView('frames.html');
   toolsView = createUiView('tools.html');
   toolsView.setBackgroundColor('#00000000'); // its corners are round
@@ -1550,7 +1591,7 @@ function createWindow() {
     app.quit();
   });
 
-  const reopen = settings.startup === 'last' && saved.panes.length > 0;
+  const reopen = !isPrivate && settings.startup === 'last' && saved.panes.length > 0;
   const start = reopen ? saved.panes : [{ url: homepage() }];
   start.forEach((p, i) => addPane(p.url, { ...p, reopened: true, muted: Boolean(p.muted), activate: i === 0 }));
   largeId = (panes[saved.large] ?? panes[0]).id;
@@ -1558,11 +1599,7 @@ function createWindow() {
   relayout();
 }
 
-// The app was first called Multi Split Browser: keep the sign-ins and panes of anyone who used it then.
-const firstProfile = path.join(app.getPath('appData'), 'Multi Split Browser');
-if (!app.commandLine.hasSwitch('user-data-dir') && fs.existsSync(firstProfile)) app.setPath('userData', firstProfile);
-
-// Two instances would fight over the same profile and saved state.
+// Two instances would fight over the same profile and saved state. The private window has a folder of its own.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -1573,6 +1610,13 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    if (isPrivate) cleanPrivateFolder();
+    if (app.isPackaged) { // in the menu of Eyeful's button on the taskbar
+      app.setUserTasks([{
+        program: process.execPath, arguments: '--private', iconPath: process.execPath, iconIndex: 0,
+        title: 'New private window', description: 'Its sign-ins and pages are forgotten when you close it',
+      }]);
+    }
     configureSession();
     ipcMain.on('scrolled', scrolled);
     // Everything else may only come from Eyeful's own windows, never from a website.

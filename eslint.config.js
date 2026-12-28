@@ -21,7 +21,7 @@ export default [
     },
   },
   { files: ['src/*.js', 'icon/*.js'], languageOptions: { sourceType: 'commonjs', globals: node } },
-  { files: ['src/pane-preload.js'], languageOptions: { globals: browser } },
+  { files: ['src/preload.js', 'src/pane-preload.js'], languageOptions: { globals: browser } },
   { files: ['src/ui/*.js'], languageOptions: { sourceType: 'script', globals: { ...browser, browser: 'readonly' } } },
   { files: ['extension/*.js'], languageOptions: { globals: { ...browser, ...webextensions } } },
   { files: ['tv/app/src/main/assets/remote/*.js'], languageOptions: { globals: browser } },

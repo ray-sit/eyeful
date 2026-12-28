@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+if (process.argv.includes('--private-window')) {
+  addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('private'));
+}
+
 contextBridge.exposeInMainWorld('browser', {
   run: (name, id, value) => ipcRenderer.send('command', name, id, value),
   getSettings: () => ipcRenderer.invoke('get-settings'),

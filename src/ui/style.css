@@ -1,4 +1,4 @@
-/* Media mode is blue and Work mode is green, so it is clear which one is on. */
+/* Media mode is blue and Work mode is green, so it is clear which one is on. A private window is purple in both. */
 :root {
   --base: #15171c; --bar: #1d2027; --bar-active: #282d38; --field: #121419;
   --button: #343945; --button-hover: #454b59;
@@ -9,6 +9,13 @@
   --button: #2b5447; --button-hover: #37695a;
   --accent: #147a56; --accent-hover: #198c64; --highlight: #55d6a3;
 }
+:root.private {
+  --base: #1a1030; --bar: #2c1b4b; --bar-active: #3f2869; --field: #150b26;
+  --button: #4b3474; --button-hover: #5c418c;
+  --accent: #7a4fd0; --accent-hover: #8a60de; --highlight: #b794ff;
+}
+:root:not(.private) .only-private, .private .not-private, .private [data-run=save] { display: none; }
+.private-mark { flex: none; padding: 3px 9px; border-radius: 5px; background: var(--highlight); color: #1a1030; font-weight: 600; }
 * { box-sizing: border-box; }
 body {
   margin: 0; height: 100vh; overflow: hidden; user-select: none;
