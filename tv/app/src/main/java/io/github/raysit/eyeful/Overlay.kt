@@ -19,11 +19,23 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
-/** What lies over the pages: the outline of the active pane, its number, the pointer, and the QR code. */
+/** What lies over the pages: the outline of the active pane, its number, the pointer, the start screen and the menu. */
 class Overlay(context: Context) : View(context) {
   class Label(val number: Int, val title: String, val hasSound: Boolean)
   class Tile(val title: String, val detail: String)
   class Section(val name: String, val tiles: List<Tile>)
+  class Row(val text: String, val value: String? = null, val isHeading: Boolean = false)
+
+  /** What the TV remote is on instead of the pages: tiles to choose from, or a menu beside the pages. */
+  class Scene(
+    val link: String?, // for the QR code, or null without a network
+    val number: String,
+    val note: String = "",
+    val isFull: Boolean = false, // nothing is open, so it covers all of the screen
+    val sections: List<Section> = emptyList(),
+    val rows: List<Row> = emptyList(),
+    val selected: Int = 0, // among the tiles, or the rows
+  )
 
   private val unit get() = height / 1080f // everything below is for a TV of 1920 x 1080
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -33,16 +45,15 @@ class Overlay(context: Context) : View(context) {
   private var outline: Cell? = null
   private var label: Label? = null
   private var pointer: Pair<Float, Float>? = null
+  private var isPointerFixed = false
+  private var scene: Scene? = null
   private var code: Bitmap? = null
-  private var address: String? = null
-  private var number = ""
-  private var note = ""
-  private var isCard = false
-  private var sections = emptyList<Section>()
-  private var selected = 0
+  private var codeLink: String? = null
+  private var message: String? = null
+  private val address get() = scene?.link?.substringBefore("/#")
   private val hideOutline = Runnable { outline = null; invalidate() }
   private val hidePointer = Runnable { pointer = null; invalidate() }
-  val showsCode get() = code != null
+  private val hideMessage = Runnable { message = null; invalidate() }
 
   fun outline(cell: Cell?, label: Label?) {
     outline = cell
@@ -52,31 +63,40 @@ class Overlay(context: Context) : View(context) {
     invalidate()
   }
 
-  fun point(x: Float, y: Float) {
+  fun point(x: Float, y: Float, stays: Boolean = false) {
     pointer = x to y
+    isPointerFixed = stays
     removeCallbacks(hidePointer)
-    postDelayed(hidePointer, 5000)
+    if (!stays) postDelayed(hidePointer, 5000)
     invalidate()
   }
 
-  /** Shows the QR code, or without a network only the note. As a card it leaves the pages in view. */
-  fun showCode(link: String?, number: String, note: String, isCard: Boolean, sections: List<Section> = emptyList(), selected: Int = 0) {
-    this.isCard = isCard
-    this.sections = sections
-    this.selected = selected
-    this.number = number
-    this.note = note
-    address = link?.substringBefore("/#")
-    code = if (link == null) Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565) else qr(link)
+  fun stopPointing() {
+    if (isPointerFixed) hidePointer.run()
+    isPointerFixed = false
+  }
+
+  /** A few words at the bottom, for a moment. */
+  fun say(words: String) {
+    message = words
+    announceForAccessibility(words)
+    removeCallbacks(hideMessage)
+    postDelayed(hideMessage, 5000)
+    invalidate()
+  }
+
+  fun show(next: Scene?) {
+    scene = next
+    if (next?.link != codeLink) {
+      codeLink = next?.link
+      code = codeLink?.let(::qr)
+    }
     // All of this is drawn, so a screen reader needs it in words.
-    val tile = sections.flatMap { it.tiles }.getOrNull(selected)
-    contentDescription = if (tile != null) "${tile.title}. ${tile.detail}" else (if (link == null) "Eyeful. This TV is not on a network. " else "Eyeful. On a phone or computer, open $address and enter ${number.take(3)} ${number.drop(3)}. ") + note.trim()
-    invalidate()
-  }
-
-  fun hideCode() {
-    code = null
-    contentDescription = null
+    contentDescription = next?.run {
+      val tile = sections.flatMap { it.tiles }.getOrNull(selected)
+      val row = rows.getOrNull(selected)
+      if (tile != null) "${tile.title}. ${tile.detail}" else if (row != null) "${row.text}. ${row.value ?: ""}" else null
+    }
     invalidate()
   }
 
@@ -102,7 +122,7 @@ class Overlay(context: Context) : View(context) {
   }
 
   override fun onDraw(canvas: Canvas) {
-    code?.let { if (!isCard) return drawCode(canvas, it) }
+    scene?.let { if (it.isFull) return drawStart(canvas, it) }
     outline?.let { cell ->
       fill.style = Paint.Style.STROKE
       fill.strokeWidth = 6 * unit
@@ -118,12 +138,72 @@ class Overlay(context: Context) : View(context) {
       fill.color = Color.WHITE
       canvas.drawCircle(x, y, 12 * unit, fill)
     }
-    code?.let { drawCard(canvas, it) }
+    scene?.let { if (it.rows.isEmpty()) drawStart(canvas, it) else drawMenu(canvas, it) }
+    message?.let { drawMessage(canvas, it) }
   }
 
-  private fun drawCard(canvas: Canvas, code: Bitmap) {
+  private fun drawMessage(canvas: Canvas, words: String) {
+    text.textSize = 30 * unit
+    text.typeface = Typeface.DEFAULT
+    val half = text.measureText(words) / 2 + 32 * unit
+    fill.style = Paint.Style.FILL
+    fill.color = 0xF21D2027.toInt()
+    canvas.drawRoundRect(RectF(width / 2 - half, height - 130 * unit, width / 2 + half, height - 60 * unit), 35 * unit, 35 * unit, fill)
+    write(canvas, words, width / 2 - half + 32 * unit, height - 85 * unit, 30f, Color.WHITE)
+  }
+
+  /** Beside the pages, so that you still see them. Below the choices is the code for a phone. */
+  private fun drawMenu(canvas: Canvas, scene: Scene) {
+    val foot = (if (code == null) 90 else 270) * unit
+    fun partOf(row: Row) = if (row.isHeading && row.text.isEmpty()) .4f else 1f // only a line
+    val parts = scene.rows.sumOf { partOf(it).toDouble() }.toFloat()
+    val rowHeight = minOf(58 * unit, (height - 80 * unit - foot) / parts)
+    val box = RectF(width - 700 * unit, 0f, width - 40 * unit, 28 * unit + rowHeight * parts + foot)
+    box.offset(0f, (height - box.height()) / 2)
+    fill.style = Paint.Style.FILL
+    fill.color = NAVY
+    canvas.drawRoundRect(box, 28 * unit, 28 * unit, fill)
+    val left = box.left + 44 * unit
+    val right = box.right - 44 * unit
+    var next = box.top + 14 * unit
+    scene.rows.forEachIndexed { i, row ->
+      val top = next
+      next += rowHeight * partOf(row)
+      val base = top + rowHeight / 2 + 10 * unit
+      if (row.isHeading) {
+        fill.color = 0x40FFFFFF
+        canvas.drawRect(left, top + 4 * unit, right, top + 6 * unit, fill)
+        write(canvas, row.text, left, base + 4 * unit, 24f, SOFT, room = right - left)
+        return@forEachIndexed
+      }
+      if (i == scene.selected) {
+        fill.color = 0xFF2F5FD0.toInt()
+        canvas.drawRoundRect(RectF(box.left + 20 * unit, top + 2 * unit, box.right - 20 * unit, top + rowHeight - 2 * unit), 12 * unit, 12 * unit, fill)
+      }
+      write(canvas, row.text, left, base, 30f, Color.WHITE, i == scene.selected, right - left)
+      row.value?.let {
+        val words = if (i == scene.selected) "‹  $it  ›" else it
+        text.textSize = 28 * unit
+        text.typeface = Typeface.DEFAULT
+        val shown = TextUtils.ellipsize(words, text, 330 * unit, TextUtils.TruncateAt.END).toString()
+        write(canvas, shown, right - text.measureText(shown), base, 28f, if (i == scene.selected) Color.WHITE else BLUE)
+      }
+    }
+    val top = box.bottom - foot + 14 * unit
+    val code = code ?: return write(canvas, "This TV is not on a network.", left, top + 44 * unit, 26f, AMBER)
+    val size = 220 * unit
+    drawQr(canvas, code, RectF(left, top, left + size, top + size))
+    val beside = left + size + 28 * unit
+    write(canvas, "Scan with your phone,", beside, top + 40 * unit, 26f, SOFT)
+    write(canvas, "or on a computer open", beside, top + 76 * unit, 26f, SOFT)
+    write(canvas, address!!.substringAfter("//"), beside, top + 118 * unit, 30f, Color.WHITE, true)
+    write(canvas, "and enter", beside, top + 156 * unit, 26f, SOFT)
+    write(canvas, "${scene.number.take(3)} ${scene.number.drop(3)}", beside, top + 212 * unit, 48f, AMBER, true)
+  }
+
+  private fun drawCard(canvas: Canvas, scene: Scene) {
     val room = 460 * unit
-    val words = listOfNotNull(if (address == null) "This TV is not on a network. Connect it to your Wi-Fi, and the code appears here.\n" else null, note.trim()).joinToString("\n")
+    val words = listOfNotNull(if (address == null) "This TV is not on a network. Connect it to your Wi-Fi, and the code appears here.\n" else null, scene.note.trim()).joinToString("\n")
     text.textSize = 26 * unit
     text.color = AMBER
     text.typeface = Typeface.DEFAULT
@@ -133,18 +213,18 @@ class Overlay(context: Context) : View(context) {
     val left = box.left + 50 * unit
     fun y(down: Int) = box.top + down * unit
     fill.style = Paint.Style.FILL
-    fill.color = if (isCard) NAVY else 0xFF0D1228.toInt() // it has to stand out from what is behind it
+    fill.color = 0xFF0D1228.toInt()
     canvas.drawRoundRect(box, 28 * unit, 28 * unit, fill)
     logo.setBounds(left.toInt(), y(40).toInt(), (left + 56 * unit).toInt(), y(96).toInt())
     logo.draw(canvas)
     write(canvas, "Remote control", left + 74 * unit, y(82), 38f, Color.WHITE, true)
-    if (address != null) {
+    code?.let { code ->
       write(canvas, "Scan the code with your phone", left, y(148), 28f, SOFT)
       drawQr(canvas, code, RectF(left, y(172), left + room, y(172) + room))
       write(canvas, "Or on a computer, open", left, y(680), 26f, SOFT)
       write(canvas, address!!, left, y(722), 34f, Color.WHITE, true)
       write(canvas, "and enter this number", left, y(766), 26f, SOFT)
-      write(canvas, "${number.take(3)} ${number.drop(3)}", left, y(826), 56f, AMBER, true)
+      write(canvas, "${scene.number.take(3)} ${scene.number.drop(3)}", left, y(826), 56f, AMBER, true)
     }
     // Measured above, but writing has changed the size and colour since.
     text.textSize = 26 * unit
@@ -200,8 +280,14 @@ class Overlay(context: Context) : View(context) {
     fill.style = Paint.Style.FILL
   }
 
-  /** Starred sites and groups to choose from, with the code beside them. */
-  private fun drawStart(canvas: Canvas, code: Bitmap) {
+  /** Sites and groups to choose from: with the code beside them if nothing is open, else over the pages. */
+  private fun drawStart(canvas: Canvas, scene: Scene) {
+    val sections = scene.sections
+    val selected = scene.selected
+    if (scene.isFull) {
+      canvas.drawColor(NAVY)
+      for (glow in glows) canvas.drawPaint(glow)
+    } else canvas.drawColor(0xE60B1026.toInt())
     val left = 90 * unit
     val gap = 20 * unit
     val tileWidth = (1150 * unit - gap) / COLUMNS
@@ -225,7 +311,7 @@ class Overlay(context: Context) : View(context) {
 
     logo.setBounds(left.toInt(), (70 * unit).toInt(), (left + 76 * unit).toInt(), (146 * unit).toInt())
     logo.draw(canvas)
-    write(canvas, "Eyeful", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
+    write(canvas, if (scene.isFull) "Eyeful" else "Add to the TV", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
     canvas.save()
     canvas.clipRect(0f, top - 20 * unit, width.toFloat(), height.toFloat())
     canvas.translate(0f, -scroll)
@@ -247,36 +333,7 @@ class Overlay(context: Context) : View(context) {
       write(canvas, tile.detail, box.left + 28 * unit, box.top + 90 * unit, 25f, if (isOn) Color.WHITE else SOFT, room = room)
     }
     canvas.restore()
-    drawCard(canvas, code)
-  }
-
-  private fun drawCode(canvas: Canvas, code: Bitmap) {
-    canvas.drawColor(NAVY)
-    for (glow in glows) canvas.drawPaint(glow)
-    if (sections.isNotEmpty()) return drawStart(canvas, code)
-    val left = 180 * unit
-    logo.setBounds(left.toInt(), (378 * unit).toInt(), (left + 112 * unit).toInt(), (490 * unit).toInt())
-    logo.draw(canvas)
-    write(canvas, "Eyeful", left + 140 * unit, 466 * unit, 88f, Color.WHITE, true)
-    var y = 580 * unit
-    fun line(words: String, color: Int = SOFT) { write(canvas, words, left, y, 36f, color, room = width - left - 760 * unit); y += 58 * unit }
-    if (address == null) {
-      line("This TV is not on a network.", AMBER)
-      line("Connect it to your Wi-Fi, and the code appears here.")
-      return
-    }
-    line("Scan the code with your phone to choose what to watch.", Color.WHITE)
-    line("It must be on the same network as this TV.")
-    line("Only share the code with people who may control it.")
-    y += 40 * unit
-    for (part in note.lines().filter { it.isNotEmpty() }) line(part, AMBER)
-    val size = 520 * unit
-    val at = RectF(width - 180 * unit - size, 180 * unit, width - 180 * unit, 180 * unit + size)
-    drawQr(canvas, code, at)
-    write(canvas, "Or on a computer, open", at.left, at.bottom + 54 * unit, 28f, SOFT)
-    write(canvas, address!!, at.left, at.bottom + 100 * unit, 36f, Color.WHITE, true)
-    write(canvas, "and enter this number", at.left, at.bottom + 146 * unit, 28f, SOFT)
-    write(canvas, "${number.take(3)} ${number.drop(3)}", at.left, at.bottom + 214 * unit, 64f, AMBER, true)
+    if (scene.isFull) drawCard(canvas, scene)
   }
 
   companion object {

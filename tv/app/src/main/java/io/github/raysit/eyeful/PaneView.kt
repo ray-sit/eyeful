@@ -229,6 +229,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     else web.evaluateJavascript("document.querySelectorAll('video,audio').forEach((m) => { m.muted = $on; })", null)
   }
 
+  val canGoBack get() = fullscreen != null || web.canGoBack()
   fun back() = when {
     fullscreen != null -> leaveFullscreen?.onCustomViewHidden() ?: Unit
     web.canGoBack() -> { forgetProblem(); web.goBack() }
@@ -293,6 +294,13 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   fun movePointer(dx: Float, dy: Float) {
     pointerX = (pointerX + dx * width).coerceIn(0f, maxOf(0f, width - 1f))
     pointerY = (pointerY + dy * height).coerceIn(0f, maxOf(0f, height - 1f))
+  }
+
+  /** In pixels. Returns how far it went past the top or bottom, which is for scrolling. */
+  fun pushPointer(dx: Float, dy: Float): Float {
+    val past = pointerY + dy - (pointerY + dy).coerceIn(0f, maxOf(0f, height - 1f))
+    movePointer(dx / maxOf(1, width), dy / maxOf(1, height))
+    return past
   }
 
   /** To a place in the pane, from 0 to 1. */

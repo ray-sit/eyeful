@@ -91,6 +91,9 @@ private fun <T> List<T>.moved(item: T?, to: Int): List<T> {
 private val UNPRINTABLE = Regex("[\\p{Cc}\u202A-\u202E\u2066-\u2069]+")
 fun clean(text: String) = text.replace(UNPRINTABLE, " ").trim().take(200)
 
+/** "- YouTube" while it loads becomes "YouTube". */
+fun nameOf(pane: Pane) = pane.title.trimStart(' ', '-', '–').ifEmpty { hostOf(pane.url) }
+
 fun hostOf(url: String) = url.substringAfter("://").takeWhile { it !in "/?#" }.substringAfter('@').removePrefix("www.")
 
 /** Such as "3 panes: youtube.com, twitch.tv". */

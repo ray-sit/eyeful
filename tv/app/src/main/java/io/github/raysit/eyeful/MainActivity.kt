@@ -2,6 +2,8 @@ package io.github.raysit.eyeful
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -11,21 +13,26 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.InputType
 import android.util.Base64
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.WindowManager
-import android.window.OnBackInvokedDispatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
-import org.json.JSONArray
-import org.json.JSONObject
+import android.window.OnBackInvokedDispatcher
+import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.io.ByteArrayOutputStream
 import java.security.SecureRandom
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity(), PaneView.Listener {
   private val main = Handler(Looper.getMainLooper())
@@ -36,10 +43,15 @@ class MainActivity : Activity(), PaneView.Listener {
   private var library = Library()
   private var libraryBefore: Library? = null // for Undo
   private var gridBefore: Grid? = null
-  private var tile = 0 // the selected one on the start screen
+  /** What the TV remote is on: the pages, tiles to choose from, or the menu. */
+  private enum class Screen { PAGES, TILES, MENU }
+  private var screen = Screen.PAGES
+  private var tile = 0 // the selected one
+  private var choice = "" // the selected line of the menu
+  private var typing: EditText? = null
+  private var isPointing = false // the arrows move a pointer over the page
   private val views = mutableMapOf<Int, PaneView>()
   private var server: RemoteServer? = null
-  private var note = ""
   private var crashedAt = 0L
   private var mayOpenPages = false
 
@@ -60,7 +72,7 @@ class MainActivity : Activity(), PaneView.Listener {
     override fun onAvailable(network: Network) { main.post { views.values.filter { it.problem != null }.forEach { it.reload() } } }
     override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
     override fun onLost(network: Network) = refresh()
-    private fun refresh() { main.post { if (overlay.showsCode && server != null) showCode() } }
+    private fun refresh() { main.post { if (server != null) this@MainActivity.refresh() } }
   }
 
   override fun onCreate(saved: Bundle?) {
@@ -82,7 +94,7 @@ class MainActivity : Activity(), PaneView.Listener {
   override fun onStart() {
     super.onStart()
     server = RemoteServer(key(), ::asset, ::waitForState, { command -> main.post { obey(command) } }, ::picture, ::pair).apply { start(PORT) }
-    if (grid.panes.isEmpty()) showCode()
+    refresh()
     views.values.forEach { it.resume() }
     getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().build(), network)
     main.post(measuring)
@@ -92,7 +104,7 @@ class MainActivity : Activity(), PaneView.Listener {
   /** Starting the browser takes seconds on a slow TV. Android closes an app that doesn't take the focus within five, so that goes first. */
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (hasFocus) main.post(openPages)
+    if (hasFocus) main.post(openPages) else held.clear()
   }
   private val openPages = Runnable {
     mayOpenPages = true
@@ -123,12 +135,12 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun change(next: Grid) {
     if (next == grid) return
     val moved = next.activeId != grid.activeId || next.layout != grid.layout || next.largeId != grid.largeId || next.panes.map { it.muted } != grid.panes.map { it.muted }
-    val hadPanes = grid.panes.isNotEmpty()
+    if (next.activeId != grid.activeId) stopPointing()
+    if (next.panes.isNotEmpty() && grid.panes.isEmpty()) go(Screen.PAGES)
     grid = next
-    if (grid.panes.isNotEmpty() && !hadPanes) hideCode()
     render()
     if (moved) outlineActive()
-    if (grid.panes.isEmpty()) showCode()
+    refresh()
     store.edit().putString("grid", grid.save()).apply()
   }
 
@@ -154,6 +166,7 @@ class MainActivity : Activity(), PaneView.Listener {
       view.mute(pane.muted)
       view.show(pane.url, pane.phone)
     }
+    if (isPointing) root.post { if (isPointing) showPointer() } // the pane may have another place now
     publish()
   }
 
@@ -161,7 +174,7 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private fun outlineActive() {
     val pane = grid.active ?: return overlay.outline(null, null)
-    overlay.outline(activeCell(), Overlay.Label(grid.panes.indexOf(pane) + 1, pane.title, !pane.muted))
+    overlay.outline(activeCell(), Overlay.Label(grid.panes.indexOf(pane) + 1, nameOf(pane), !pane.muted))
   }
 
   override fun onPage(view: PaneView, url: String, title: String) {
@@ -171,7 +184,11 @@ class MainActivity : Activity(), PaneView.Listener {
     if (pane.url != url || pane.title != name) change(grid.change(id) { it.copy(url = url, title = name) })
   }
 
-  override fun onNews() = publish()
+  override fun onNews() {
+    if (isPointing && screen == Screen.PAGES && views[grid.activeId]?.asks != null) go(Screen.MENU)
+    refresh()
+    publish()
+  }
 
   /** The pages share one process, so if the TV runs out of memory they all stop. */
   override fun onCrash() {
@@ -184,7 +201,7 @@ class MainActivity : Activity(), PaneView.Listener {
     val now = SystemClock.elapsedRealtime()
     val isAgain = crashedAt > 0 && now - crashedAt < 120_000
     crashedAt = now
-    note = if (isAgain && grid.panes.size > 1) "The TV ran out of memory twice, so the last pane was closed." else "The TV ran out of memory, so the pages were opened again."
+    overlay.say(if (isAgain && grid.panes.size > 1) "The TV ran out of memory twice, so the last pane was closed." else "The TV ran out of memory, so the pages were opened again.")
     if (isAgain && grid.panes.size > 1) grid = grid.close(grid.panes.last().id)
     render()
   }
@@ -193,17 +210,28 @@ class MainActivity : Activity(), PaneView.Listener {
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val arrow = ARROWS[event.keyCode]
+    if (typing != null) {
+      if (event.keyCode != KeyEvent.KEYCODE_BACK || SYSTEM_BACK) return super.dispatchKeyEvent(event)
+      if (event.action == KeyEvent.ACTION_DOWN) stopTyping()
+      return true
+    }
     val isOurs = arrow != null || event.keyCode in setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     if (!isOurs) return super.dispatchKeyEvent(event)
     if (SYSTEM_BACK && event.keyCode == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+    if (arrow != null && isPointing && screen == Screen.PAGES) {
+      steer(arrow, event)
+      return true
+    }
     if (event.action != KeyEvent.ACTION_DOWN) return true
     if (event.repeatCount > 0 && arrow == null) return true
     when {
       event.keyCode == KeyEvent.KEYCODE_BACK -> goBack()
-      event.keyCode == KeyEvent.KEYCODE_MENU -> if (overlay.showsCode && grid.panes.isNotEmpty()) hideCode() else showCode()
-      overlay.showsCode -> if (grid.panes.isNotEmpty()) hideCode() else useTiles(arrow, event.keyCode)
+      event.keyCode == KeyEvent.KEYCODE_MENU -> if (grid.panes.isNotEmpty()) go(if (screen == Screen.MENU) Screen.PAGES else Screen.MENU)
       event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> views[grid.activeId]?.playPause()
+      screen == Screen.TILES -> useTiles(arrow)
+      screen == Screen.MENU -> useMenu(arrow)
       arrow != null -> step(arrow.first, arrow.second)
+      isPointing -> views[grid.activeId]?.tap()
       views[grid.activeId]?.problem != null -> { views[grid.activeId]?.reload(); publish() }
       else -> change(grid.ok())
     }
@@ -216,17 +244,232 @@ class MainActivity : Activity(), PaneView.Listener {
     if (to != null && to != at) change(grid.select(grid.panes[to].id)) else outlineActive()
   }
 
-  // ---------- what is kept, and the start screen with it ----------
-
-  private fun useTiles(arrow: Pair<Int, Int>?, key: Int) {
-    if (arrow != null) {
-      tile = stepTiles(listOf(library.groups.size, library.stars.size), Overlay.COLUMNS, tile, arrow.first, arrow.second)
-      return showCode()
-    }
-    if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return
-    library.groups.getOrNull(tile)?.let { return openGroup(it) }
-    library.stars.getOrNull(tile - library.groups.size)?.let { replace(grid.add(it.url)) }
+  private fun goBack() = when {
+    typing != null -> stopTyping()
+    screen == Screen.TILES -> if (grid.panes.isEmpty()) finish() else go(Screen.MENU)
+    screen == Screen.MENU -> go(Screen.PAGES)
+    isPointing -> stopPointing()
+    grid.layout == Layout.SINGLE -> change(grid.use(grid.before))
+    else -> go(Screen.MENU)
   }
+
+  // ---------- the start screen and the menu ----------
+
+  private fun go(to: Screen) {
+    stopTyping()
+    if (to != screen) {
+      code = if (to == Screen.PAGES) null else code ?: newCode()
+      tile = 0
+      choice = ""
+    }
+    screen = to
+    held.clear()
+    if (to == Screen.MENU) outlineActive()
+    refresh()
+  }
+
+  /** Draws the start screen or the menu again, with what has changed. */
+  private fun refresh() {
+    if (grid.panes.isEmpty()) {
+      isPointing = false
+      if (screen != Screen.TILES) return go(Screen.TILES)
+    }
+    val link = if (screen == Screen.PAGES) null else homeAddress()?.let { "http://$it:${server?.port}/#${key()}" }
+    val number = code ?: ""
+    overlay.show(when (screen) {
+      Screen.PAGES -> null
+      Screen.TILES -> {
+        val sections = tiles()
+        tile = tile.coerceIn(0, sections.sumOf { it.second.size } - 1)
+        Overlay.Scene(link, number, "Or choose with the arrows and OK.", isFull = grid.panes.isEmpty(), selected = tile,
+          sections = sections.map { (name, tiles) -> Overlay.Section(name, tiles.map { it.first }) })
+      }
+      Screen.MENU -> {
+        val lines = menu()
+        val at = lines.indexOfFirst { !it.row.isHeading && it.row.text == choice }.takeIf { it >= 0 } ?: lines.indexOfFirst { !it.row.isHeading }
+        choice = lines[at].row.text
+        Overlay.Scene(link, number, rows = lines.map { it.row }, selected = at)
+      }
+    })
+  }
+
+  /** Every section with its tiles, and what each of them does. */
+  private fun tiles(): List<Pair<String, List<Pair<Overlay.Tile, () -> Unit>>>> {
+    val popular = POPULAR.filter { site -> library.stars.none { it.url == site.url } }
+    fun sites(list: List<Star>) = list.map { Overlay.Tile(it.title, hostOf(it.url)) to { replace(grid.add(it.url)) } }
+    val type = Overlay.Tile("Search or type an address", "With the keyboard of the TV") to ::startTyping
+    return listOf(
+      "Groups" to library.groups.map { Overlay.Tile(it.name, detailOf(it)) to { openGroup(it) } },
+      "Starred" to sites(library.stars),
+      "Add a site" to listOf(type) + sites(popular),
+    ).filter { it.second.isNotEmpty() }
+  }
+
+  private fun useTiles(arrow: Pair<Int, Int>?) {
+    val sections = tiles()
+    if (arrow == null) return sections.flatMap { it.second }[tile].second()
+    tile = stepTiles(sections.map { it.second.size }, Overlay.COLUMNS, tile, arrow.first, arrow.second)
+    refresh()
+  }
+
+  /** A line of the menu. The left and right arrows turn its value, and OK turns it too if it does nothing else. */
+  private class Line(val row: Overlay.Row, val turn: ((Int) -> Unit)? = null, val act: () -> Unit = { turn?.invoke(1) })
+
+  private fun menu(): List<Line> {
+    val pane = grid.active ?: return emptyList()
+    val view = views[pane.id]
+    val at = grid.panes.indexOf(pane)
+    fun line(text: String, act: () -> Unit) = Line(Overlay.Row(text), act = act)
+    fun turned(text: String, value: String, turn: (Int) -> Unit) = Line(Overlay.Row(text, value), turn)
+    fun heading(text: String) = Line(Overlay.Row(text, isHeading = true))
+    return buildList {
+      view?.asks?.let { url ->
+        add(heading("This page wants to open another site"))
+        add(line("Stay here") { view.answer(false); go(Screen.PAGES); publish() })
+        add(line("Open ${hostOf(url)}") { view.answer(true); go(Screen.PAGES); publish() })
+        add(heading(""))
+      }
+      if (grid.panes.size < Grid.MAX_PANES) add(line("Add a site") { go(Screen.TILES) })
+      if (grid.panes.size > 1) add(turned("Layout", grid.layout.name.lowercase().replaceFirstChar(Char::uppercase)) { by ->
+        change(grid.use(Layout.entries[(grid.layout.ordinal + by).mod(Layout.entries.size)]))
+      })
+      add(line("Save as a group") {
+        val name = nameFor(grid, library)
+        val next = library.saveGroup(name, grid)
+        overlay.say(if (next == library) "There is no room for another group" else "Saved as $name")
+        keep(next)
+        go(Screen.PAGES)
+      })
+      add(heading("${at + 1}  ${nameOf(pane)}"))
+      add(line("Use this page", ::startPointing))
+      if (view?.canGoBack == true) add(line("Page back") { view.back(); go(Screen.PAGES) })
+      if (view != null && (view.isFilled || (view.video?.optInt("height") ?: 0) > 0)) {
+        add(line(if (view.isFilled) "Show the whole page" else "Fill with the video") { view.fill(!view.isFilled); go(Screen.PAGES); publish() })
+      }
+      add(turned("Sound", if (pane.muted) "Off" else "On") { change(grid.toggleMute(pane.id)) })
+      val isStarred = library.stars.any { it.url == pane.url }
+      add(line(if (isStarred) "Remove the star" else "Star this page") {
+        val next = if (isStarred) library.copy(stars = library.stars.filter { it.url != pane.url }) else library.star(pane.url, nameOf(pane))
+        overlay.say(if (next == library) "There is no room for another star" else if (isStarred) "Star removed" else "Starred: it is on the start screen now")
+        keep(next)
+        go(Screen.PAGES)
+      })
+      if (grid.panes.size > 1) add(turned("Move", "${at + 1} of ${grid.panes.size}") { by -> change(grid.move(pane.id, (at + by).mod(grid.panes.size))) })
+      add(line("Close this pane") { go(Screen.PAGES); change(grid.close(pane.id)) })
+      add(heading(""))
+      add(line("Leave Eyeful", ::finish))
+    }
+  }
+
+  private fun useMenu(arrow: Pair<Int, Int>?) {
+    val lines = menu()
+    val at = lines.indexOfFirst { !it.row.isHeading && it.row.text == choice }
+    val line = lines.getOrNull(at) ?: return refresh()
+    if (arrow == null) return line.act()
+    if (arrow.first != 0) return line.turn?.invoke(arrow.first) ?: Unit
+    val stops = lines.indices.filter { !lines[it].row.isHeading }
+    choice = lines[stops[(stops.indexOf(at) + arrow.second).mod(stops.size)]].row.text
+    refresh()
+  }
+
+  // ---------- typing with the TV's own keyboard ----------
+
+  private fun startTyping() {
+    val unit = root.height / 1080f
+    val field = EditText(this).apply {
+      hint = "Search or type an address"
+      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+      imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+      isSingleLine = true
+      setTextColor(Color.WHITE)
+      setHintTextColor(0xFFB9BFCA.toInt())
+      setTextSize(TypedValue.COMPLEX_UNIT_PX, 40 * unit)
+      setPadding((36 * unit).toInt(), 0, (36 * unit).toInt(), 0)
+      background = GradientDrawable().apply { setColor(0xFF121419.toInt()); setStroke((5 * unit).toInt(), 0xFF6F9BFF.toInt()); cornerRadius = 18 * unit }
+      setOnEditorActionListener { _, action, event ->
+        if (action != EditorInfo.IME_ACTION_GO && event?.action != KeyEvent.ACTION_DOWN) return@setOnEditorActionListener false
+        toUrl(text.toString())?.let { stopTyping(); replace(grid.add(it)) }
+        true
+      }
+    }
+    typing = field
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING) // the pages keep their size
+    root.addView(field, FrameLayout.LayoutParams((1150 * unit).toInt(), (110 * unit).toInt()).apply { leftMargin = (90 * unit).toInt(); topMargin = (54 * unit).toInt() })
+    field.requestFocus()
+    field.post { getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }
+  }
+
+  private fun stopTyping() {
+    val field = typing ?: return
+    typing = null
+    getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED)
+    root.removeView(field)
+  }
+
+  // ---------- a pointer that the arrows move ----------
+
+  private val held = mutableSetOf<Pair<Int, Int>>() // the arrows that are down
+  private var heldSince = 0L
+  private var movedAt = 0L
+  private var past = 0f // the edge, so the page has to scroll
+
+  private fun startPointing() {
+    val view = views[grid.activeId] ?: return
+    if (view.isFilled) view.fill(false)
+    view.centerPointer()
+    isPointing = true
+    go(Screen.PAGES)
+    showPointer()
+    overlay.say("The arrows move the pointer, OK clicks, Back stops")
+    publish()
+  }
+
+  private fun stopPointing() {
+    if (!isPointing) return
+    isPointing = false
+    held.clear()
+    overlay.stopPointing()
+  }
+
+  private fun showPointer() = views[grid.activeId]?.let { overlay.point(it.left + it.pointerX, it.top + it.pointerY, stays = true) }
+
+  private fun steer(arrow: Pair<Int, Int>, event: KeyEvent) {
+    if (event.action != KeyEvent.ACTION_DOWN) held -= arrow
+    else if (event.repeatCount == 0) {
+      if (held.isEmpty()) heldSince = SystemClock.uptimeMillis()
+      held += arrow
+      push(14f, arrow) // so that a short press moves it a little
+      movedAt = SystemClock.uptimeMillis()
+      main.removeCallbacks(steering)
+      main.postDelayed(steering, 120)
+    }
+  }
+
+  /** Slow at first, for small buttons, and faster the longer an arrow is down. */
+  private val steering = object : Runnable {
+    override fun run() {
+      if (held.isEmpty() || !isPointing) return
+      val now = SystemClock.uptimeMillis()
+      val speed = 260 + 1240 * minOf(1f, (now - heldSince) / 1100f)
+      for (arrow in held.toList()) push(speed * minOf(60, now - movedAt) / 1000, arrow)
+      movedAt = now
+      main.postDelayed(this, 16)
+    }
+  }
+
+  private fun push(distance: Float, arrow: Pair<Int, Int>) {
+    val view = views[grid.activeId] ?: return
+    val unit = root.height / 1080f
+    past += view.pushPointer(arrow.first * distance * unit, arrow.second * distance * unit)
+    if (kotlin.math.abs(past) > 60 * unit) {
+      view.scroll(if (past > 0) -1f else 1f)
+      past = 0f
+    }
+    showPointer()
+  }
+
+  // ---------- what is kept ----------
 
   private fun openGroup(group: Group) {
     gridBefore = grid
@@ -234,7 +477,7 @@ class MainActivity : Activity(), PaneView.Listener {
   }
 
   private fun replace(next: Grid) {
-    if (next.panes.isNotEmpty()) hideCode()
+    if (next.panes.isNotEmpty()) go(Screen.PAGES)
     change(next)
   }
 
@@ -243,20 +486,8 @@ class MainActivity : Activity(), PaneView.Listener {
     libraryBefore = library
     library = next
     store.edit().putString("library", library.save()).apply()
-    if (overlay.showsCode) showCode()
+    refresh()
     publish()
-  }
-
-  private fun hideCode() {
-    code = null
-    note = ""
-    overlay.hideCode()
-  }
-
-  private fun goBack() = when {
-    overlay.showsCode -> finish()
-    grid.layout == Layout.SINGLE -> change(grid.use(grid.before))
-    else -> showCode()
   }
 
   // ---------- the phone ----------
@@ -272,21 +503,7 @@ class MainActivity : Activity(), PaneView.Listener {
   @Volatile private var code: String? = null
   private fun pair(given: String): String? = key().takeIf { code != null && given.filter(Char::isDigit) == code }
 
-  private fun showCode() {
-    if (!overlay.showsCode || code == null) code = "%06d".format(SecureRandom().nextInt(1_000_000))
-    val address = homeAddress()
-    val sections = if (grid.panes.isNotEmpty()) emptyList() else listOf(
-      Overlay.Section("Groups", library.groups.map { Overlay.Tile(it.name, detailOf(it)) }),
-      Overlay.Section("Starred", library.stars.map { Overlay.Tile(it.title, hostOf(it.url)) }),
-    ).filter { it.tiles.isNotEmpty() }
-    tile = tile.coerceIn(0, maxOf(0, sections.sumOf { it.tiles.size } - 1))
-    val hint = when {
-      grid.panes.isNotEmpty() -> "Press OK to close this.\nPress Back to leave Eyeful."
-      sections.isNotEmpty() -> "Or choose with the arrows and OK."
-      else -> ""
-    }
-    overlay.showCode(address?.let { "http://$it:${server?.port}/#${key()}" }, code!!, "$note\n$hint", isCard = grid.panes.isNotEmpty(), sections, tile)
-  }
+  private fun newCode() = "%06d".format(SecureRandom().nextInt(1_000_000))
 
   /** The TV's address in the home network, and not that of a VPN. */
   private fun homeAddress(): String? = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
