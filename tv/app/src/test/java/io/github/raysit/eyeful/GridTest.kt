@@ -34,12 +34,18 @@ class GridTest {
 
   @Test fun onlyTheFirstPaneStartsWithSound() = assertEquals(listOf(1), heard(grid(3)))
 
-  @Test fun okGivesSoundThenFillsTheTvThenGoesBack() {
-    var g = grid(3).select(2).ok()
+  @Test fun okFillsTheTvWithSoundThenGoesBack() {
+    val g = grid(3).select(2).ok()
     assertEquals(listOf(2), heard(g))
-    g = g.ok()
     assertEquals(Layout.SINGLE, g.layout)
     assertEquals(Layout.AUTO, g.ok().layout)
+    assertEquals(listOf(1, 3), heard(grid(3).toggleMute(3).select(1).ok())) // it had sound already, so the others keep theirs
+  }
+
+  @Test fun okOnTheOnlyPaneGivesSoundAndKeepsTheLayout() {
+    val g = grid(1).toggleMute(1).ok()
+    assertEquals(listOf(1), heard(g))
+    assertEquals(Layout.AUTO, g.layout)
   }
 
   @Test fun soundFollowsThePaneYouWatchAndLeavesTheOthersAlone() {

@@ -82,12 +82,12 @@ data class Grid(
     return copy(panes = others.toMutableList().apply { add(to.coerceIn(0, others.size), pane) })
   }
 
-  /** What the OK button does: first the sound, and with that already here, the pane fills the TV. */
+  /** What the OK button does: the pane fills the TV, and you hear it. Other panes keep their sound if this one had it too. */
   fun ok(): Grid = when {
+    panes.size < 2 -> hearOnly(activeId) // it fills the TV already
     layout == Layout.SINGLE -> use(before)
     layout == Layout.FOCUS && activeId != largeId -> watch(activeId)
-    panes.any { it.muted == (it.id == activeId) } -> hearOnly(activeId)
-    else -> use(Layout.SINGLE)
+    else -> (if (active?.muted == true) hearOnly(activeId) else this).use(Layout.SINGLE)
   }
 
   /** A command from the phone. Returns null if it is not about the grid. */

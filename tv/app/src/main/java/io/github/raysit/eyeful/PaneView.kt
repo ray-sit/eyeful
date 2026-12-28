@@ -70,6 +70,8 @@ class PaneView(context: Context, private val listener: Listener, profile: String
   var mayFill = false // by itself, when a page has one main video
   private var decidedFor: String? = null // the page for which filling is settled, so that it does not undo what the user chose
   private var isFilledByItself = false
+  var isForOneVideo = false // and not a page to choose from
+    private set
   var video: JSONObject? = null // how the largest video on the page plays
     private set
   var pointerX = 0f
@@ -98,6 +100,7 @@ class PaneView(context: Context, private val listener: Listener, profile: String
         if (request.isForMainFrame) !mayOpen(request.url.toString()) else !isWebUrl(request.url.toString())
       override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
         video = null
+        isForOneVideo = false
         isLoading = true
         listener.onNews()
       }
@@ -257,11 +260,12 @@ class PaneView(context: Context, private val listener: Listener, profile: String
   /** A page that is there for one video, and not one to choose from, shows only that video. */
   private fun fillByItself(video: JSONObject?) {
     val page = web.url ?: return
-    if (page == decidedFor) return
     val isMain = video != null && video.optInt("height") > 0 && video.optDouble("part") >= .4 && (Uri.parse(page).path ?: "").length > 1
+    isForOneVideo = isMain
+    if (page == decidedFor) return
     if (isFilled && isFilledByItself) {
       if (isMain) decidedFor = page else fill(false)
-    } else if (mayFill && !isFilled && isMain && !video!!.optBoolean("paused")) {
+    } else if (mayFill && !isFilled && isMain && !video.optBoolean("paused")) {
       decidedFor = page
       isFilledByItself = true
       fill(true)

@@ -30,14 +30,15 @@ that you connect has the same one. When no panes are open, the TV shows it too: 
 | Button | What it does |
 | --- | --- |
 | Arrows | Go to another pane |
-| OK | Hear this pane. Again: only this pane, on the whole TV |
-| Back | Leave the single pane, or open the menu |
+| OK | Only this pane, on the whole TV, with its sound. Again: all panes |
+| Back | Stop the pointer, leave the single pane, or open the menu |
 | Play/Pause | Play or pause the video of this pane |
 
 You can do without a phone. The start screen has popular sites, and **Search or type an address** opens the TV's own keyboard.
 The menu adds a site, changes the layout, saves a group, and has the choices for the pane you are on. **Use this page** gives you
-a pointer: the arrows move it, OK clicks, and at the top or bottom edge the page scrolls. Back stops it. The menu also has the
-code for a phone.
+a pointer: the arrows move it, OK clicks, and at the top or bottom edge the page scrolls. Back stops it. If you add a site that
+is not there for one video, the pointer starts by itself. After opening a group, the menu can bring back the previous panes for
+ten minutes. The menu also has the code for a phone.
 
 ## Settings
 

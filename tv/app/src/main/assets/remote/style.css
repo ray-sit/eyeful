@@ -1,10 +1,10 @@
-/* The colours of the Eyeful app and extension: blue means selected, amber means you can hear it. */
+/* The navy of the TV, and as in the Eyeful app and extension blue means selected and amber means you can hear it. */
 :root {
   color-scheme: dark;
-  --base: #15171c; --bar: #1d2027; --bar-active: #282d38; --field: #121419;
-  --button: #343945; --button-hover: #454b59;
+  --base: #0d1228; --bar: #17214d; --bar-active: #24306a; --field: #0a0e20;
+  --button: #2a3563; --button-hover: #35427a;
   --accent: #2f5fd0; --accent-hover: #3f70e4; --highlight: #6f9bff;
-  --map: #0d1228; --tile: #1b2342; --tile-on: linear-gradient(160deg, #253f86, #1b2a5c);
+  --map: #0a0e20; --tile: #1b2342; --tile-on: linear-gradient(160deg, #253f86, #1b2a5c);
   --amber: #ffb52e; --soft: #b9bfca; --bad: #ff9a8f;
 }
 * { box-sizing: border-box; }
@@ -35,7 +35,7 @@ header img { display: block; }
 #status.good::before { background: #55d6a3; }
 #status.bad { color: var(--bad); }
 #status.bad::before { background: var(--bad); }
-.private { background: #1f1236; }
+.private { --base: #1f1236; --bar: #2c1b4b; --bar-active: #3a2560; --field: #150b26; --button: #46306b; --button-hover: #553b80; --map: #150b26; }
 .private h1 { color: #d3b5ff; }
 #live { flex: none; }
 body:has(main[hidden]) #live, #status.bad + #live { display: none; } /* a message needs the room */
