@@ -192,6 +192,7 @@ dialog::backdrop { background: #000a; }
 }
 [hidden] { display: none !important; }
 .options > .settings { max-width: 520px; margin: 0 auto; }
+#codePart { margin-top: 12px; }
 #saved { flex: 1; margin: 0; }
 #saved:empty { flex: none; }
 iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; }

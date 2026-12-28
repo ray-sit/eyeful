@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Your TV – Eyeful</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="style.css">
+<body class="options">
+<form id="tv" class="settings">
+  <h1>Open pages on your TV</h1>
+  <p class="hint" id="about">You need <a href="https://github.com/ray-sit/eyeful/tree/main/tv" target="_blank">Eyeful for Android TV</a>, on the same network as this computer.</p>
+  <ol class="steps" id="how">
+    <li>Open Eyeful on the TV. If it shows your pages, press <b>Back</b> on the TV remote.</li>
+    <li>Copy the address and the number from the TV.</li>
+  </ol>
+  <label for="address">Address on the TV</label>
+  <input id="address" class="homepage" spellcheck="false" autocomplete="off" placeholder="192.168.1.20:8765" aria-describedby="error">
+  <div id="codePart">
+    <label for="code">Number on the TV</label>
+    <input id="code" class="homepage" inputmode="numeric" autocomplete="off" maxlength="7" aria-describedby="error">
+  </div>
+  <p id="done" class="hint" role="status"></p>
+  <p id="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" class="neutral" id="forget">Disconnect</button>
+    <button class="primary" id="go">Connect</button>
+  </div>
+</form>
+<script type="module" src="tv-page.js"></script>
+</body>
+</html>

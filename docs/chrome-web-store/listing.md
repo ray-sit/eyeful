@@ -73,7 +73,7 @@ Eyeful shows several web pages side by side in one browser tab.
 contextMenus
 
 ```text
-Adds "Open link in Eyeful" to the right-click menu of links, with a choice of the open Eyeful tabs, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane. It also adds "New Eyeful tab" and "New private window" to the icon's menu.
+Adds "Open link in Eyeful" to the right-click menu of links, with a choice of the open Eyeful tabs and the user's connected TV, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane. It also adds "New Eyeful tab" and "New private window" to the icon's menu.
 ```
 
 declarativeNetRequestWithHostAccess
@@ -91,7 +91,7 @@ Runs a script packaged with the extension in the frames of Eyeful's own tab. It 
 storage
 
 ```text
-Saves the user's open panes, saved groups of panes, layout, mute choices and settings on their device, so Eyeful can reopen where they left off.
+Saves the user's open panes, saved groups of panes, layout, mute choices, settings and the connection to their TV on their device, so Eyeful can reopen where they left off.
 ```
 
 webNavigation
@@ -115,7 +115,7 @@ Off by default. If the user turns on "Suggest addresses from my browser history"
 Host permissions
 
 ```text
-The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen. The one exception is a tab the user sends to Eyeful with "Open this page in Eyeful": its address is read and the tab is muted.
+The user chooses which sites to open in the panes, and that can be any website, so a fixed list is not possible. Access is used only for the pages in Eyeful's own tab, to let them load in a pane and to control their sound, pop-ups and full screen. The one exception is a tab the user sends to Eyeful with "Open this page in Eyeful": its address is read and the tab is muted. If the user connects Eyeful on their own TV, access is also used to send the address of a page to that TV on the local network, only when the user chooses "On your TV".
 ```
 
 Optional host permission `<all_urls>`, if the form asks about it

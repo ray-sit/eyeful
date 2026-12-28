@@ -27,6 +27,9 @@ only removed inside the grid, but do your banking and similar in a normal tab.
 | Storage | Remember your panes, groups and settings |
 | Context menus | **Open link in Eyeful** and **Open this page in Eyeful** |
 
+Eyeful also uses the access to all sites to reach Eyeful on your TV, if you connect one. It then sends the address of a page to the TV
+when you choose **On your TV**.
+
 ## Limits
 
 - Some sites look signed out in a pane. The optional cookie setting helps many of them, but not a page that checks in the

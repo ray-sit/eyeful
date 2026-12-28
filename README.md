@@ -86,6 +86,13 @@ it does not reopen. You can open your saved groups in it, but you cannot save gr
 It only keeps things off your computer. The sites you open, your internet provider and your network can still see your visits, and
 files you download stay.
 
+## Open a page on your TV
+
+With [Eyeful for Android TV](tv/README.md), the extension can open pages on your TV. Connect it once: choose **Connect a TV** in the
+settings, under **Opening**, and enter the address and the number that the TV shows. Then right-click a page, link or video, choose
+**Open this page in Eyeful** or **Open link in Eyeful**, and then **On your TV**. It opens in a new pane there and gets the sound, and
+the tab on your computer is muted. Eyeful has to be open on the TV. The TV has its own sign-ins, so a site may ask you to sign in there.
+
 ## Install
 
 Download the latest version from the [releases page](../../releases/latest).

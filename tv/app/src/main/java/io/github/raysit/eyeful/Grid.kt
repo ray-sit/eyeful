@@ -26,6 +26,12 @@ data class Grid(
     return copy(panes = panes + pane, activeId = pane.id, largeId = pane(largeId)?.id ?: pane.id, nextId = nextId + 1)
   }
 
+  /** Adds a page that somebody wants to watch now: it comes into view, and only it has sound. */
+  fun addAndWatch(url: String): Grid {
+    val next = add(url)
+    return if (next === this) this else next.watch(next.activeId).hearOnly(next.activeId)
+  }
+
   fun close(id: Int): Grid {
     val at = panes.indexOfFirst { it.id == id }
     if (at < 0) return this
@@ -94,7 +100,7 @@ data class Grid(
   fun command(c: JSONObject): Grid? {
     val id = c.optInt("id")
     return when (c.optString("do")) {
-      "add" -> add(c.optString("url"), c.optBoolean("phone")).let { if (it !== this && c.has("to")) it.move(it.activeId, c.optInt("to")) else it }
+      "add" -> if (c.optBoolean("hear")) addAndWatch(c.optString("url")) else add(c.optString("url"), c.optBoolean("phone")).let { if (it !== this && c.has("to")) it.move(it.activeId, c.optInt("to")) else it }
       "open" -> open(id, c.optString("url"))
       "close" -> close(id)
       "watch" -> watch(id)

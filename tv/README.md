@@ -8,6 +8,9 @@ them from a phone or a computer on the same network, in a web page that the TV s
 - **Phone:** scan the QR code on the TV.
 - **Computer:** open the address below the code, and enter the number beside it. It only works while it is on the TV.
 
+- **Browser extension:** choose **Connect a TV** in its settings and enter the same address and number. Then you can right-click a page,
+  link or video on the computer and open it on the TV.
+
 Whoever has connected can control the TV until you disconnect them in the settings. The connection is not encrypted, so do not type
 passwords on a network that you share with others.
 

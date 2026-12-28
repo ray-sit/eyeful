@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Extension: open a page, link or video on your TV from the right-click menu. This needs Eyeful for Android TV, which you
+  connect once in the settings.
+
 ## 0.3.0 - 2026-12-28
 
 - Private windows, which are purple and forget their panes, sign-ins and history when you close them. In the app, press

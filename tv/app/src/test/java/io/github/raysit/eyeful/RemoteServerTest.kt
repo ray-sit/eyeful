@@ -44,9 +44,11 @@ class RemoteServerTest {
 
   @Test fun otherWebsitesAreRefused() {
     fun from(origin: String) = status("POST /api/command HTTP/1.1\nHost: 127.0.0.1:8765\nOrigin: $origin\nAuthorization: Bearer secret\nContent-Length: 12\n\n{\"do\":\"add\"}")
-    for (origin in listOf("https://evil.example", "null", "http://127.0.0.1", "https://127.0.0.1:8765")) assertEquals(origin, 403, from(origin))
+    for (origin in listOf("https://evil.example", "null", "http://127.0.0.1", "https://127.0.0.1:8765", "chrome-extension://evil.example")) assertEquals(origin, 403, from(origin))
     assertTrue(commands.isEmpty())
     assertEquals(200, from("http://127.0.0.1:8765"))
+    assertEquals(200, from("chrome-extension://${"a".repeat(32)}"))
+    assertEquals(401, status("POST /api/command HTTP/1.1\nHost: 127.0.0.1\nOrigin: chrome-extension://${"a".repeat(32)}\nContent-Length: 12\n\n{\"do\":\"add\"}"))
   }
 
   @Test fun strangeRequestsAreRefused() {

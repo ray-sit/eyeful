@@ -33,6 +33,7 @@ function wireSettings(form, save) {
   };
 
   form.querySelector('#privateWindow').onclick = openPrivate;
+  form.querySelector('#connectTv').onclick = () => chrome.tabs.create({ url: 'tv.html' });
 
   form.onsubmit = async (e) => {
     e.preventDefault();

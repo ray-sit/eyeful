@@ -20,6 +20,16 @@ class GridTest {
     }
   }
 
+  @Test fun aPageFromTheComputerIsWatchedAtOnce() {
+    val send = JSONObject().put("do", "add").put("url", "https://example.com/sent").put("hear", true)
+    val focus = grid(3).use(Layout.FOCUS).command(send)!!
+    assertEquals(listOf(4, 4), listOf(focus.activeId, focus.largeId))
+    assertEquals(listOf(4), heard(focus))
+    val full = grid(Grid.MAX_PANES)
+    assertEquals(full, full.command(send))
+    assertEquals(0, Grid().command(send.put("url", "javascript:alert(1)"))!!.panes.size)
+  }
+
   @Test fun autoGivesEveryPaneTheSameSize() {
     assertEquals(List(4) { 960 to 540 }, arrange(Layout.AUTO, 4, 1920, 1080).map { it!!.width to it.height })
     assertEquals(listOf(Cell(0, 0, 960, 540), Cell(960, 0, 960, 540), Cell(480, 540, 960, 540)), arrange(Layout.AUTO, 3, 1920, 1080))

@@ -41,6 +41,10 @@ To delete this data, remove the extension, or delete the app's folder in `%APPDA
 
 ## What leaves your computer
 
+- **Pages you open on your TV:** if you connect the extension to Eyeful on your TV, it sends the address of a page there when you
+  choose **On your TV**. It goes straight to the TV over your own network, and not to anyone else. This connection is not encrypted, so
+  somebody who can listen in on your network could see it. The extension keeps the TV's address and a key for it until you
+  disconnect.
 - **The sites you open** receive the same kind of information as when you visit them in any browser, and follow their own
   privacy policies.
 - **Searches:** if you type something in the address box that is not an address, Eyeful opens a Google search for it.

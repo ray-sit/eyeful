@@ -78,7 +78,8 @@ class RemoteServer(
     // A website that points its own name at the TV could otherwise pose as this page.
     if (!Regex("""\d{1,3}(\.\d{1,3}){3}(:\d+)?""").matches(request.headers["host"] ?: "")) throw Refused("403 Forbidden")
     // Another website may send requests here from your browser, which then says where they come from.
-    if (request.headers["origin"]?.let { it != "http://${request.headers["host"]}" } == true) throw Refused("403 Forbidden")
+    // A website cannot pose as an extension, and Eyeful's needs the key too.
+    if (request.headers["origin"]?.let { it != "http://${request.headers["host"]}" && !EXTENSION.matches(it) } == true) throw Refused("403 Forbidden")
     if (request.method == "GET" && !request.path.startsWith("/api/")) {
       val name = request.path.removePrefix("/").ifEmpty { "index.html" }
       val type = TYPES[name.substringAfterLast('.')]
@@ -145,6 +146,7 @@ class RemoteServer(
 
   private companion object {
     const val MAX_BODY = 16_384
+    val EXTENSION = Regex("chrome-extension://[a-p]{32}")
     const val JSON = "application/json"
     val TYPES = mapOf("html" to "text/html; charset=utf-8", "js" to "text/javascript; charset=utf-8", "css" to "text/css; charset=utf-8", "svg" to "image/svg+xml")
   }
