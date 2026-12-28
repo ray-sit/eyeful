@@ -37,6 +37,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private var server: RemoteServer? = null
   private var note = ""
   private var crashedAt = 0L
+  private var mayOpenPages = false
 
   // What the phone sees. It asks from other threads, and waits here for news.
   private val news = Object()
@@ -80,10 +81,23 @@ class MainActivity : Activity(), PaneView.Listener {
     views.values.forEach { it.resume() }
     getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().build(), network)
     main.post(measuring)
+    main.postDelayed(openPages, 3000) // in case something else, such as a message of the TV, has the focus
+  }
+
+  /** Starting the browser takes seconds on a slow TV. Android closes an app that doesn't take the focus within five, so that goes first. */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) main.post(openPages)
+  }
+  private val openPages = Runnable {
+    mayOpenPages = true
+    render()
   }
 
   override fun onStop() {
     main.removeCallbacks(measuring)
+    main.removeCallbacks(openPages)
+    mayOpenPages = false
     getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
     server?.stop()
     server = null
@@ -117,8 +131,16 @@ class MainActivity : Activity(), PaneView.Listener {
     if (root.width == 0) return
     for (id in views.keys - grid.panes.map { it.id }.toSet()) views.remove(id)?.let { root.removeView(it); it.destroy() }
     val cells = grid.cells(root.width, root.height)
+    // One new page at a time, so that the TV can answer in between: first the active one, then what is on the screen.
+    val missing = grid.panes.filter { it.id !in views }
+    val next = missing.find { it.id == grid.activeId } ?: missing.find { cells[grid.panes.indexOf(it)] != null } ?: missing.firstOrNull()
+    if (next != null && mayOpenPages) {
+      views[next.id] = PaneView(this, this).also { root.addView(it, root.indexOfChild(overlay)) }
+      main.removeCallbacks(openPages)
+      if (missing.size > 1) main.postDelayed(openPages, 500)
+    }
     grid.panes.forEachIndexed { i, pane ->
-      val view = views.getOrPut(pane.id) { PaneView(this, this).also { root.addView(it, root.indexOfChild(overlay)) } }
+      val view = views[pane.id] ?: return@forEachIndexed
       val cell = cells[i]
       view.visibility = if (cell == null) View.INVISIBLE else View.VISIBLE
       if (cell != null) {
@@ -264,7 +286,7 @@ class MainActivity : Activity(), PaneView.Listener {
       .put("panes", JSONArray(grid.panes.mapIndexed { i, pane ->
         val view = views[pane.id]
         JSONObject().put("id", pane.id).put("url", pane.url).put("title", pane.title).put("muted", pane.muted)
-          .put("phone", pane.phone).put("loading", view?.isLoading ?: false).put("problem", view?.problem ?: JSONObject.NULL)
+          .put("phone", pane.phone).put("loading", view?.isLoading ?: true).put("problem", view?.problem ?: JSONObject.NULL)
           .put("filled", view?.isFilled ?: false).put("asks", view?.asks ?: JSONObject.NULL).put("video", view?.video ?: JSONObject.NULL)
           .put("cell", cells[i]?.let { JSONArray(listOf(it.x * 1000 / width, it.y * 1000 / height, it.width * 1000 / width, it.height * 1000 / height)) } ?: JSONObject.NULL)
       }))
