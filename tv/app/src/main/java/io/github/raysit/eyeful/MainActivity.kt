@@ -52,9 +52,11 @@ class MainActivity : Activity(), PaneView.Listener {
   private var screen = Screen.PAGES
   private var tile = 0 // the selected one
   private var choice = "" // the selected line of the menu
-  /** What the menu shows: everything, more for the active pane, the settings, or in there the sites to suggest. */
-  private enum class Part { ALL, PANE, SETTINGS, SITES }
+  /** What the menu shows: everything, more for the active pane, the settings, in there the sites to suggest, or a star or group of the start screen. */
+  private enum class Part { ALL, PANE, SETTINGS, SITES, KEPT }
   private var part = Part.ALL
+  private var kept = "" to {} // the star or group that OK was held on, and what removes it
+  private var isHolding = false // OK is down on one of those
   private var isPrivate = false
   private var gridOutside = Grid() // what comes back after private mode
   private var privateProfile = ""
@@ -252,8 +254,16 @@ class MainActivity : Activity(), PaneView.Listener {
       steer(arrow, event)
       return true
     }
+    val isOk = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+    if (isHolding && isOk && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
+      isHolding = false
+      if (event.action == KeyEvent.ACTION_UP) useTiles(null) else go(Screen.MENU, Part.KEPT)
+      return true
+    }
     if (event.action != KeyEvent.ACTION_DOWN) return true
     if (event.repeatCount > 0 && arrow == null) return true
+    isHolding = isOk && screen == Screen.TILES && holdTile()
+    if (isHolding) return true
     when {
       event.keyCode == KeyEvent.KEYCODE_BACK -> goBack()
       event.keyCode == KeyEvent.KEYCODE_MENU -> if (grid.panes.isNotEmpty()) go(if (screen == Screen.MENU) Screen.PAGES else Screen.MENU)
@@ -278,6 +288,7 @@ class MainActivity : Activity(), PaneView.Listener {
     typing != null -> stopTyping()
     screen == Screen.TILES -> if (grid.panes.isEmpty()) finish() else go(Screen.MENU)
     screen == Screen.MENU && part == Part.SITES -> openSettings()
+    screen == Screen.MENU && part == Part.KEPT -> go(Screen.TILES)
     screen == Screen.MENU && part != Part.ALL -> go(if (grid.panes.isEmpty()) Screen.TILES else Screen.MENU)
     screen == Screen.MENU -> go(Screen.PAGES)
     isPointing -> { stopPointing(); overlay.say("Press Back for the menu") }
@@ -306,7 +317,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun refresh() {
     if (grid.panes.isEmpty()) {
       isPointing = false
-      if (screen != Screen.TILES && part != Part.SETTINGS && part != Part.SITES) return go(Screen.TILES)
+      if (screen != Screen.TILES && part !in setOf(Part.SETTINGS, Part.SITES, Part.KEPT)) return go(Screen.TILES)
     }
     val link = if (code == null) null else homeAddress()?.let { "http://$it:${server?.port}/#${key()}" }
     val number = code ?: ""
@@ -329,19 +340,31 @@ class MainActivity : Activity(), PaneView.Listener {
 
   /** Every section with its tiles, and what each of them does. */
   private fun tiles(): List<Pair<String, List<Pair<Overlay.Tile, () -> Unit>>>> {
-    val popular = POPULAR.filter { site -> site.url in suggested && library.stars.none { it.url == site.url } }
-    fun sites(list: List<Star>) = list.map { Overlay.Tile(it.title, hostOf(it.url)) to { addHere(it.url) } }
+    val shown = popular.filter { site -> site.url in suggested && library.stars.none { it.url == site.url } }
+    fun sites(list: List<Star>, isKept: Boolean = false) = list.map { Overlay.Tile(it.title, hostOf(it.url), isKept) to { addHere(it.url) } }
     val type = Overlay.Tile("Search or type an address", "With the keyboard of the TV") to ::startTyping
     return listOf(
-      (if (grid.panes.isEmpty()) "Groups" else "Groups (replace what is open)") to library.groups.map { Overlay.Tile(it.name, detailOf(it)) to { openGroup(it) } },
-      "Starred" to sites(library.stars),
-      "Add a site" to listOf(type) + sites(popular),
+      (if (grid.panes.isEmpty()) "Groups" else "Groups (replace what is open)") to library.groups.map { Overlay.Tile(it.name, detailOf(it), isKept = true) to { openGroup(it) } },
+      "Starred" to sites(library.stars, isKept = true),
+      "Add a site" to listOf(type) + sites(shown),
       "More" to if (grid.panes.isNotEmpty()) emptyList() else listOfNotNull(
         Overlay.Tile("Settings", "What opens first, phones") to ::openSettings,
         if (!mayOpenPages || !canBePrivate) null else if (isPrivate) Overlay.Tile("End private mode", "Your other panes come back") to { setPrivate(false) }
         else Overlay.Tile("Private mode", "Leaves no history or sign-ins") to { setPrivate(true) },
       ),
     ).filter { it.second.isNotEmpty() }
+  }
+
+  /** Remembers the selected star or group. Groups come first, then the stars. */
+  private fun holdTile(): Boolean {
+    val group = library.groups.getOrNull(tile)
+    val star = library.stars.getOrNull(tile - library.groups.size)
+    kept = when {
+      group != null -> group.name to { keep(library.copy(groups = library.groups - group)) }
+      star != null -> star.title to { keep(library.copy(stars = library.stars - star)) }
+      else -> return false
+    }
+    return true
   }
 
   private val columns get() = if (grid.panes.isEmpty() && !hasRemote) 3 else 2 // where the code would be is room for more
@@ -359,6 +382,14 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun menu(): List<Line> {
     if (part == Part.SETTINGS) return settings()
     if (part == Part.SITES) return suggestions()
+    if (part == Part.KEPT) {
+      val (name, remove) = kept
+      return listOf(
+        Line(Overlay.Row(name, isHeading = true)),
+        Line(Overlay.Row("Keep")) { go(Screen.TILES) },
+        Line(Overlay.Row("Remove from the start screen")) { remove(); go(Screen.TILES); overlay.say("Removed $name") },
+      )
+    }
     val pane = grid.active ?: return emptyList()
     val view = views[pane.id]
     val at = grid.panes.indexOf(pane)
@@ -431,7 +462,7 @@ class MainActivity : Activity(), PaneView.Listener {
       turned("When Eyeful opens", listOf("Last session", "Start screen").getOrElse(start) { starts[it] }) { by ->
         store.edit().putString("start", starts[(start + by).mod(starts.size)]).apply()
       },
-      Line(Overlay.Row(SITES, "${suggested.size} of ${POPULAR.size}", turns = false)) { go(Screen.MENU, Part.SITES) },
+      Line(Overlay.Row(SITES, "${popular.count { it.url in suggested }} of ${popular.size}", turns = false)) { go(Screen.MENU, Part.SITES) },
       switch("Fill panes with the video", "fill", true) { render() },
       if (canBePrivate) switch("Always start in private mode", "private", false) else null,
       switch(REMOTE, "remote", true) {
@@ -450,10 +481,12 @@ class MainActivity : Activity(), PaneView.Listener {
     )
   }
 
-  private val suggested: Set<String> get() = store.getStringSet("sites", USUAL)!!
+  private val country get() = resources.configuration.locales[0].country
+  private val popular get() = popularIn(country)
+  private val suggested: Set<String> get() = store.getStringSet("sites", usualIn(country))!!
 
-  private fun suggestions(): List<Line> = listOf(Line(Overlay.Row("To add another site, star it", isHeading = true))) +
-    POPULAR.map { site ->
+  private fun suggestions(): List<Line> = listOf(Line(Overlay.Row("Your starred sites are there too", isHeading = true))) +
+    popular.map { site ->
       val isOn = site.url in suggested
       Line(Overlay.Row(site.title, if (isOn) "On" else "Off"), {
         store.edit().putStringSet("sites", if (isOn) suggested - site.url else suggested + site.url).apply()

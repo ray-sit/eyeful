@@ -23,7 +23,8 @@ Sites open in their desktop version; **More** has a switch to the phone version 
 
 The star on a pane keeps its site. **Saved** lists what you starred, and keeps all open panes with their layout as a group.
 Opening a group replaces what is on the TV, and **Undo** brings that back. The TV keeps the list, so every phone and computer
-that you connect has the same one. When no panes are open, the TV shows it too: choose with the arrows and OK.
+that you connect has the same one. When no panes are open, the TV shows it too: choose with the arrows and OK,
+and hold OK on one to remove it.
 
 ## TV remote
 
@@ -45,7 +46,8 @@ ten minutes. The menu also has the code for a phone.
 In the menu and on the start screen:
 
 - **When Eyeful opens:** the last session, the start screen, or one of your groups.
-- **Suggested sites:** which ones the start screen has, besides those you starred. At first these are YouTube and Twitch.
+- **Suggested sites:** which ones the start screen has, besides those you starred. In Australia the list has
+  the local channels too.
 - **Fill panes with the video:** a page that is there for one video shows only that video. For one pane you change it with
   **Show the whole page**, for example to press something on the page.
 - **Always start in private mode.**

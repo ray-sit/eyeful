@@ -22,7 +22,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 /** What lies over the pages: the outline of the active pane, its number, the pointer, the start screen and the menu. */
 class Overlay(context: Context) : View(context) {
   class Label(val number: Int, val title: String, val hasSound: Boolean)
-  class Tile(val title: String, val detail: String)
+  class Tile(val title: String, val detail: String, val isKept: Boolean = false) // a star or group, which can be removed
   class Section(val name: String, val tiles: List<Tile>)
   class Row(val text: String, val value: String? = null, val isHeading: Boolean = false, val turns: Boolean = true)
 
@@ -330,7 +330,7 @@ class Overlay(context: Context) : View(context) {
     logo.setBounds(left.toInt(), (70 * unit).toInt(), (left + 76 * unit).toInt(), (146 * unit).toInt())
     logo.draw(canvas)
     write(canvas, if (!scene.isFull) "Add to the TV" else if (scene.isPrivate) "Private" else "Eyeful", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
-    val hint = if (scene.isPrivate) "History and sign-ins are erased when you leave" else "Choose with the arrows and OK"
+    val hint = if (places[selected].first.isKept) "Hold OK to remove" else if (scene.isPrivate) "History and sign-ins are erased when you leave" else "Choose with the arrows and OK"
     text.textSize = 30 * unit
     text.typeface = Typeface.DEFAULT
     write(canvas, hint, left + room - text.measureText(hint), 126 * unit, 30f, SOFT)

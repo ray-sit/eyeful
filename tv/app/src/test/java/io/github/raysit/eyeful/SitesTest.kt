@@ -19,8 +19,13 @@ class SitesTest {
     )) assertEquals(typed, url, toUrl(typed))
   }
 
-  @Test fun theStartScreenSuggestsTwoSitesAtFirst() = assertEquals(setOf("https://www.youtube.com/", "https://www.twitch.tv/"), USUAL)
-  @Test fun popularSitesCanBeOpened() = POPULAR.forEach { assertTrue(it.url, isWebUrl(it.url)) }
+  @Test fun australiaGetsItsOwnChannels() {
+    assertTrue("https://iview.abc.net.au/" in usualIn("AU"))
+    assertTrue(popularIn("US").none { "abc.net.au" in it.url })
+    assertEquals(listOf(7, 7), listOf("AU", "US").map { usualIn(it).size })
+    assertEquals(17, popularIn("AU").distinctBy { it.url }.size)
+  }
+  @Test fun popularSitesCanBeOpened() = popularIn("AU").forEach { assertTrue(it.url, isWebUrl(it.url)) }
 
   @Test fun groupsGetANameThatIsStillFree() {
     val grid = Grid().add("https://m.youtube.com/watch?v=1").add("https://twitch.tv/a").add("https://twitch.tv/b").add("https://www.example.com/")
