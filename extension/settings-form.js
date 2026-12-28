@@ -1,4 +1,5 @@
 import { toAddress } from './address.js';
+import { openPrivate } from './private.js';
 import { wireTabs } from './tabs.js';
 
 const DEFAULT_SETTINGS = {
@@ -30,6 +31,8 @@ function wireSettings(form, save) {
       form[field].checked = await chrome.permissions.contains({ permissions: [name] });
     }
   };
+
+  form.querySelector('#privateWindow').onclick = openPrivate;
 
   form.onsubmit = async (e) => {
     e.preventDefault();

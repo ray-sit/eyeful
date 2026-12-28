@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS, loadSettingsForm, wireSettings } from './settings-for
 import { wireTabs } from './tabs.js';
 import { cookieShim, readableCookies, writeCookie } from './cookies.js';
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, sessionOf } from './sessions.js';
+import { isPrivate, readPrivate, savePrivate } from './private.js';
 
 const MAX_PANES = 16;
 const TOPBAR_HEIGHT = 40;
@@ -71,10 +72,12 @@ let undoUntil = 0; // when the Undo button goes away; the Groups window still of
 /** Lets sites load inside this tab's panes. Scoped to this tab; other tabs keep their protection. */
 async function allowFraming(tabId) {
   // In this order, so a tab that opens in between is not mistaken for a closed one.
+  const hasPrivate = await chrome.extension.isAllowedIncognitoAccess();
   const rules = await chrome.declarativeNetRequest.getSessionRules();
   const open = new Set((await gridTabs()).map((tab) => tab.id));
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: rules.map((rule) => rule.id).filter((id) => id === tabId || !open.has(id)),
+    // Normal and private windows share the rules, but cannot see each other's tabs.
+    removeRuleIds: rules.map((rule) => rule.id).filter((id) => id === tabId || (!hasPrivate && !open.has(id))),
     addRules: [{
       id: tabId,
       condition: { tabIds: [tabId], resourceTypes: ['sub_frame'] },
@@ -160,9 +163,12 @@ const snapshot = () => ({
   })),
 });
 
-const save = () => chrome.storage.local.set({ [keyOf(sessionId)]: { ...snapshot(), syncScroll, group, used } });
+function save() {
+  const state = { ...snapshot(), syncScroll, group, used };
+  return isPrivate ? savePrivate(state) : chrome.storage.local.set({ [keyOf(sessionId)]: state });
+}
 /** The settings and groups belong to all Eyeful tabs. */
-const saveShared = () => chrome.storage.local.set({ settings, groups, tools, hasArranged, hasPeeked });
+const saveShared = async () => { if (!isPrivate) await chrome.storage.local.set({ settings, groups, tools, hasArranged, hasPeeked }); };
 
 // ---------- panes ----------
 
@@ -1271,6 +1277,7 @@ function flashTopbar(time = 1500) {
 }
 topbar.onmouseleave = leaveBars;
 
+document.documentElement.classList.toggle('private', isPrivate);
 const { id: tabId } = await chrome.tabs.getCurrent();
 injectShim(tabId);
 shareCookies();
@@ -1280,24 +1287,23 @@ await allowFraming(tabId);
 
 const OLD_KEYS = ['mode', 'layout', 'sizes', 'large', 'pauseHidden', 'panes']; // before there were sessions
 const stored = await chrome.storage.local.get(['settings', 'groups', 'tools', 'hasArranged', 'hasPeeked', ...OLD_KEYS, keyOf(sessionId)]);
+const handed = isPrivate ? readPrivate() : {};
 settings = { ...settings, ...stored.settings };
 groups = readGroups(stored.groups);
 tools = readTools(stored.tools);
 hasArranged = stored.hasArranged === true;
 hasPeeked = stored.hasPeeked === true;
-let saved = stored[keyOf(sessionId)];
-if (!saved && stored.panes) {
+let saved = handed.state ?? stored[keyOf(sessionId)];
+if (!saved && stored.panes && !isPrivate) {
   saved = stored;
   await chrome.storage.local.remove(OLD_KEYS);
 }
 // A duplicated tab starts as a copy, then goes its own way.
 const duplicate = (await gridTabs()).some((tab) => tab.id !== tabId && sessionOf(tab.url) === sessionId);
-if (!sessionId || duplicate) {
-  sessionId = crypto.randomUUID();
-  history.replaceState(null, '', addressOf(sessionId));
-}
+if (!sessionId || duplicate) sessionId = crypto.randomUUID();
+history.replaceState(null, '', addressOf(sessionId)); // without what was handed over
 const pendingKey = pendingKeyOf(sessionId);
-const { [pendingKey]: pending } = await chrome.storage.session.get(pendingKey);
+const pending = handed.pending ?? (await chrome.storage.session.get(pendingKey))[pendingKey];
 await chrome.storage.session.remove(pendingKey);
 
 if (LAYOUTS.includes(saved?.layout)) layout = saved.layout;

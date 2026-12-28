@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 This covers the Eyeful browser extension and the Eyeful Windows app.
 
@@ -17,6 +17,10 @@ This covers the Eyeful browser extension and the Eyeful Windows app.
 - **The app's list of sites:** the app keeps the sites you save, and the addresses and titles of up to 2,000 pages you visit
   in it, to suggest them in the address bar. The settings let you stop remembering visited sites, clear them, and remove
   your saved sites. Bookmarks are only read from a file that you choose.
+
+- **Private windows:** Eyeful does not save the panes, addresses, cookies or sign-ins of a private window, and they are gone when
+  you close it. The extension uses your browser's own Incognito or Private window, and only if you allow Eyeful there. Files
+  you download stay, and the sites you open and your internet provider can still see your visits.
 
 To delete this data, remove the extension, or delete the app's folder in `%APPDATA%`.
 

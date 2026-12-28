@@ -7,10 +7,11 @@
 <body class="options">
 <form id="settings" class="settings">
   <h1>Settings</h1>
-  <p class="hint">These apply to all your Eyeful tabs.</p>
+  <p class="hint not-private">These apply to all your Eyeful tabs.</p>
   <div class="tabs" aria-label="Settings"></div>
   <div class="tab-pages">
   <section aria-label="Opening">
+  <p class="hint only-private">In a private window, changes last until you close the tab.</p>
   <p class="hint">New panes open on the homepage of the mode you are in.</p>
   <label for="homepage">Homepage in Media mode</label>
   <input id="homepage" class="homepage" spellcheck="false" aria-describedby="error">
@@ -21,6 +22,7 @@
     <label><input type="radio" name="startup" value="last"> Reopen the panes from last time</label>
     <label><input type="radio" name="startup" value="new"> Start fresh with one pane on the homepage</label>
   </fieldset>
+  <button type="button" id="privateWindow" class="neutral not-private">New private window</button>
   </section>
   <section aria-label="Bars">
   <label class="option"><input type="checkbox" name="hideTopbar"> Hide the top bar until the mouse is at the top edge</label>

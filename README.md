@@ -74,6 +74,18 @@ The settings and groups are shared. You can also change the settings in your bro
 **Extension options**. If the extension updates or you reload it, your Eyeful tabs close for a moment and come back.
 The app has one window.
 
+## Private windows
+
+A private window is purple and starts with only your homepage. When you close it, its panes, sign-ins and history are gone, and
+it does not reopen. You can open your saved groups in it, but you cannot save groups or settings there.
+
+- **App:** press Ctrl+Shift+N, or use **New private window** in the settings, under **Opening**.
+- **Extension:** right-click the Eyeful icon and choose **New private window**. This uses your browser's own Incognito or Private
+  window. The first time, you have to allow Eyeful there, and it shows you how.
+
+It only keeps things off your computer. The sites you open, your internet provider and your network can still see your visits, and
+files you download stay.
+
 ## Install
 
 Download the latest version from the [releases page](../../releases/latest).
@@ -125,6 +137,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | F1 | Show the help and shortcuts | ✓ | ✓ |
 | Right-click a link in any tab | **Open link in Eyeful**, then choose which Eyeful tab, or a new one | | ✓ |
 | Right-click the Eyeful icon | **New Eyeful tab** | | ✓ |
+| Right-click the Eyeful icon | **New private window** | | ✓ |
 | Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful**, with the same choice | | ✓ |
 | Ctrl+1 to 9 | Go to that pane | ✓ | |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous pane | ✓ | |
@@ -132,6 +145,7 @@ Please read [how it works](extension/README.md#how-it-works) before you use it f
 | Ctrl+T, Ctrl+W | Add or close a pane | ✓ | |
 | Ctrl+L | Edit the address | ✓ | |
 | Ctrl+D | Save this site, or remove it | ✓ | |
+| Ctrl+Shift+N | Open a private window | ✓ | |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom the page in the active pane, in Work mode | ✓ | |
 
 ## Good to know

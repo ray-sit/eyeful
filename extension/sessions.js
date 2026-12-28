@@ -1,6 +1,8 @@
 // Every Eyeful tab is a session with its own panes. Its id is in the tab's address, so the browser
 // brings the right one back when it restores, reopens or duplicates a tab.
 
+import { handOver, isPrivate } from './private.js';
+
 const GRID = chrome.runtime.getURL('grid.html');
 const KEPT = 50; // closed sessions to remember
 
@@ -12,6 +14,9 @@ const addressOf = (id) => `${GRID}?s=${id}`;
 
 /** All saved sessions, the last used first. */
 async function savedSessions() {
+  if (isPrivate) { // those are not saved, so these are the open ones
+    return (await gridTabs()).map((tab) => ({ id: sessionOf(tab.url), used: tab.lastAccessed ?? 0 })).sort((a, b) => b.used - a.used);
+  }
   const all = await chrome.storage.local.get();
   return Object.entries(all)
     .filter(([key]) => key.startsWith('session:'))
@@ -25,6 +30,7 @@ const gridTabs = async () => (await chrome.tabs.query({ url: `${GRID}*` })).filt
 /** Opens a new session in a tab, optionally with saved panes or with a page to add. */
 async function newSession({ state, pending } = {}) {
   const id = crypto.randomUUID();
+  if (isPrivate) return void await chrome.tabs.create({ url: addressOf(id) + handOver({ state, pending }) });
   if (state) await chrome.storage.local.set({ [keyOf(id)]: { ...state, used: Date.now() } });
   if (pending) await chrome.storage.session.set({ [pendingKeyOf(id)]: pending });
   await chrome.tabs.create({ url: addressOf(id) });

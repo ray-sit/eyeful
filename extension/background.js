@@ -1,5 +1,6 @@
 import { gridTabs, isGrid, newSession, pendingKeyOf, savedSessions, sessionOf } from './sessions.js';
 import { openSessions, restoreTabs, startAgain, trackTabs } from './open-tabs.js';
+import { isPrivate, openPrivate } from './private.js';
 
 /**
  * Goes to an Eyeful tab: the `target` session, 'new', or else the one used last. If none is open, reopens the
@@ -12,8 +13,8 @@ async function openGrid(url, watch = false, target = null) {
   const rank = (tab) => (sessions.findIndex((s) => s.id === sessionOf(tab.url)) + 1) || Infinity;
   const tabs = (await gridTabs()).sort((a, b) => rank(a) - rank(b));
   const tab = tabs.find((t) => sessionOf(t.url) === target) ?? tabs[0];
-  if (target === 'new' || !tab) {
-    await (target === 'new' ? newSession({ pending }) : startAgain(pending));
+  if (target === 'new' || !tab || (isPrivate && pending && (tab.status !== 'complete' || tab.discarded))) {
+    await (target === 'new' || tab ? newSession({ pending }) : startAgain(pending));
     return true;
   }
   const loaded = tab.status === 'complete' && !tab.discarded;
@@ -35,7 +36,8 @@ async function drawMenu() {
   const open = await openSessions();
   const choices = [...open, { id: 'new', name: 'New Eyeful tab' }];
   const drawn = JSON.stringify(choices);
-  if ((await chrome.storage.session.get('menu')).menu === drawn) return; // it may be on the screen, so leave it
+  const key = isPrivate ? 'privateMenu' : 'menu'; // each has its own
+  if ((await chrome.storage.session.get(key))[key] === drawn) return; // it may be on the screen, so leave it
   await chrome.contextMenus.removeAll();
   const add = (id, title, rest) => {
     chrome.contextMenus.create({ id, title, ...rest });
@@ -52,12 +54,14 @@ async function drawMenu() {
     documentUrlPatterns: WEB,
   });
   chrome.contextMenus.create({ id: 'new', title: 'New Eyeful tab', contexts: ['action'] });
-  await chrome.storage.session.set({ menu: drawn });
+  if (!isPrivate) chrome.contextMenus.create({ id: 'private', title: 'New private window', contexts: ['action'] });
+  await chrome.storage.session.set({ [key]: drawn });
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const [entry, target] = info.menuItemId.split('/');
   if (entry === 'new') return newSession();
+  if (entry === 'private') return openPrivate();
   if (entry === 'add') return openGrid(info.linkUrl, false, target);
   const inGrid = isGrid(tab?.url); // there, the page is the pane that was clicked
   const url = inGrid ? info.frameUrl : tab?.url ?? info.pageUrl;
@@ -82,7 +86,7 @@ const changed = () => {
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'update') queue(restoreTabs); // also after a reload
-  queue(() => chrome.storage.session.remove('menu')); // an update can leave the old menu behind
+  queue(() => chrome.storage.session.remove(['menu', 'privateMenu'])); // an update can leave the old menu behind
   queue(drawMenu);
 });
 chrome.runtime.onStartup.addListener(changed);

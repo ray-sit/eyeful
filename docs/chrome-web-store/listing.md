@@ -33,7 +33,7 @@ FOR WORK
 Work mode is for comparing pages. Scroll them together, zoom each one separately, or take a screenshot of one pane or all of them. You can also resize and rearrange the panes.
 
 EVERY DAY
-Eyeful uses the logins already in your browser. If a site looks signed out, there's a setting that may help. Your panes will be there when you come back, and you can save a set to open again later. Right-click any link to open it in Eyeful. Pop-ups are blocked, apart from common sign-in windows, and you can still open one if you want it.
+Eyeful uses the logins already in your browser. If a site looks signed out, there's a setting that may help. Your panes will be there when you come back, and you can save a set to open again later. Right-click any link to open it in Eyeful. Need privacy? Open Eyeful in an Incognito window and it forgets your panes when you close it. Pop-ups are blocked, apart from common sign-in windows, and you can still open one if you want it.
 
 GETTING STARTED
 Add Eyeful, click its icon, paste a link into each pane and press Full screen. It's free at home and at work, and you don't need an account.
@@ -73,7 +73,7 @@ Eyeful shows several web pages side by side in one browser tab.
 contextMenus
 
 ```text
-Adds "Open link in Eyeful" to the right-click menu of links, with a choice of the open Eyeful tabs, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane. It also adds "New Eyeful tab" to the icon's menu.
+Adds "Open link in Eyeful" to the right-click menu of links, with a choice of the open Eyeful tabs, and "Open this page in Eyeful" to the menu of pages, videos, tabs and the extension's icon, so the user can open them in a new pane. It also adds "New Eyeful tab" and "New private window" to the icon's menu.
 ```
 
 declarativeNetRequestWithHostAccess
@@ -145,6 +145,8 @@ No account is needed.
 5. On any other page, right-click a link and choose "Open link in Eyeful".
 6. Optional permission: click the gear, open the Permissions tab, tick "Suggest addresses from my browser history" and save. The browser asks for permission.
 7. Click "Work" in the top bar. A floating panel appears: try Sync scrolling, Zoom and Screenshot. Screenshot asks for permission the first time.
+
+8. Right-click the Eyeful icon and choose "New private window". The first time, a page explains how to allow Eyeful in Incognito.
 
 Click ? in the top bar to see all the shortcuts.
 ```

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-globalThis.chrome ??= { runtime: { getURL: (path) => `chrome-extension://eyeful/${path}` } };
+globalThis.chrome ??= { runtime: { getURL: (path) => `chrome-extension://eyeful/${path}` }, extension: {}, storage: {} };
 const { nameOf } = await import('../extension/open-tabs.js');
 
 const pages = (...hosts) => hosts.map((host) => ({ url: `https://${host}/page` }));

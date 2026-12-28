@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Private windows, which are purple and forget their panes, sign-ins and history when you close them. In the app, press
+  Ctrl+Shift+N. In the extension, right-click the Eyeful icon and choose **New private window**; it uses your browser's own
+  Incognito or Private window, which you have to allow once.
 - A first version of Eyeful for Android TV and Google TV, with a phone or computer as the remote control. It is not in the
   downloads yet: see [tv/README.md](tv/README.md) to build it.
 

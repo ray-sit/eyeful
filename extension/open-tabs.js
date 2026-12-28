@@ -1,8 +1,10 @@
 // Remembers which Eyeful tabs are open and where, because reloading or updating the extension closes them all.
 import { addressOf, gridTabs, keyOf, newSession, pendingKeyOf, savedSessions, sessionOf } from './sessions.js';
+import { isPrivate } from './private.js';
 
 /** Notes the open tabs. `last` keeps the ones from before the last tab was closed. */
 async function trackTabs() {
+  if (isPrivate) return;
   const now = (await gridTabs())
     .map(({ url, windowId, index, active }) => ({ id: sessionOf(url), windowId, index, active }))
     .filter(({ id }) => id);
@@ -29,6 +31,7 @@ async function openAgain(tabs, activeId) {
 
 /** After an update or a reload: brings back the tabs that it closed, in the windows that are still there. */
 async function restoreTabs() {
+  if (isPrivate) return; // the browser forgets those
   const { openTabs } = await chrome.storage.local.get('openTabs');
   const windows = new Set((await chrome.windows.getAll()).map(({ id }) => id));
   await openAgain((openTabs?.now ?? []).filter(({ windowId }) => windows.has(windowId)));
@@ -38,7 +41,7 @@ async function restoreTabs() {
 async function startAgain(pending) {
   const { settings } = await chrome.storage.local.get('settings');
   const [recent] = await savedSessions();
-  if (settings?.startup === 'new' || !recent) return newSession({ pending });
+  if (isPrivate || settings?.startup === 'new' || !recent) return newSession({ pending });
   if (pending) await chrome.storage.session.set({ [pendingKeyOf(recent.id)]: pending });
   const { last } = await lastTabs();
   await openAgain(last.some(({ id }) => id === recent.id) ? last : [...last, { id: recent.id, index: Infinity }], recent.id);
@@ -46,6 +49,7 @@ async function startAgain(pending) {
 
 /** The open Eyeful tabs with a name for each, the last used first. */
 async function openSessions() {
+  if (isPrivate) return (await savedSessions()).map(({ id }, i) => ({ id, name: `Private tab ${i + 1}` })); // no sites in the menu
   const [sessions, tabs, { groups = [] }] = [await savedSessions(), await gridTabs(), await chrome.storage.local.get('groups')];
   const open = new Set(tabs.map((tab) => sessionOf(tab.url)));
   const ids = sessions.map(({ id }) => id).filter((id) => open.has(id));

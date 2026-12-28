@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <div class="topbar">
+  <span class="private-mark only-private" title="Private window: Eyeful forgets its panes when you close it">Private</span>
   <button id="add" title="Add a pane (Alt+N)"><span aria-hidden="true">+</span> <span class="label">Add pane</span></button>
   <button id="groups" title="Groups: save these panes, or open a saved set"><span class="glyph icon" aria-hidden="true">&#xE8F1;</span><span class="label">Groups</span></button>
   <div class="group" role="group" aria-label="Layout">
@@ -56,6 +57,7 @@
   <button type="button" class="undo" hidden>Go back to the panes from before</button>
   <ul class="group-list"></ul>
   <p class="hint none">A group remembers a set of pages, their layout and which are muted. Open a few panes, then save them here.</p>
+  <p class="hint only-private">In a private window, changes to your groups last until you close the tab.</p>
   <label for="groupName">Save the open panes as a new group</label>
   <div class="name-row">
     <input id="groupName" class="name" maxlength="40" spellcheck="false" autocomplete="off" placeholder="For example, Football">
@@ -106,6 +108,7 @@
   <tr><th scope="row">Alt+Shift+Arrow</th><td>Swap with the one beside it</td></tr>
   <tr><th scope="row">Alt+PgUp, Alt+PgDn</th><td>See more small panes</td></tr>
   <tr><th scope="row">Alt+N, Alt+W</th><td>Add or close a pane</td></tr>
+  <tr><th scope="row">Right-click the icon</th><td>New private window</td></tr>
   <tr><th scope="row">Ctrl+click a link</th><td>Open it in a new pane</td></tr>
 </tbody>
 <tbody>
