@@ -22,6 +22,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 /** What lies over the pages: the outline of the active pane, its number, the pointer, and the QR code. */
 class Overlay(context: Context) : View(context) {
   class Label(val number: Int, val title: String, val hasSound: Boolean)
+  class Tile(val title: String, val detail: String)
+  class Section(val name: String, val tiles: List<Tile>)
 
   private val unit get() = height / 1080f // everything below is for a TV of 1920 x 1080
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -36,6 +38,8 @@ class Overlay(context: Context) : View(context) {
   private var number = ""
   private var note = ""
   private var isCard = false
+  private var sections = emptyList<Section>()
+  private var selected = 0
   private val hideOutline = Runnable { outline = null; invalidate() }
   private val hidePointer = Runnable { pointer = null; invalidate() }
   val showsCode get() = code != null
@@ -56,14 +60,17 @@ class Overlay(context: Context) : View(context) {
   }
 
   /** Shows the QR code, or without a network only the note. As a card it leaves the pages in view. */
-  fun showCode(link: String?, number: String, note: String, isCard: Boolean) {
+  fun showCode(link: String?, number: String, note: String, isCard: Boolean, sections: List<Section> = emptyList(), selected: Int = 0) {
     this.isCard = isCard
+    this.sections = sections
+    this.selected = selected
     this.number = number
     this.note = note
     address = link?.substringBefore("/#")
     code = if (link == null) Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565) else qr(link)
     // All of this is drawn, so a screen reader needs it in words.
-    contentDescription = (if (link == null) "Eyeful. This TV is not on a network. " else "Eyeful. On a phone or computer, open $address and enter ${number.take(3)} ${number.drop(3)}. ") + note.trim()
+    val tile = sections.flatMap { it.tiles }.getOrNull(selected)
+    contentDescription = if (tile != null) "${tile.title}. ${tile.detail}" else (if (link == null) "Eyeful. This TV is not on a network. " else "Eyeful. On a phone or computer, open $address and enter ${number.take(3)} ${number.drop(3)}. ") + note.trim()
     invalidate()
   }
 
@@ -126,7 +133,7 @@ class Overlay(context: Context) : View(context) {
     val left = box.left + 50 * unit
     fun y(down: Int) = box.top + down * unit
     fill.style = Paint.Style.FILL
-    fill.color = NAVY
+    fill.color = if (isCard) NAVY else 0xFF0D1228.toInt() // it has to stand out from what is behind it
     canvas.drawRoundRect(box, 28 * unit, 28 * unit, fill)
     logo.setBounds(left.toInt(), y(40).toInt(), (left + 56 * unit).toInt(), y(96).toInt())
     logo.draw(canvas)
@@ -193,9 +200,60 @@ class Overlay(context: Context) : View(context) {
     fill.style = Paint.Style.FILL
   }
 
+  /** Starred sites and groups to choose from, with the code beside them. */
+  private fun drawStart(canvas: Canvas, code: Bitmap) {
+    val left = 90 * unit
+    val gap = 20 * unit
+    val tileWidth = (1150 * unit - gap) / COLUMNS
+    val tileHeight = 116 * unit
+    val top = 190 * unit
+    // The place of every heading and tile, as if there was room for all.
+    var y = top
+    val headings = mutableListOf<Pair<String, Float>>()
+    val places = mutableListOf<Pair<Tile, RectF>>()
+    for (section in sections) {
+      headings += section.name to y + 36 * unit
+      y += 56 * unit
+      section.tiles.forEachIndexed { at, tile ->
+        val x = left + at % COLUMNS * (tileWidth + gap)
+        val tileTop = y + at / COLUMNS * (tileHeight + gap)
+        places += tile to RectF(x, tileTop, x + tileWidth, tileTop + tileHeight)
+      }
+      y = places.last().second.bottom + 40 * unit
+    }
+    val scroll = maxOf(0f, places[selected].second.bottom + (if (selected == places.lastIndex) 60 else 110) * unit - height)
+
+    logo.setBounds(left.toInt(), (70 * unit).toInt(), (left + 76 * unit).toInt(), (146 * unit).toInt())
+    logo.draw(canvas)
+    write(canvas, "Eyeful", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
+    canvas.save()
+    canvas.clipRect(0f, top - 20 * unit, width.toFloat(), height.toFloat())
+    canvas.translate(0f, -scroll)
+    for ((name, at) in headings) write(canvas, name, left, at, 30f, SOFT)
+    places.forEachIndexed { at, (tile, box) ->
+      val isOn = at == selected
+      fill.style = Paint.Style.FILL
+      fill.color = if (isOn) 0xFF2F5FD0.toInt() else 0xB30D1228.toInt()
+      canvas.drawRoundRect(box, 16 * unit, 16 * unit, fill)
+      if (isOn) {
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 5 * unit
+        fill.color = Color.WHITE
+        canvas.drawRoundRect(box, 16 * unit, 16 * unit, fill)
+        fill.style = Paint.Style.FILL
+      }
+      val room = tileWidth - 56 * unit
+      write(canvas, tile.title, box.left + 28 * unit, box.top + 52 * unit, 32f, Color.WHITE, true, room)
+      write(canvas, tile.detail, box.left + 28 * unit, box.top + 90 * unit, 25f, if (isOn) Color.WHITE else SOFT, room = room)
+    }
+    canvas.restore()
+    drawCard(canvas, code)
+  }
+
   private fun drawCode(canvas: Canvas, code: Bitmap) {
     canvas.drawColor(NAVY)
     for (glow in glows) canvas.drawPaint(glow)
+    if (sections.isNotEmpty()) return drawStart(canvas, code)
     val left = 180 * unit
     logo.setBounds(left.toInt(), (378 * unit).toInt(), (left + 112 * unit).toInt(), (490 * unit).toInt())
     logo.draw(canvas)
@@ -221,10 +279,11 @@ class Overlay(context: Context) : View(context) {
     write(canvas, "${number.take(3)} ${number.drop(3)}", at.left, at.bottom + 214 * unit, 64f, AMBER, true)
   }
 
-  private companion object {
-    const val BLUE = 0xFF6F9BFF.toInt()
-    const val AMBER = 0xFFFFB52E.toInt()
-    const val NAVY = 0xFF17214D.toInt()
-    const val SOFT = 0xFFCDD3E0.toInt()
+  companion object {
+    const val COLUMNS = 2 // of tiles
+    private const val BLUE = 0xFF6F9BFF.toInt()
+    private const val AMBER = 0xFFFFB52E.toInt()
+    private const val NAVY = 0xFF17214D.toInt()
+    private const val SOFT = 0xFFCDD3E0.toInt()
   }
 }

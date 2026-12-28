@@ -64,6 +64,12 @@ data class Grid(
     return change(from) { it.copy(muted = true) }.change(to) { it.copy(muted = false) }
   }
 
+  /** The same panes with other numbers, so that they are not taken for ones that were here before. */
+  fun renumber(from: Int): Grid {
+    val ids = panes.withIndex().associate { (i, pane) -> pane.id to from + i }
+    return copy(panes = panes.map { it.copy(id = ids.getValue(it.id)) }, activeId = ids[activeId] ?: 0, largeId = ids[largeId] ?: 0, nextId = from + panes.size)
+  }
+
   fun use(value: Layout) = copy(
     layout = value,
     before = if (layout == Layout.SINGLE) before else layout,

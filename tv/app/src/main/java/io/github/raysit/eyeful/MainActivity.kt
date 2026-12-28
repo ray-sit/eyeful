@@ -33,6 +33,10 @@ class MainActivity : Activity(), PaneView.Listener {
   private lateinit var root: FrameLayout
   private lateinit var overlay: Overlay
   private var grid = Grid()
+  private var library = Library()
+  private var libraryBefore: Library? = null // for Undo
+  private var gridBefore: Grid? = null
+  private var tile = 0 // the selected one on the start screen
   private val views = mutableMapOf<Int, PaneView>()
   private var server: RemoteServer? = null
   private var note = ""
@@ -71,6 +75,7 @@ class MainActivity : Activity(), PaneView.Listener {
     setContentView(root)
     if (SYSTEM_BACK) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
     grid = Grid.read(store.getString("grid", null))
+    library = Library.read(store.getString("library", null))
     root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) root.post(::render) }
   }
 
@@ -162,7 +167,7 @@ class MainActivity : Activity(), PaneView.Listener {
   override fun onPage(view: PaneView, url: String, title: String) {
     val id = views.entries.find { it.value === view }?.key ?: return
     val pane = grid.pane(id) ?: return
-    val name = title.replace(UNPRINTABLE, " ").trim().take(200)
+    val name = clean(title)
     if (pane.url != url || pane.title != name) change(grid.change(id) { it.copy(url = url, title = name) })
   }
 
@@ -196,7 +201,7 @@ class MainActivity : Activity(), PaneView.Listener {
     when {
       event.keyCode == KeyEvent.KEYCODE_BACK -> goBack()
       event.keyCode == KeyEvent.KEYCODE_MENU -> if (overlay.showsCode && grid.panes.isNotEmpty()) hideCode() else showCode()
-      overlay.showsCode -> if (grid.panes.isNotEmpty()) hideCode()
+      overlay.showsCode -> if (grid.panes.isNotEmpty()) hideCode() else useTiles(arrow, event.keyCode)
       event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> views[grid.activeId]?.playPause()
       arrow != null -> step(arrow.first, arrow.second)
       views[grid.activeId]?.problem != null -> { views[grid.activeId]?.reload(); publish() }
@@ -209,6 +214,37 @@ class MainActivity : Activity(), PaneView.Listener {
     val at = grid.panes.indexOf(grid.active)
     val to = if (grid.layout == Layout.SINGLE) (at + dx + dy).mod(maxOf(1, grid.panes.size)) else neighbour(grid.cells(root.width, root.height), at, dx, dy)
     if (to != null && to != at) change(grid.select(grid.panes[to].id)) else outlineActive()
+  }
+
+  // ---------- what is kept, and the start screen with it ----------
+
+  private fun useTiles(arrow: Pair<Int, Int>?, key: Int) {
+    if (arrow != null) {
+      tile = stepTiles(listOf(library.groups.size, library.stars.size), Overlay.COLUMNS, tile, arrow.first, arrow.second)
+      return showCode()
+    }
+    if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return
+    library.groups.getOrNull(tile)?.let { return openGroup(it) }
+    library.stars.getOrNull(tile - library.groups.size)?.let { replace(grid.add(it.url)) }
+  }
+
+  private fun openGroup(group: Group) {
+    gridBefore = grid
+    replace(group.grid.renumber(grid.nextId))
+  }
+
+  private fun replace(next: Grid) {
+    if (next.panes.isNotEmpty()) hideCode()
+    change(next)
+  }
+
+  private fun keep(next: Library) {
+    if (next == library) return publish()
+    libraryBefore = library
+    library = next
+    store.edit().putString("library", library.save()).apply()
+    if (overlay.showsCode) showCode()
+    publish()
   }
 
   private fun hideCode() {
@@ -239,8 +275,17 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun showCode() {
     if (!overlay.showsCode || code == null) code = "%06d".format(SecureRandom().nextInt(1_000_000))
     val address = homeAddress()
-    val hint = if (grid.panes.isEmpty()) "" else "Press OK to close this.\nPress Back to leave Eyeful."
-    overlay.showCode(address?.let { "http://$it:${server?.port}/#${key()}" }, code!!, "$note\n$hint", isCard = grid.panes.isNotEmpty())
+    val sections = if (grid.panes.isNotEmpty()) emptyList() else listOf(
+      Overlay.Section("Groups", library.groups.map { Overlay.Tile(it.name, detailOf(it)) }),
+      Overlay.Section("Starred", library.stars.map { Overlay.Tile(it.title, hostOf(it.url)) }),
+    ).filter { it.tiles.isNotEmpty() }
+    tile = tile.coerceIn(0, maxOf(0, sections.sumOf { it.tiles.size } - 1))
+    val hint = when {
+      grid.panes.isNotEmpty() -> "Press OK to close this.\nPress Back to leave Eyeful."
+      sections.isNotEmpty() -> "Or choose with the arrows and OK."
+      else -> ""
+    }
+    overlay.showCode(address?.let { "http://$it:${server?.port}/#${key()}" }, code!!, "$note\n$hint", isCard = grid.panes.isNotEmpty(), sections, tile)
   }
 
   /** The TV's address in the home network, and not that of a VPN. */
@@ -290,6 +335,7 @@ class MainActivity : Activity(), PaneView.Listener {
           .put("filled", view?.isFilled ?: false).put("asks", view?.asks ?: JSONObject.NULL).put("video", view?.video ?: JSONObject.NULL)
           .put("cell", cells[i]?.let { JSONArray(listOf(it.x * 1000 / width, it.y * 1000 / height, it.width * 1000 / width, it.height * 1000 / height)) } ?: JSONObject.NULL)
       }))
+    library.describe(next)
     synchronized(news) {
       state = next.put("version", ++version)
       news.notifyAll()
@@ -308,9 +354,12 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private fun obey(c: JSONObject) {
     if (isDestroyed) return
-    grid.command(c)?.let { next ->
-      if (next.panes.isNotEmpty()) hideCode()
-      return change(next)
+    grid.command(c)?.let { return replace(it) }
+    library.command(c, grid)?.let { return keep(it) }
+    when (c.optString("do")) {
+      "openGroup" -> return library.group(c.optString("name"))?.let(::openGroup) ?: Unit
+      "undoOpen" -> return gridBefore?.let { gridBefore = null; replace(it.renumber(grid.nextId)) } ?: Unit
+      "undoKeep" -> return libraryBefore?.let(::keep) ?: Unit
     }
     val view = views[c.optInt("id")] ?: return
     c.optJSONArray("at")?.let { view.setPointer(it.optDouble(0, 0.0).toFloat(), it.optDouble(1, 0.0).toFloat()) }
@@ -335,9 +384,6 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private companion object {
     const val PORT = 8765
-
-    /** Control characters, and those that turn the direction of the text around them. */
-    val UNPRINTABLE = Regex("[\\p{Cc}\u202A-\u202E\u2066-\u2069]+")
 
     /** From Android 13 the system says when to go back. If the key did it too, one press would count twice. */
     val SYSTEM_BACK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

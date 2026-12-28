@@ -134,6 +134,7 @@ function draw() {
   others.setAttribute('aria-label', other ? `More layouts, ${other.textContent} selected` : 'More layouts');
   byId('add').querySelector('button').disabled = count >= state.max;
   byId('full').hidden = count < state.max;
+  drawSaved();
   const pane = paneOf(chosen);
   byId('pane').hidden = !pane;
   byId('here').hidden = !pane?.cell || count < 2;
@@ -153,6 +154,10 @@ function drawPane(pane, at, count) {
   for (const title of [byId('name'), byId('more-name'), byId('touchpad').querySelector('h2')]) title.textContent = nameOf(pane);
   byId('video').textContent = pane.problem ? '' : pane.loading && !pane.video ? 'Loading' : describe(pane.video);
   byId('close').setAttribute('aria-label', `Close ${nameOf(pane)}`);
+  const isStarred = state.stars.some(({ url }) => url === pane.url);
+  byId('star').classList.toggle('starred', isStarred);
+  byId('star').setAttribute('aria-pressed', isStarred);
+  byId('star').setAttribute('aria-label', `Star ${nameOf(pane)}`);
   byId('ask').hidden = !pane.asks || Boolean(pane.problem);
   byId('ask-site').textContent = pane.asks ? new URL(pane.asks).hostname : '';
   byId('problem').hidden = !pane.problem;
@@ -300,20 +305,24 @@ function add(pane) {
 }
 
 let undoTimer = 0;
-byId('close').onclick = () => {
-  const pane = paneOf(chosen);
-  if (!pane) return; // already closed, and the TV has not said so yet
-  const to = state.panes.indexOf(pane);
-  run('close');
+function offerUndo(text, action) {
   const undo = byId('undo');
-  undo.querySelector('span').textContent = `Closed ${nameOf(pane)}`;
+  (document.querySelector('dialog[open]') ?? document.body).append(undo); // a dialog covers everything outside it
+  undo.querySelector('span').textContent = text;
   undo.hidden = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => { undo.hidden = true; }, 6000);
   undo.querySelector('button').onclick = () => {
     undo.hidden = true;
-    add({ url: pane.url, phone: pane.phone, to });
+    action();
   };
+}
+byId('close').onclick = () => {
+  const pane = paneOf(chosen);
+  if (!pane) return; // already closed, and the TV has not said so yet
+  const to = state.panes.indexOf(pane);
+  run('close');
+  offerUndo(`Closed ${nameOf(pane)}`, () => add({ url: pane.url, phone: pane.phone, to }));
 };
 byId('add').onsubmit = (e) => {
   e.preventDefault();
@@ -354,6 +363,114 @@ byId('use').onclick = () => {
 byId('done').onclick = () => {
   leaveTouchpad();
   draw();
+};
+
+// ---------- starred sites and groups, which the TV keeps ----------
+
+const sheet = byId('saved-sheet');
+let isEditing = false;
+let drawn = '';
+
+byId('star').onclick = () => {
+  const pane = paneOf(chosen);
+  if (!pane) return;
+  const isStarred = state.stars.some(({ url }) => url === pane.url);
+  press(byId('star'), send(isStarred ? { do: 'unstar', url: pane.url } : { do: 'star', url: pane.url, title: nameOf(pane) }));
+  if (isStarred) offerUndo('Star removed', () => send({ do: 'undoKeep' }));
+};
+
+function drawSaved() {
+  const { stars, groups, panes, max } = state;
+  const isEmpty = !stars.length && !groups.length;
+  if (isEmpty) isEditing = false;
+  const isFull = panes.length >= max;
+  const next = JSON.stringify([stars, groups, isEditing, isFull]);
+  byId('save-group').hidden = !panes.length || isEditing;
+  if (next === drawn) return; // the TV has news every few seconds, and a new button would swallow a tap
+  drawn = next;
+  byId('nothing-saved').hidden = !isEmpty;
+  byId('edit').hidden = isEmpty;
+  byId('edit').textContent = isEditing ? 'Done' : 'Edit';
+  byId('edit').setAttribute('aria-pressed', isEditing);
+  drawList(byId('groups'), groups.map(({ name, detail }, i) => ({
+    name, detail, open: () => openGroup(name),
+    rename: { do: 'renameGroup', name }, up: { do: 'moveGroup', name, to: i - 1 }, remove: { do: 'removeGroup', name },
+  })));
+  drawList(byId('stars'), stars.map(({ url, title }, i) => ({
+    name: title, detail: new URL(url).hostname.replace(/^www\./, ''), isFull, open: () => add({ url }),
+    rename: { do: 'star', url }, up: { do: 'moveStar', url, to: i - 1 }, remove: { do: 'unstar', url },
+  })));
+}
+
+function drawList(list, items) {
+  list.previousElementSibling.hidden = !items.length;
+  list.replaceChildren(...items.map((item, i) => (isEditing ? editorOf(item, i) : rowOf(item))));
+}
+
+function rowOf(item) {
+  const row = document.createElement('button');
+  row.className = 'saved';
+  row.disabled = Boolean(item.isFull);
+  const [name, detail] = [document.createElement('b'), document.createElement('span')];
+  name.textContent = item.name;
+  detail.textContent = item.detail;
+  row.append(name, detail);
+  row.onclick = () => {
+    sheet.close();
+    item.open();
+  };
+  return row;
+}
+
+function editorOf(item, i) {
+  const row = document.createElement('div');
+  row.className = 'field';
+  const input = document.createElement('input');
+  Object.assign(input, { value: item.name, maxLength: 200, ariaLabel: `Name of ${item.name}` });
+  input.onchange = () => {
+    if (input.value.trim()) send({ ...item.rename, title: input.value });
+    else input.value = item.name;
+  };
+  input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+  const [up, remove] = ['up', 'close'].map((name) => {
+    const button = document.createElement('button');
+    button.append(icon(name));
+    return button;
+  });
+  up.disabled = i === 0;
+  up.ariaLabel = `Move ${item.name} up`;
+  up.onclick = () => send(item.up);
+  remove.ariaLabel = `Remove ${item.name}`;
+  remove.onclick = () => {
+    send(item.remove);
+    offerUndo(`Removed ${item.name}`, () => send({ do: 'undoKeep' }));
+  };
+  row.append(input, up, remove);
+  return row;
+}
+
+function openGroup(name) {
+  const hadPanes = state.panes.length > 0;
+  isFlicking = false;
+  send({ do: 'openGroup', name });
+  if (hadPanes) offerUndo(`Opened ${name}`, () => send({ do: 'undoOpen' }));
+}
+
+byId('edit').onclick = () => {
+  isEditing = !isEditing;
+  drawSaved();
+};
+sheet.onclose = () => {
+  isEditing = false;
+  if (state) drawSaved();
+};
+byId('save-group').onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.querySelector('input');
+  if (!input.value.trim()) return input.focus();
+  send({ do: 'saveGroup', name: input.value });
+  input.value = '';
+  input.blur();
 };
 
 // ---------- touchpad ----------

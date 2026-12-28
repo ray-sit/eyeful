@@ -89,7 +89,6 @@ body:has(main[hidden]) #live, #status.bad + #live { display: none; } /* a messag
 #number { color: var(--highlight); font-size: 20px; }
 .heard #number { color: var(--amber); }
 #video { flex: none; color: var(--soft); font-size: 14px; }
-#close { flex: none; width: 44px; margin: -6px -6px -6px 0; padding: 0; }
 .message { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--amber); border-radius: 8px; }
 .message p { color: #fff; overflow-wrap: anywhere; }
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
@@ -113,6 +112,19 @@ dialog > .pair button + button { border-left: 1px solid var(--button); }
 dialog > button.on { border-radius: 8px; background: var(--accent); }
 dialog > .bare { justify-content: center; color: var(--soft); }
 dialog .field { margin: 12px 0; }
+
+#star, #close { flex: none; width: 44px; margin: -6px -6px -6px 0; padding: 0; }
+.starred { color: var(--highlight); }
+.starred .icon { fill: currentColor; }
+#saved-sheet { max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }
+#saved-sheet h3 { margin: 12px 0 4px; color: var(--soft); font-size: 14px; font-weight: 600; }
+#saved-sheet .field { margin: 8px 0 0; }
+#saved-sheet .field button { min-width: 44px; padding: 0 12px; }
+#save-group { padding-top: 16px; }
+.saved { flex-direction: column; align-items: flex-start; gap: 0; width: 100%; min-height: 56px; margin-top: 4px; padding: 6px 12px; }
+.saved * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved b { font-weight: 600; }
+.saved span { color: var(--soft); font-size: 13px; }
 
 #undo { position: fixed; right: 16px; bottom: 16px; left: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 528px; margin: 0 auto; padding: 6px 6px 6px 16px; border-radius: 12px; background: var(--bar-active); box-shadow: 0 4px 24px #000; }
 #undo button { flex: none; }

@@ -19,6 +19,12 @@ click, scroll and type in the picture of the TV: the first click on a pane choos
 **TV picture** shows what is on the TV instead of the map: at the top on a phone, and under the map on a computer.
 Sites open in their desktop version; **More** has a switch to the phone version for each pane.
 
+## Starred sites and groups
+
+The star on a pane keeps its site. **Saved** lists what you starred, and keeps all open panes with their layout as a group.
+Opening a group replaces what is on the TV, and **Undo** brings that back. The TV keeps the list, so every phone and computer
+that you connect has the same one. When no panes are open, the TV shows it too: choose with the arrows and OK.
+
 ## TV remote
 
 | Button | What it does |
