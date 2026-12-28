@@ -25,7 +25,7 @@ Sites open in their desktop version; **More** has a switch to the phone version 
 | --- | --- |
 | Arrows | Go to another pane |
 | OK | Hear this pane. Again: only this pane, on the whole TV |
-| Back | Leave the single pane, show the code, leave Eyeful |
+| Back | Leave the single pane, show the code beside the panes, leave Eyeful |
 | Play/Pause | Play or pause the video of this pane |
 
 ## Pages that misbehave

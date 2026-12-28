@@ -239,8 +239,8 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun showCode() {
     if (!overlay.showsCode || code == null) code = "%06d".format(SecureRandom().nextInt(1_000_000))
     val address = homeAddress()
-    val hint = if (grid.panes.isEmpty()) "" else "Press OK to go back to your panes, or Back to leave Eyeful."
-    overlay.showCode(address?.let { "http://$it:${server?.port}/#${key()}" }, code!!, "$note\n$hint")
+    val hint = if (grid.panes.isEmpty()) "" else "Press OK to close this.\nPress Back to leave Eyeful."
+    overlay.showCode(address?.let { "http://$it:${server?.port}/#${key()}" }, code!!, "$note\n$hint", isCard = grid.panes.isNotEmpty())
   }
 
   /** The TV's address in the home network, and not that of a VPN. */

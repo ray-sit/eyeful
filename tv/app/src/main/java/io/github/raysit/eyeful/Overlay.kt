@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
@@ -18,7 +19,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
-/** What lies over the pages: the outline of the active pane, its number, the pointer, and the screen with the QR code. */
+/** What lies over the pages: the outline of the active pane, its number, the pointer, and the QR code. */
 class Overlay(context: Context) : View(context) {
   class Label(val number: Int, val title: String, val hasSound: Boolean)
 
@@ -34,6 +35,7 @@ class Overlay(context: Context) : View(context) {
   private var address: String? = null
   private var number = ""
   private var note = ""
+  private var isCard = false
   private val hideOutline = Runnable { outline = null; invalidate() }
   private val hidePointer = Runnable { pointer = null; invalidate() }
   val showsCode get() = code != null
@@ -53,8 +55,9 @@ class Overlay(context: Context) : View(context) {
     invalidate()
   }
 
-  /** Shows the QR code, or without a network only the note. */
-  fun showCode(link: String?, number: String, note: String) {
+  /** Shows the QR code, or without a network only the note. As a card it leaves the pages in view. */
+  fun showCode(link: String?, number: String, note: String, isCard: Boolean) {
+    this.isCard = isCard
     this.number = number
     this.note = note
     address = link?.substringBefore("/#")
@@ -92,7 +95,7 @@ class Overlay(context: Context) : View(context) {
   }
 
   override fun onDraw(canvas: Canvas) {
-    code?.let { return drawCode(canvas, it) }
+    code?.let { if (!isCard) return drawCode(canvas, it) }
     outline?.let { cell ->
       fill.style = Paint.Style.STROKE
       fill.strokeWidth = 6 * unit
@@ -108,6 +111,50 @@ class Overlay(context: Context) : View(context) {
       fill.color = Color.WHITE
       canvas.drawCircle(x, y, 12 * unit, fill)
     }
+    code?.let { drawCard(canvas, it) }
+  }
+
+  private fun drawCard(canvas: Canvas, code: Bitmap) {
+    val room = 460 * unit
+    val words = listOfNotNull(if (address == null) "This TV is not on a network. Connect it to your Wi-Fi, and the code appears here.\n" else null, note.trim()).joinToString("\n")
+    text.textSize = 26 * unit
+    text.color = AMBER
+    text.typeface = Typeface.DEFAULT
+    val notes = StaticLayout.Builder.obtain(words, 0, words.length, text, room.toInt()).setLineSpacing(8 * unit, 1f).build()
+    val body = if (address == null) 120 * unit else 850 * unit
+    val box = RectF(0f, 0f, 560 * unit, body + notes.height + 40 * unit).apply { offset(width - 60 * unit - width(), (height - height()) / 2) }
+    val left = box.left + 50 * unit
+    fun y(down: Int) = box.top + down * unit
+    fill.style = Paint.Style.FILL
+    fill.color = NAVY
+    canvas.drawRoundRect(box, 28 * unit, 28 * unit, fill)
+    logo.setBounds(left.toInt(), y(40).toInt(), (left + 56 * unit).toInt(), y(96).toInt())
+    logo.draw(canvas)
+    write(canvas, "Remote control", left + 74 * unit, y(82), 38f, Color.WHITE, true)
+    if (address != null) {
+      write(canvas, "Scan the code with your phone", left, y(148), 28f, SOFT)
+      drawQr(canvas, code, RectF(left, y(172), left + room, y(172) + room))
+      write(canvas, "Or on a computer, open", left, y(680), 26f, SOFT)
+      write(canvas, address!!, left, y(722), 34f, Color.WHITE, true)
+      write(canvas, "and enter this number", left, y(766), 26f, SOFT)
+      write(canvas, "${number.take(3)} ${number.drop(3)}", left, y(826), 56f, AMBER, true)
+    }
+    // Measured above, but writing has changed the size and colour since.
+    text.textSize = 26 * unit
+    text.color = if (address == null) AMBER else SOFT
+    text.typeface = Typeface.DEFAULT
+    canvas.save()
+    canvas.translate(left, box.top + body)
+    notes.draw(canvas)
+    canvas.restore()
+  }
+
+  private fun drawQr(canvas: Canvas, code: Bitmap, at: RectF) {
+    fill.style = Paint.Style.FILL
+    fill.color = Color.WHITE
+    canvas.drawRoundRect(at, 24 * unit, 24 * unit, fill)
+    val edge = at.width() * 4 / (code.width + 8) // phones need four squares of white around it
+    canvas.drawBitmap(code, Rect(0, 0, code.width, code.height), RectF(at.left + edge, at.top + edge, at.right - edge, at.bottom - edge), null) // sharp, not smoothed
   }
 
   private fun drawLabel(canvas: Canvas, cell: Cell, label: Label) {
@@ -147,7 +194,7 @@ class Overlay(context: Context) : View(context) {
   }
 
   private fun drawCode(canvas: Canvas, code: Bitmap) {
-    canvas.drawColor(0xFF17214D.toInt())
+    canvas.drawColor(NAVY)
     for (glow in glows) canvas.drawPaint(glow)
     val left = 180 * unit
     logo.setBounds(left.toInt(), (378 * unit).toInt(), (left + 112 * unit).toInt(), (490 * unit).toInt())
@@ -167,11 +214,7 @@ class Overlay(context: Context) : View(context) {
     for (part in note.lines().filter { it.isNotEmpty() }) line(part, AMBER)
     val size = 520 * unit
     val at = RectF(width - 180 * unit - size, 180 * unit, width - 180 * unit, 180 * unit + size)
-    fill.style = Paint.Style.FILL
-    fill.color = Color.WHITE
-    canvas.drawRoundRect(at, 24 * unit, 24 * unit, fill)
-    val edge = size * 4 / (code.width + 8) // phones need four squares of white around it
-    canvas.drawBitmap(code, Rect(0, 0, code.width, code.height), RectF(at.left + edge, at.top + edge, at.right - edge, at.bottom - edge), null) // sharp, not smoothed
+    drawQr(canvas, code, at)
     write(canvas, "Or on a computer, open", at.left, at.bottom + 54 * unit, 28f, SOFT)
     write(canvas, address!!, at.left, at.bottom + 100 * unit, 36f, Color.WHITE, true)
     write(canvas, "and enter this number", at.left, at.bottom + 146 * unit, 28f, SOFT)
@@ -181,6 +224,7 @@ class Overlay(context: Context) : View(context) {
   private companion object {
     const val BLUE = 0xFF6F9BFF.toInt()
     const val AMBER = 0xFFFFB52E.toInt()
+    const val NAVY = 0xFF17214D.toInt()
     const val SOFT = 0xFFCDD3E0.toInt()
   }
 }
