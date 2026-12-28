@@ -8,7 +8,7 @@ them from a phone or a computer on the same network, in a web page that the TV s
 - **Phone:** scan the QR code on the TV.
 - **Computer:** open the address below the code, and enter the number beside it. It only works while it is on the TV.
 
-Whoever has connected can control the TV until the app's data is cleared. The connection is not encrypted, so do not type
+Whoever has connected can control the TV until you disconnect them in the settings. The connection is not encrypted, so do not type
 passwords on a network that you share with others.
 
 ## The remote page
@@ -31,8 +31,30 @@ that you connect has the same one. When no panes are open, the TV shows it too: 
 | --- | --- |
 | Arrows | Go to another pane |
 | OK | Hear this pane. Again: only this pane, on the whole TV |
-| Back | Leave the single pane, show the code beside the panes, leave Eyeful |
+| Back | Leave the single pane, or open the menu |
 | Play/Pause | Play or pause the video of this pane |
+
+You can do without a phone. The start screen has popular sites, and **Search or type an address** opens the TV's own keyboard.
+The menu adds a site, changes the layout, saves a group, and has the choices for the pane you are on. **Use this page** gives you
+a pointer: the arrows move it, OK clicks, and at the top or bottom edge the page scrolls. Back stops it. The menu also has the
+code for a phone.
+
+## Settings
+
+In the menu and on the start screen:
+
+- **When Eyeful opens:** the last session, the start screen, or one of your groups.
+- **Fill panes with the video:** a page that is there for one video shows only that video. For one pane you change it with
+  **Show the whole page**, for example to press something on the page.
+- **Always start in private mode.**
+- **Disconnect all phones and computers:** they need the code again.
+
+## Private mode
+
+It starts empty and signed out, and everything on the TV turns purple. When you leave Eyeful, press Home or end private mode,
+its panes and cookies are gone, and your other panes come back. If the TV is switched off in the middle, what is left of it is
+removed the next time Eyeful opens. Only what you star or save as a group is kept. A phone or computer that is connected still
+sees what is open, and websites and your internet provider see your visits as always. It needs a recent Android System WebView.
 
 ## Pages that misbehave
 

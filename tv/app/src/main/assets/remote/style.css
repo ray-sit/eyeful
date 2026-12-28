@@ -35,6 +35,8 @@ header img { display: block; }
 #status.good::before { background: #55d6a3; }
 #status.bad { color: var(--bad); }
 #status.bad::before { background: var(--bad); }
+.private { background: #1f1236; }
+.private h1 { color: #d3b5ff; }
 #live { flex: none; }
 body:has(main[hidden]) #live, #status.bad + #live { display: none; } /* a message needs the room */
 

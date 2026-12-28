@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -36,20 +37,21 @@ import org.json.JSONObject
 
 /** One page on the TV. A video's own full screen stays inside it. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class PaneView(context: Context, private val listener: Listener) : FrameLayout(context) {
+class PaneView(context: Context, private val listener: Listener, profile: String? = null) : FrameLayout(context) {
   interface Listener {
     fun onPage(view: PaneView, url: String, title: String)
     fun onNews()
     fun onCrash()
   }
 
-  private val web = WebView(context)
+  private val web = WebView(context).also { if (profile != null) WebViewCompat.setProfile(it, profile) } // has to come first
   private val message = TextView(context).apply {
     gravity = Gravity.CENTER
     setBackgroundColor(0xFF15171C.toInt())
     setTextColor(Color.WHITE)
     visibility = View.GONE
   }
+  private val isPrivate = profile != null
   private var isPhone: Boolean? = null
   private var wideScript: ScriptHandler? = null
   private var fullscreen: View? = null
@@ -65,6 +67,9 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     private set
   var isFilled = false
     private set
+  var mayFill = false // by itself, when a page has one main video
+  private var decidedFor: String? = null // the page for which filling is settled, so that it does not undo what the user chose
+  private var isFilledByItself = false
   var video: JSONObject? = null // how the largest video on the page plays
     private set
   var pointerX = 0f
@@ -99,6 +104,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
       override fun onPageFinished(view: WebView, url: String) {
         isAsked = false
         isLoading = false
+        if (!isPrivate) CookieManager.getInstance().flush() // else a sign-in from the last half minute is lost if the TV is switched off
         applyAll()
         listener.onNews()
         // An error without a page of its own, such as an empty 502, is not reported as one.
@@ -241,8 +247,30 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
   }
   fun playPause() = web.evaluateJavascript("(() => { const v = $LARGEST; if (v) v.paused ? v.play() : v.pause(); })()", null)
 
+  /** What the user chose, which stays that way for this page. */
+  fun choose(filled: Boolean) {
+    decidedFor = web.url
+    isFilledByItself = false
+    fill(filled)
+  }
+
+  /** A page that is there for one video, and not one to choose from, shows only that video. */
+  private fun fillByItself(video: JSONObject?) {
+    val page = web.url ?: return
+    if (page == decidedFor) return
+    val isMain = video != null && video.optInt("height") > 0 && video.optDouble("part") >= .4 && (Uri.parse(page).path ?: "").length > 1
+    if (isFilled && isFilledByItself) {
+      if (isMain) decidedFor = page else fill(false)
+    } else if (mayFill && !isFilled && isMain && !video!!.optBoolean("paused")) {
+      decidedFor = page
+      isFilledByItself = true
+      fill(true)
+      listener.onNews()
+    }
+  }
+
   /** Shows only the largest video of the page, as large as the pane. */
-  fun fill(on: Boolean) {
+  private fun fill(on: Boolean) {
     isFilled = on
     web.evaluateJavascript(
       """(() => {
@@ -256,6 +284,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
         style.id = 'eyeful-fill';
         style.textContent = `html, body { overflow: hidden !important; background: #000 !important; }
           body * { visibility: hidden !important; }
+          .ytp-skip-ad-button, .ytp-skip-ad-button *, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-modern * { visibility: visible !important; }
           .eyeful-around { transform: none !important; filter: none !important; perspective: none !important; contain: none !important; will-change: auto !important; container-type: normal !important; backdrop-filter: none !important; }
           .eyeful-video { visibility: visible !important; position: fixed !important; inset: 0 !important; margin: 0 !important; width: 100vw !important; height: 100vh !important;
             max-width: none !important; max-height: none !important; object-fit: contain !important; transform: none !important; z-index: 2147483647 !important; background: #000 !important; }`;
@@ -275,9 +304,10 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     fit()
     web.evaluateJavascript(
       """(() => { const v = $LARGEST; if (!v) return null; const q = v.getVideoPlaybackQuality();
-        return { height: v.videoHeight, frames: q.totalVideoFrames, dropped: q.droppedVideoFrames, paused: v.paused, waiting: !v.paused && v.readyState < 3 }; })()""",
+        return { height: v.videoHeight, part: Math.round(10 * v.offsetWidth / innerWidth) / 10, frames: q.totalVideoFrames, dropped: q.droppedVideoFrames, paused: v.paused, waiting: !v.paused && v.readyState < 3 }; })()""",
     ) { text ->
       val now = try { JSONObject(text) } catch (_: JSONException) { null }
+      fillByItself(now)
       if (now.toString() != video.toString()) {
         // Of the frames since last time, how many were too late.
         val frames = (now?.optInt("frames") ?: 0) - (video?.optInt("frames") ?: 0)
@@ -348,6 +378,7 @@ class PaneView(context: Context, private val listener: Listener) : FrameLayout(c
     for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) web.dispatchKeyEvent(KeyEvent(action, keyCode))
   }
 
+  fun clearCache() = web.clearCache(true)
   fun pause() = web.onPause()
   fun resume() = web.onResume()
   fun destroy() {

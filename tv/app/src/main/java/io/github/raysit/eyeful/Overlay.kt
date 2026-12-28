@@ -35,6 +35,7 @@ class Overlay(context: Context) : View(context) {
     val sections: List<Section> = emptyList(),
     val rows: List<Row> = emptyList(),
     val selected: Int = 0, // among the tiles, or the rows
+    val isPrivate: Boolean = false,
   )
 
   private val unit get() = height / 1080f // everything below is for a TV of 1920 x 1080
@@ -122,7 +123,13 @@ class Overlay(context: Context) : View(context) {
   }
 
   override fun onDraw(canvas: Canvas) {
-    scene?.let { if (it.isFull) return drawStart(canvas, it) }
+    scene?.let {
+      if (it.isFull) {
+        if (it.rows.isEmpty()) drawStart(canvas, it) else { drawBack(canvas, it); drawMenu(canvas, it) }
+        message?.let { words -> drawMessage(canvas, words) }
+        return
+      }
+    }
     outline?.let { cell ->
       fill.style = Paint.Style.STROKE
       fill.strokeWidth = 6 * unit
@@ -152,6 +159,12 @@ class Overlay(context: Context) : View(context) {
     write(canvas, words, width / 2 - half + 32 * unit, height - 85 * unit, 30f, Color.WHITE)
   }
 
+  /** The navy of the store pictures, or purple in private mode. */
+  private fun drawBack(canvas: Canvas, scene: Scene) {
+    canvas.drawColor(if (scene.isPrivate) PURPLE else NAVY)
+    if (!scene.isPrivate) for (glow in glows) canvas.drawPaint(glow)
+  }
+
   /** Beside the pages, so that you still see them. Below the choices is the code for a phone. */
   private fun drawMenu(canvas: Canvas, scene: Scene) {
     val foot = (if (code == null) 90 else 270) * unit
@@ -161,7 +174,7 @@ class Overlay(context: Context) : View(context) {
     val box = RectF(width - 700 * unit, 0f, width - 40 * unit, 28 * unit + rowHeight * parts + foot)
     box.offset(0f, (height - box.height()) / 2)
     fill.style = Paint.Style.FILL
-    fill.color = NAVY
+    fill.color = if (scene.isPrivate) PURPLE else if (scene.isFull) 0xFF0D1228.toInt() else NAVY
     canvas.drawRoundRect(box, 28 * unit, 28 * unit, fill)
     val left = box.left + 44 * unit
     val right = box.right - 44 * unit
@@ -172,7 +185,7 @@ class Overlay(context: Context) : View(context) {
       val base = top + rowHeight / 2 + 10 * unit
       if (row.isHeading) {
         fill.color = 0x40FFFFFF
-        canvas.drawRect(left, top + 4 * unit, right, top + 6 * unit, fill)
+        if (i > 0) canvas.drawRect(left, top + 4 * unit, right, top + 6 * unit, fill)
         write(canvas, row.text, left, base + 4 * unit, 24f, SOFT, room = right - left)
         return@forEachIndexed
       }
@@ -284,10 +297,7 @@ class Overlay(context: Context) : View(context) {
   private fun drawStart(canvas: Canvas, scene: Scene) {
     val sections = scene.sections
     val selected = scene.selected
-    if (scene.isFull) {
-      canvas.drawColor(NAVY)
-      for (glow in glows) canvas.drawPaint(glow)
-    } else canvas.drawColor(0xE60B1026.toInt())
+    if (scene.isFull) drawBack(canvas, scene) else canvas.drawColor(0xE60B1026.toInt())
     val left = 90 * unit
     val gap = 20 * unit
     val tileWidth = (1150 * unit - gap) / COLUMNS
@@ -311,7 +321,7 @@ class Overlay(context: Context) : View(context) {
 
     logo.setBounds(left.toInt(), (70 * unit).toInt(), (left + 76 * unit).toInt(), (146 * unit).toInt())
     logo.draw(canvas)
-    write(canvas, if (scene.isFull) "Eyeful" else "Add to the TV", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
+    write(canvas, if (!scene.isFull) "Add to the TV" else if (scene.isPrivate) "Private" else "Eyeful", left + 98 * unit, 130 * unit, 60f, Color.WHITE, true)
     canvas.save()
     canvas.clipRect(0f, top - 20 * unit, width.toFloat(), height.toFloat())
     canvas.translate(0f, -scroll)
@@ -340,6 +350,7 @@ class Overlay(context: Context) : View(context) {
     const val COLUMNS = 2 // of tiles
     private const val BLUE = 0xFF6F9BFF.toInt()
     private const val AMBER = 0xFFFFB52E.toInt()
+    private const val PURPLE = 0xFF33195C.toInt()
     private const val NAVY = 0xFF17214D.toInt()
     private const val SOFT = 0xFFCDD3E0.toInt()
   }

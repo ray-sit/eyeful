@@ -134,6 +134,8 @@ function draw() {
   others.setAttribute('aria-label', other ? `More layouts, ${other.textContent} selected` : 'More layouts');
   byId('add').querySelector('button').disabled = count >= state.max;
   byId('full').hidden = count < state.max;
+  document.body.classList.toggle('private', Boolean(state.private));
+  document.querySelector('h1').textContent = state.private ? 'Private' : 'Eyeful';
   drawSaved();
   const pane = paneOf(chosen);
   byId('pane').hidden = !pane;
@@ -354,6 +356,7 @@ function leaveTouchpad() {
   byId('pane').querySelector('.title').after(byId('messages'));
 }
 byId('use').onclick = () => {
+  if (paneOf(chosen)?.filled) run('fill'); // to use the page you have to see it
   isTouching = true;
   byId('touchpad').hidden = false;
   byId('pad').before(byId('messages')); // they matter here too: a link may go to another site

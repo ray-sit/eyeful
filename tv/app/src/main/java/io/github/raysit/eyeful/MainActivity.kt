@@ -1,6 +1,7 @@
 package io.github.raysit.eyeful
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -31,6 +32,8 @@ import java.net.NetworkInterface
 import java.security.SecureRandom
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,12 +51,17 @@ class MainActivity : Activity(), PaneView.Listener {
   private var screen = Screen.PAGES
   private var tile = 0 // the selected one
   private var choice = "" // the selected line of the menu
+  private var isInSettings = false // the menu shows those
+  private var isPrivate = false
+  private var gridOutside = Grid() // what comes back after private mode
+  private var privateProfile = ""
   private var typing: EditText? = null
   private var isPointing = false // the arrows move a pointer over the page
   private val views = mutableMapOf<Int, PaneView>()
   private var server: RemoteServer? = null
   private var crashedAt = 0L
   private var mayOpenPages = false
+  private var isCleaned = false // of what private mode left
 
   // What the phone sees. It asks from other threads, and waits here for news.
   private val news = Object()
@@ -86,14 +94,19 @@ class MainActivity : Activity(), PaneView.Listener {
     root.addView(overlay, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
     setContentView(root)
     if (SYSTEM_BACK) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
-    grid = Grid.read(store.getString("grid", null))
     library = Library.read(store.getString("library", null))
+    val start = store.getString("start", LAST)
+    grid = when {
+      start == LAST || saved != null -> Grid.read(store.getString("grid", null)) // also after Android stopped it for lack of memory
+      else -> library.group(start!!)?.grid ?: Grid()
+    }
     root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) root.post(::render) }
   }
 
   override fun onStart() {
     super.onStart()
     server = RemoteServer(key(), ::asset, ::waitForState, { command -> main.post { obey(command) } }, ::picture, ::pair).apply { start(PORT) }
+    if (isAlwaysPrivate) setPrivate(true)
     refresh()
     views.values.forEach { it.resume() }
     getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().build(), network)
@@ -107,8 +120,11 @@ class MainActivity : Activity(), PaneView.Listener {
     if (hasFocus) main.post(openPages) else held.clear()
   }
   private val openPages = Runnable {
+    if (store.getBoolean("hadPrivate", false) && !isCleaned) removePrivateProfiles()
+    isCleaned = true
     mayOpenPages = true
     render()
+    refresh()
   }
 
   override fun onStop() {
@@ -119,7 +135,7 @@ class MainActivity : Activity(), PaneView.Listener {
     server?.stop()
     server = null
     views.values.forEach { it.pause() }
-    store.edit().putString("grid", grid.save()).apply()
+    if (isPrivate) setPrivate(false) else keepGrid()
     super.onStop()
   }
 
@@ -136,12 +152,17 @@ class MainActivity : Activity(), PaneView.Listener {
     if (next == grid) return
     val moved = next.activeId != grid.activeId || next.layout != grid.layout || next.largeId != grid.largeId || next.panes.map { it.muted } != grid.panes.map { it.muted }
     if (next.activeId != grid.activeId) stopPointing()
-    if (next.panes.isNotEmpty() && grid.panes.isEmpty()) go(Screen.PAGES)
+    val wasEmpty = grid.panes.isEmpty()
     grid = next
+    if (wasEmpty && next.panes.isNotEmpty()) go(Screen.PAGES) // from the start screen
     render()
     if (moved) outlineActive()
     refresh()
-    store.edit().putString("grid", grid.save()).apply()
+    keepGrid()
+  }
+
+  private fun keepGrid() {
+    if (!isPrivate) store.edit().putString("grid", grid.save()).apply()
   }
 
   private fun render() {
@@ -152,7 +173,7 @@ class MainActivity : Activity(), PaneView.Listener {
     val missing = grid.panes.filter { it.id !in views }
     val next = missing.find { it.id == grid.activeId } ?: missing.find { cells[grid.panes.indexOf(it)] != null } ?: missing.firstOrNull()
     if (next != null && mayOpenPages) {
-      views[next.id] = PaneView(this, this).also { root.addView(it, root.indexOfChild(overlay)) }
+      views[next.id] = PaneView(this, this, if (isPrivate) privateProfile else null).also { root.addView(it, root.indexOfChild(overlay)) }
       main.removeCallbacks(openPages)
       if (missing.size > 1) main.postDelayed(openPages, 500)
     }
@@ -164,6 +185,7 @@ class MainActivity : Activity(), PaneView.Listener {
         view.layoutParams = FrameLayout.LayoutParams(cell.width, cell.height).apply { leftMargin = cell.x; topMargin = cell.y }
       }
       view.mute(pane.muted)
+      view.mayFill = store.getBoolean("fill", true)
       view.show(pane.url, pane.phone)
     }
     if (isPointing) root.post { if (isPointing) showPointer() } // the pane may have another place now
@@ -247,6 +269,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun goBack() = when {
     typing != null -> stopTyping()
     screen == Screen.TILES -> if (grid.panes.isEmpty()) finish() else go(Screen.MENU)
+    isInSettings -> go(if (grid.panes.isEmpty()) Screen.TILES else Screen.MENU)
     screen == Screen.MENU -> go(Screen.PAGES)
     isPointing -> stopPointing()
     grid.layout == Layout.SINGLE -> change(grid.use(grid.before))
@@ -255,16 +278,17 @@ class MainActivity : Activity(), PaneView.Listener {
 
   // ---------- the start screen and the menu ----------
 
-  private fun go(to: Screen) {
+  private fun go(to: Screen, settings: Boolean = false) {
     stopTyping()
-    if (to != screen) {
+    isInSettings = settings
+    if (to != screen || settings) {
       code = if (to == Screen.PAGES) null else code ?: newCode()
       tile = 0
       choice = ""
     }
     screen = to
     held.clear()
-    if (to == Screen.MENU) outlineActive()
+    if (to == Screen.MENU && !settings) outlineActive()
     refresh()
   }
 
@@ -272,7 +296,7 @@ class MainActivity : Activity(), PaneView.Listener {
   private fun refresh() {
     if (grid.panes.isEmpty()) {
       isPointing = false
-      if (screen != Screen.TILES) return go(Screen.TILES)
+      if (screen != Screen.TILES && !isInSettings) return go(Screen.TILES)
     }
     val link = if (screen == Screen.PAGES) null else homeAddress()?.let { "http://$it:${server?.port}/#${key()}" }
     val number = code ?: ""
@@ -281,14 +305,14 @@ class MainActivity : Activity(), PaneView.Listener {
       Screen.TILES -> {
         val sections = tiles()
         tile = tile.coerceIn(0, sections.sumOf { it.second.size } - 1)
-        Overlay.Scene(link, number, "Or choose with the arrows and OK.", isFull = grid.panes.isEmpty(), selected = tile,
+        Overlay.Scene(link, number, "Or choose with the arrows and OK.", isFull = grid.panes.isEmpty(), selected = tile, isPrivate = isPrivate,
           sections = sections.map { (name, tiles) -> Overlay.Section(name, tiles.map { it.first }) })
       }
       Screen.MENU -> {
         val lines = menu()
         val at = lines.indexOfFirst { !it.row.isHeading && it.row.text == choice }.takeIf { it >= 0 } ?: lines.indexOfFirst { !it.row.isHeading }
         choice = lines[at].row.text
-        Overlay.Scene(link, number, rows = lines.map { it.row }, selected = at)
+        Overlay.Scene(link, number, rows = lines.map { it.row }, selected = at, isFull = grid.panes.isEmpty(), isPrivate = isPrivate)
       }
     })
   }
@@ -302,6 +326,11 @@ class MainActivity : Activity(), PaneView.Listener {
       "Groups" to library.groups.map { Overlay.Tile(it.name, detailOf(it)) to { openGroup(it) } },
       "Starred" to sites(library.stars),
       "Add a site" to listOf(type) + sites(popular),
+      "More" to if (grid.panes.isNotEmpty()) emptyList() else listOfNotNull(
+        Overlay.Tile("Settings", "What opens first, filling panes, phones") to ::openSettings,
+        if (!mayOpenPages || !canBePrivate) null else if (isPrivate) Overlay.Tile("End private mode", "Your other panes come back") to { setPrivate(false) }
+        else Overlay.Tile("Private mode", "Nothing is kept when you leave") to { setPrivate(true) },
+      ),
     ).filter { it.second.isNotEmpty() }
   }
 
@@ -316,19 +345,21 @@ class MainActivity : Activity(), PaneView.Listener {
   private class Line(val row: Overlay.Row, val turn: ((Int) -> Unit)? = null, val act: () -> Unit = { turn?.invoke(1) })
 
   private fun menu(): List<Line> {
+    if (isInSettings) return settings()
     val pane = grid.active ?: return emptyList()
     val view = views[pane.id]
     val at = grid.panes.indexOf(pane)
     fun line(text: String, act: () -> Unit) = Line(Overlay.Row(text), act = act)
     fun turned(text: String, value: String, turn: (Int) -> Unit) = Line(Overlay.Row(text, value), turn)
     fun heading(text: String) = Line(Overlay.Row(text, isHeading = true))
+    view?.asks?.let { url ->
+      return listOf(
+        heading("This page wants to open another site"),
+        line("Stay here") { view.answer(false); go(Screen.PAGES); publish() },
+        line("Open ${hostOf(url)}") { view.answer(true); go(Screen.PAGES); publish() },
+      )
+    }
     return buildList {
-      view?.asks?.let { url ->
-        add(heading("This page wants to open another site"))
-        add(line("Stay here") { view.answer(false); go(Screen.PAGES); publish() })
-        add(line("Open ${hostOf(url)}") { view.answer(true); go(Screen.PAGES); publish() })
-        add(heading(""))
-      }
       if (grid.panes.size < Grid.MAX_PANES) add(line("Add a site") { go(Screen.TILES) })
       if (grid.panes.size > 1) add(turned("Layout", grid.layout.name.lowercase().replaceFirstChar(Char::uppercase)) { by ->
         change(grid.use(Layout.entries[(grid.layout.ordinal + by).mod(Layout.entries.size)]))
@@ -344,7 +375,7 @@ class MainActivity : Activity(), PaneView.Listener {
       add(line("Use this page", ::startPointing))
       if (view?.canGoBack == true) add(line("Page back") { view.back(); go(Screen.PAGES) })
       if (view != null && (view.isFilled || (view.video?.optInt("height") ?: 0) > 0)) {
-        add(line(if (view.isFilled) "Show the whole page" else "Fill with the video") { view.fill(!view.isFilled); go(Screen.PAGES); publish() })
+        add(line(if (view.isFilled) "Show the whole page" else "Fill with the video") { view.choose(!view.isFilled); go(Screen.PAGES); publish() })
       }
       add(turned("Sound", if (pane.muted) "Off" else "On") { change(grid.toggleMute(pane.id)) })
       val isStarred = library.stars.any { it.url == pane.url }
@@ -357,8 +388,79 @@ class MainActivity : Activity(), PaneView.Listener {
       if (grid.panes.size > 1) add(turned("Move", "${at + 1} of ${grid.panes.size}") { by -> change(grid.move(pane.id, (at + by).mod(grid.panes.size))) })
       add(line("Close this pane") { go(Screen.PAGES); change(grid.close(pane.id)) })
       add(heading(""))
+      add(line("Settings", ::openSettings))
+      if (canBePrivate) add(line(if (isPrivate) "End private mode" else "Private mode") { setPrivate(!isPrivate) })
       add(line("Leave Eyeful", ::finish))
     }
+  }
+
+  // ---------- settings ----------
+
+  private fun openSettings() = go(Screen.MENU, settings = true)
+
+  private fun settings(): List<Line> {
+    fun turned(text: String, value: String, turn: (Int) -> Unit) = Line(Overlay.Row(text, value), { by -> turn(by); refresh() })
+    fun switch(text: String, name: String, standard: Boolean, changed: () -> Unit = {}) = store.getBoolean(name, standard).let { on ->
+      turned(text, if (on) "On" else "Off") { store.edit().putBoolean(name, !on).apply(); changed() }
+    }
+    val starts = listOf(LAST, NOTHING) + library.groups.map { it.name }
+    val start = starts.indexOfFirst { it.equals(store.getString("start", LAST), true) }.let { if (it < 0) 1 else it } // its group is gone
+    return listOfNotNull(
+      Line(Overlay.Row("Settings", isHeading = true)),
+      turned("When Eyeful opens", listOf("Last session", "Start screen").getOrElse(start) { starts[it] }) { by ->
+        store.edit().putString("start", starts[(start + by).mod(starts.size)]).apply()
+      },
+      switch("Fill panes with the video", "fill", true) { render() },
+      if (canBePrivate) switch("Always start in private mode", "private", false) else null,
+      Line(Overlay.Row("Disconnect all phones and computers")) {
+        newKey()
+        overlay.say("They need the code again")
+        refresh()
+      },
+      Line(Overlay.Row("", isHeading = true)),
+      Line(Overlay.Row("Done"), act = ::goBack),
+    )
+  }
+
+  // ---------- private mode: its pages have a profile of their own, and nothing about it is written down ----------
+
+  /** Asking loads the browser, which takes a while, so only when a page or the menu needs it anyway. */
+  private val canBePrivate by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }
+  private val isAlwaysPrivate get() = store.getBoolean("private", false)
+
+  private fun setPrivate(on: Boolean) {
+    if (on == isPrivate) return
+    stopPointing()
+    if (!on) views.values.firstOrNull()?.clearCache()
+    views.values.forEach { root.removeView(it); it.destroy() }
+    views.clear()
+    gridBefore = null
+    libraryBefore = null
+    val next = if (on) Grid() else gridOutside
+    if (on) {
+      gridOutside = grid
+      keepGrid()
+      privateProfile = PRIVATE + System.currentTimeMillis()
+      store.edit().putBoolean("hadPrivate", true).apply()
+    } else ProfileStore.getInstance().getProfile(privateProfile)?.run {
+      cookieManager.removeAllCookies(null)
+      webStorage.deleteAllData()
+    }
+    isPrivate = on
+    getSystemService(ActivityManager::class.java).appTasks.forEach { it.setExcludeFromRecents(on) } // where its picture would be
+    grid = next.renumber(grid.nextId)
+    go(Screen.PAGES)
+    render()
+    overlay.say(if (on) "Private: nothing is kept when you leave Eyeful" else "Private mode has ended")
+  }
+
+  /** The files of a profile can only be removed before it is used, so what was cleared above goes at the next start. */
+  private fun removePrivateProfiles() {
+    val profiles = ProfileStore.getInstance()
+    val left = profiles.allProfileNames.filter { it.startsWith(PRIVATE) && it != privateProfile }.filterNot { name ->
+      try { profiles.deleteProfile(name) } catch (_: IllegalStateException) { false }
+    }
+    store.edit().putBoolean("hadPrivate", left.isNotEmpty() || isPrivate).apply()
   }
 
   private fun useMenu(arrow: Pair<Int, Int>?) {
@@ -416,7 +518,7 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private fun startPointing() {
     val view = views[grid.activeId] ?: return
-    if (view.isFilled) view.fill(false)
+    if (view.isFilled) view.choose(false)
     view.centerPointer()
     isPointing = true
     go(Screen.PAGES)
@@ -477,8 +579,8 @@ class MainActivity : Activity(), PaneView.Listener {
   }
 
   private fun replace(next: Grid) {
-    if (next.panes.isNotEmpty()) go(Screen.PAGES)
     change(next)
+    if (grid.panes.isNotEmpty() && screen != Screen.PAGES) go(Screen.PAGES)
   }
 
   private fun keep(next: Library) {
@@ -545,6 +647,7 @@ class MainActivity : Activity(), PaneView.Listener {
       .put("active", grid.activeId)
       .put("large", grid.largeId)
       .put("max", Grid.MAX_PANES)
+      .put("private", isPrivate)
       .put("panes", JSONArray(grid.panes.mapIndexed { i, pane ->
         val view = views[pane.id]
         JSONObject().put("id", pane.id).put("url", pane.url).put("title", pane.title).put("muted", pane.muted)
@@ -586,7 +689,7 @@ class MainActivity : Activity(), PaneView.Listener {
       "back" -> view.back()
       "reload" -> { view.reload(); publish() }
       "play" -> view.playPause()
-      "fill" -> { view.fill(!view.isFilled); publish() }
+      "fill" -> { view.choose(!view.isFilled); publish() }
       "point" -> {
         if (view.pointerX == 0f && view.pointerY == 0f) view.centerPointer()
         view.movePointer(c.optDouble("x", 0.0).toFloat(), c.optDouble("y", 0.0).toFloat())
@@ -601,6 +704,9 @@ class MainActivity : Activity(), PaneView.Listener {
 
   private companion object {
     const val PORT = 8765
+    const val LAST = "/last" // no group can be meant by these, as a group has to be there to be chosen
+    const val NOTHING = "/nothing"
+    const val PRIVATE = "private-"
 
     /** From Android 13 the system says when to go back. If the key did it too, one press would count twice. */
     val SYSTEM_BACK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
