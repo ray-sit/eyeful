@@ -414,7 +414,10 @@ function showLive(on) {
   mirror.hidden = byId('live-hint').hidden = !on;
   byId('tv').hidden = on;
   document.body.classList.toggle('live', on);
-  for (const button of document.querySelectorAll('[data-live]')) button.textContent = on ? 'Hide the TV picture' : 'Show the TV picture';
+  for (const button of document.querySelectorAll('[data-live]')) {
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', on);
+  }
   mirror.classList.toggle('waiting', on); // until the first picture is here
   if (on) watchLive();
 }

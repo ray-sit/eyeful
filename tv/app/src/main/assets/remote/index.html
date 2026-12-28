@@ -22,12 +22,14 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M19 3.500V8h-4.5"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
 <header>
   <img src="icon.svg" alt="" width="30" height="30">
   <h1>Eyeful</h1>
   <p id="status" role="status">Connecting…</p>
+  <button id="live" class="phone-only" data-live><svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg>TV picture</button>
 </header>
 
 <form id="pair" class="card" hidden>
@@ -47,7 +49,7 @@
       <img alt=""><div id="here"></div>
     </div>
     <p id="live-hint" class="hint" hidden><span class="wide-only">Click a pane to choose it, then click, scroll or type in it. Don't type passwords on Wi-Fi you share with others.</span><span class="phone-only">Tap a pane to choose it, then tap or scroll in it. To type, press Use page.</span> Copy-protected video is black here.</p>
-    <button class="wide-only" data-live></button>
+    <button class="wide-only" data-live><svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg>TV picture</button>
   </div>
 
   <div id="controls">
@@ -124,7 +126,6 @@
   <button data-do="reload">Reload</button>
   <button data-do="phone"></button>
   <div class="pair"><button data-move="-1">Swap with previous</button><button data-move="1">Swap with next</button></div>
-  <button class="phone-only" data-live></button>
   <button data-dismiss class="bare">Cancel</button>
 </dialog>
 <div id="undo" role="status" hidden><span></span><button>Undo</button></div>

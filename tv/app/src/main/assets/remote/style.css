@@ -35,6 +35,8 @@ header img { display: block; }
 #status.good::before { background: #55d6a3; }
 #status.bad { color: var(--bad); }
 #status.bad::before { background: var(--bad); }
+#live { flex: none; }
+body:has(main[hidden]) #live, #status.bad + #live { display: none; } /* a message needs the room */
 
 .card { padding: 12px; border-radius: 12px; background: var(--bar); }
 .field { display: flex; gap: 8px; }
@@ -122,6 +124,7 @@ dialog .field { margin: 12px 0; }
 #pair .field { margin-top: 20px; }
 #code { font-size: 24px; letter-spacing: .1em; }
 
+@media (max-width: 359px) { h1 { display: none; } }
 @media (max-width: 899px) {
   .wide-only { display: none; }
   .live #tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }

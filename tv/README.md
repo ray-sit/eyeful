@@ -16,6 +16,7 @@ passwords on a network that you share with others.
 Choose a pane, then use the buttons for it. In Focus and Single, **Previous** and **Next** go
 through the panes, and so do a swipe on the map and the left and right arrow keys. **Use page** (on a phone) is a touchpad for the page itself. On a computer you
 click, scroll and type in the picture of the TV: the first click on a pane chooses it, and the next ones go to the page.
+**TV picture** shows what is on the TV instead of the map: at the top on a phone, and under the map on a computer.
 Sites open in their desktop version; **More** has a switch to the phone version for each pane.
 
 ## TV remote
