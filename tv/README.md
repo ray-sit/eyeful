@@ -1,7 +1,8 @@
 # Eyeful for TV
 
 An early version for Android TV and Google TV (Android 8 or later). It shows up to nine web pages at once. You choose
-them from a phone or a computer on the same network, in a web page that the TV serves itself: there is nothing to install there.
+them with the TV remote, or from a phone or a computer on the same network, in a web page that the TV serves itself: there is nothing to
+install there.
 
 It works best as a web browser for the TV, with one or two pages. Most TVs are much slower than a computer, so several videos at once
 may stutter, and some sites don't play in it at all. To watch many videos on a TV, connect a computer with an HDMI cable
@@ -21,9 +22,10 @@ or someone else made, uninstall it first.
 
 ## Connect
 
-- **Phone:** scan the QR code on the TV.
-- **Computer:** open the address below the code, and enter the number beside it. It only works while it is on the TV.
+The code, an address and a number are on the start screen. When pages are open, press Back to see them in the menu.
 
+- **Phone:** scan the QR code on the TV.
+- **Computer:** open the address, and enter the number. The number only works while it is on the TV.
 - **Browser extension:** choose **Connect a TV** in its settings and enter the same address and number. Then you can right-click a page,
   link or video on the computer and open it on the TV.
 
@@ -97,4 +99,5 @@ You need JDK 17 and the Android SDK (platform 37). Put the SDK's folder in `loca
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-For a signed app, see [Releasing](../README.md#releasing). The test app is then in `app/build/outputs/apk/debug/app-debug.apk`.
+The test app is then in `app/build/outputs/apk/debug/app-debug.apk`. It has another key than the one on the releases page, so uninstall
+one before you install the other. GitHub builds and signs the released app: see [Releasing](../README.md#releasing).

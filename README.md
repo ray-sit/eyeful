@@ -18,7 +18,8 @@ Like [Terminator](https://github.com/gnome-terminator/terminator), the Linux ter
 
 ## App or extension?
 
-There are two versions with the same controls.
+On a computer there are two versions with the same controls. There is also an early [app for Android TV](tv/README.md), which is
+more of a web browser for the TV.
 
 | | Windows app | Browser extension |
 | --- | --- | --- |
@@ -91,7 +92,8 @@ files you download stay.
 With [Eyeful for Android TV](tv/README.md), the extension can open pages on your TV. Connect it once: choose **Connect a TV** in the
 settings, under **Opening**, and enter the address and the number that the TV shows. Then right-click a page, link or video, choose
 **Open this page in Eyeful** or **Open link in Eyeful**, and then **On your TV**. It opens in a new pane there and gets the sound, and
-the tab on your computer is muted. Eyeful has to be open on the TV. The TV has its own sign-ins, so a site may ask you to sign in there.
+the tab on your computer is muted. Eyeful has to be open on the TV, with **Phone and computer remote** on in its settings. The TV has its own sign-ins, so a site may ask
+you to sign in there. Private windows don't have this choice, because the TV would remember the page.
 
 ## Install
 
@@ -147,7 +149,7 @@ An early version for Android TV and Google TV, best with one or two pages. Downl
 | Alt+Left, Alt+Right | Back or forward | ✓ | ✓ |
 | Alt+Home | Go to the homepage | ✓ | ✓ |
 | F1 | Show the help and shortcuts | ✓ | ✓ |
-| Right-click a link in any tab | **Open link in Eyeful**, then choose which Eyeful tab, or a new one | | ✓ |
+| Right-click a link in any tab | **Open link in Eyeful**, then choose which Eyeful tab, a new one, or your TV if you connected it | | ✓ |
 | Right-click the Eyeful icon | **New Eyeful tab** | | ✓ |
 | Right-click the Eyeful icon | **New private window** | | ✓ |
 | Right-click a page, its tab, or the Eyeful icon | **Open this page in Eyeful**, with the same choice | | ✓ |
@@ -194,7 +196,8 @@ An early version for Android TV and Google TV, best with one or two pages. Downl
 
 Eyeful has no server, analytics or accounts. Your panes and settings stay on your computer: the app keeps them, with your
 sign-ins, in `%APPDATA%\Eyeful`, and the extension uses your browser's extension storage. Text in the address bar that is
-not an address is sent to Google as a search. The pages you open follow their own privacy policies, as in any browser.
+not an address is sent to Google as a search. If you connect a TV, the pages you choose to open there are sent to it over your own
+network. The TV app keeps its panes, stars, settings and sign-ins on the TV. The pages you open follow their own privacy policies, as in any browser.
 The [privacy policy](PRIVACY.md) has the details.
 
 ## Security checks
@@ -219,9 +222,10 @@ bun run release   # package, and also write the release zips into release/
 bun run icons     # redraw the icons after editing icon/*.svg
 ```
 
-For the extension, load the `extension` folder as described above. There is no build step.
+For the extension, load the `extension` folder as described above. There is no build step. For the TV app, see
+[its own README](tv/README.md#build).
 
-- `src/` is the app and `extension/` is the extension. `layout.js`, `address.js`, `popups.js`, `groups.js`, `tree.js`
+- `src/` is the Windows app, `extension/` is the extension and `tv/` is the TV app. `layout.js`, `address.js`, `popups.js`, `groups.js`, `tree.js`
   and some files in `src/ui/` exist in both, because an extension can only load files from its own folder. A test checks that the copies match.
 - When you change a shortcut, also update the lists in `src/ui/help.html`, `extension/grid.html` and this file.
 
@@ -235,7 +239,7 @@ while the window and taskbar show Eyeful's.
 
 Finished changes go to `main` with a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). To release them:
 
-1. Set the new version in `package.json` and `extension/manifest.json`, rename **Unreleased** in the changelog to that
+1. Set the new version in `package.json` (the TV app uses it too) and `extension/manifest.json`, rename **Unreleased** in the changelog to that
    version, and commit. Fixes and small changes raise the last number (0.1.1); new features raise the middle one (0.2.0).
 2. Push it and wait for the **Build** and **Security** checks to pass.
 3. Tag that commit and push the tag: `git tag v0.2.0`, then `git push origin v0.2.0`.
@@ -251,7 +255,8 @@ commercial product or service, is not allowed: open an issue to ask about a sepa
 
 If you would like to contribute code, please open an issue first, so we can agree how your work may be licensed.
 
-The app includes Electron and Chromium, which have their own licences; they are in the download.
+The Windows app includes Electron and Chromium, and the TV app includes AndroidX, Kotlin and ZXing. They have their own licences,
+which are in the downloads.
 
 The screenshots show [Big Buck Bunny](https://peach.blender.org), [Sintel](https://durian.blender.org),
 [Tears of Steel](https://mango.blender.org) and [Caminandes: Gran Dillama](https://studio.blender.org/projects/caminandes-2/), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

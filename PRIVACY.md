@@ -2,7 +2,7 @@
 
 Last updated: 28 December 2026
 
-This covers the Eyeful browser extension and the Eyeful Windows app.
+This covers the Eyeful browser extension, the Eyeful Windows app and the Eyeful app for Android TV.
 
 **Eyeful's developer does not receive any information about you.** Eyeful has no server, accounts, analytics or adverts.
 
@@ -23,6 +23,17 @@ This covers the Eyeful browser extension and the Eyeful Windows app.
   you download stay, and the sites you open and your internet provider can still see your visits.
 
 To delete this data, remove the extension, or delete the app's folder in `%APPDATA%`.
+
+## What the TV app keeps and shares
+
+- **On the TV:** the app keeps your open panes, stars, groups and settings, and the cookies, sign-ins and cached files of the sites you
+  open. They are not part of Android's backups. In private mode, only what you star or save as a group is kept. To delete everything,
+  uninstall the app or clear its data in the TV's settings.
+- **With phones and computers you connect:** they can see and control what is on the TV, including your stars, groups and a picture
+  of the screen. This goes over your own network and is not encrypted. Nobody can connect without the code on the TV, and you can
+  turn this off, or disconnect everyone, in the app's settings.
+- **With Google:** text that is not an address is searched for on Google. Android's own browser component, WebView, shows the pages. The app
+  turns off its usage statistics, but it may check addresses against Google's list of dangerous sites.
 
 ## What the extension can access
 
